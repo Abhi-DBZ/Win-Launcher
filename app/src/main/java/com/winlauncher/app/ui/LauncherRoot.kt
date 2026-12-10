@@ -94,7 +94,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     val updateState by actions.updater.state.collectAsState()
     // Keeps the edit page drawn while it fades out
     val lastEditKey = remember { mutableStateOf<String?>(null) }
-    val lastFolder = remember { mutableStateOf<String?>(null) }
+    val lastPick = remember { mutableStateOf<String?>(null) }
 
     /** Closes the small app; the tiles swing back in. */
     fun closeInner() {
@@ -106,6 +106,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     BackHandler {
         when {
             state.editKey != null -> state.editKey = null
+            state.pickFolder != null -> state.pickFolder = null
             state.openFolder != null -> state.openFolder = null
             state.peopleOpen -> state.peopleOpen = false
             state.settingsOpen -> state.settingsOpen = false
@@ -127,6 +128,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.editKey = null
         state.editingId = null
         state.openFolder = null
+        state.pickFolder = null
         state.peopleOpen = false
         if (state.innerApp != null) closeInner()
         // Home while Start was in front: back to the top. Coming back from an app: Start stays where it was.
@@ -195,7 +197,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             CompositionLocalProvider(LocalScreenSize provides screen) {
                 HorizontalPager(
                     state = pager,
-                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.openFolder == null && !state.peopleOpen,
+                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.pickFolder == null && !state.peopleOpen,
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
@@ -205,13 +207,14 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             // Live tiles and photos move only while Start is really on screen
                             active = state.visible && state.onboarded && pager.currentPage == 0 &&
                                 !state.settingsOpen && state.editKey == null &&
-                                state.openFolder == null && !state.peopleOpen && state.innerApp == null,
+                                state.pickFolder == null && !state.peopleOpen && state.innerApp == null,
                             repo = repo,
                             live = live,
                             weather = weather,
                             apps = apps,
                             scroll = startScroll,
                             onTileLaunch = ::launchTile,
+                            onOpenApp = actions::openApp,
                             onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
                             onOpenHomeSettings = actions::openHomeSettings,
                             onDoubleTapEmpty = actions::lockScreen
@@ -232,15 +235,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         )
                     }
                 }
-                // An open folder, and the people tile opened
-                val folder = state.openFolder
-                AnimatedVisibility(visible = folder != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
-                    val key = folder ?: lastFolder.value
-                    if (key != null) {
-                        FolderScreen(state, repo, key, apps, onOpenApp = actions::openApp, onClose = { state.openFolder = null })
-                    }
-                }
-                SideEffect { if (folder != null) lastFolder.value = folder }
+                // The people tile opened
                 AnimatedVisibility(visible = state.peopleOpen, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
                     PeopleScreen(
                         state = state,
@@ -257,6 +252,15 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 }
                 // Win Settings turnstiles in and out by itself
                 if (state.settingsOpen) WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }
+                // Ticking apps for a folder: the + in an open folder, or a new folder from Win Settings
+                val pick = state.pickFolder
+                AnimatedVisibility(visible = pick != null, enter = slideInVertically { it / 10 } + fadeIn(), exit = fadeOut(tween(150))) {
+                    val key = pick ?: lastPick.value
+                    if (key != null) {
+                        key(key) { FolderPicker(state, repo, key, apps) { state.pickFolder = null } }
+                    }
+                }
+                SideEffect { if (pick != null) lastPick.value = pick }
                 // Edit one tile's name, icon and colours (from edit mode or the app list)
                 val editKey = state.editKey
                 AnimatedVisibility(

@@ -234,7 +234,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
             if (state.people.isEmpty()) pickPerson() else state.peopleOpen = true
             true
         }
-        else -> if (isFolderKey(m.tile.key)) { state.openFolder = m.tile.key; true } else false
+        // A folder opens (or closes) in place, under its row
+        else -> if (isFolderKey(m.tile.key)) { state.openFolder = if (state.openFolder == m.tile.key) null else m.tile.key; true } else false
     }
 
     override fun openTile(m: TileModel): Boolean {

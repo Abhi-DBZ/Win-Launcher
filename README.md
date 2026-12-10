@@ -37,9 +37,11 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Space above the tiles** and **between tiles** to your taste.
 - **Edit any tile or app**: its name, its icon (from an icon pack), its **icon size**, its tile colour and its name
   colour, and whether it is **live**. Hold a tile and tap the pencil, or hold the app in the app list.
-- **Folders**: in edit mode, drag one app tile onto another to make a folder; drop more apps on it to add them. The
-  folder tile shows small icons of the apps inside and their unread total. Tap it to open, hold an app inside to take
-  it out, tap the pencil to rename or recolour it. Unpinning a folder puts its apps back on Start.
+- **Folders**: make one in Win Settings > add a tile > new folder (a name, small/medium/wide, and the apps), or put
+  an app in a folder from its menu in the app list. The folder tile shows small icons of the apps inside and their
+  unread total. Tap it and it opens right there on Start, under its row (the tiles below slide down), with the apps
+  as small 1x1 tiles and a + tile to tick more apps. Edit (or holding an app) puts an x on each to take it out;
+  rename changes the name or colour. Dragging a tile onto another only moves it. Unpinning a folder removes it.
 - **People tile**: favourite contacts' photos (or initials). Tap someone for their contact card, to call, message or
   WhatsApp them. Adding people uses Android's contact picker; contacts access is asked only for the photos.
 - **Double-tap to lock** (optional): double-tap empty space on Start to turn the screen off.

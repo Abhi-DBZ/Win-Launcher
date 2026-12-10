@@ -218,11 +218,11 @@ class LauncherState(private val prefs: Prefs) {
     var settingsPage by mutableStateOf<String?>(null)
     /** Key of the app or tile whose edit page is open. */
     var editKey by mutableStateOf<String?>(null)
-    /** Key of the folder whose contents are open. */
+    /** Key of the folder open on Start (swung down under its row). */
     var openFolder by mutableStateOf<String?>(null)
+    /** Key of the folder whose app picker (the + in an open folder) is showing. */
+    var pickFolder by mutableStateOf<String?>(null)
     var peopleOpen by mutableStateOf(false)
-    /** While dragging in edit mode: the tile a drop would make a folder with. */
-    var folderTarget by mutableStateOf<Long?>(null)
     var phase by mutableStateOf(Phase.Idle)
     var launchId by mutableStateOf<Long?>(null)
     val turnstile = Animatable(0f)
@@ -263,17 +263,15 @@ class LauncherState(private val prefs: Prefs) {
         if (removed) save()
     }
 
-    /** Unpinning a folder puts what was inside back on Start, where the folder was. */
+    /** Unpinning a folder removes it; the apps that were inside stay in the app list. */
     fun unpin(id: Long) {
         val i = tiles.indexOfFirst { it.id == id }
         if (i < 0) return
         val t = tiles.removeAt(i)
         if (isFolderKey(t.key)) {
-            val inside = folders.remove(t.key).orEmpty()
-            inside.filter { k -> tiles.none { it.key == k } }.forEachIndexed { n, k ->
-                tiles.add((i + n).coerceAtMost(tiles.size), Tile(nextId() + n, k, TileSize.Medium))
-            }
+            folders.remove(t.key)
             customs.remove(t.key)
+            if (openFolder == t.key) openFolder = null
             saveFolders(); prefs.customs = customs.toMap()
         }
         if (editingId == id) editingId = null
@@ -281,51 +279,41 @@ class LauncherState(private val prefs: Prefs) {
     }
 
     /**
-     * Drops tile [dragId] on tile [targetId]: onto a folder it goes inside; onto an app it makes a
-     * new folder of the two, where the target was. Folders do not go inside folders.
+     * A new folder tile at the end of Start, named [name], holding [keys] (from Win Settings,
+     * add a tile). Folders are only made this way: dropping a tile on another just moves it.
      */
-    fun dropIntoFolder(dragId: Long, targetId: Long) {
-        val drag = tiles.firstOrNull { it.id == dragId } ?: return
-        val ti = tiles.indexOfFirst { it.id == targetId }
-        if (ti < 0 || dragId == targetId || isFolderKey(drag.key) || drag.key.startsWith("w:")) return
-        val target = tiles[ti]
-        if (isFolderKey(target.key)) {
-            folders[target.key] = (folders[target.key].orEmpty() - drag.key) + drag.key
-        } else {
-            if (target.key.startsWith("w:")) return
-            val key = FOLDER_PREFIX + nextId()
-            folders[key] = listOf(target.key, drag.key)
-            tiles[ti] = Tile(target.id, key, if (target.size == TileSize.Small) TileSize.Medium else target.size)
-        }
-        tiles.removeAll { it.id == dragId }
-        if (editingId == dragId) editingId = targetId
+    fun addFolder(name: String, size: TileSize, keys: List<String>) {
+        val key = FOLDER_PREFIX + nextId()
+        folders[key] = keys.distinct()
+        if (name.isNotBlank()) customs[key] = AppCustom(label = name.trim())
+        prefs.customs = customs.toMap()
+        tiles.add(Tile(nextId() + 1, key, size))
         saveFolders(); save()
     }
 
     /**
-     * Takes [key] out of folder [folder]; with [putOnStart] it becomes a tile right after the
-     * folder. A folder left with one app turns back into that app's tile.
+     * Sets what folder [folder] holds to [keys] (the ticks in its app picker): apps already in it
+     * keep their place, new ones go at the end.
      */
-    fun takeOutOfFolder(folder: String, key: String, putOnStart: Boolean = true) {
-        val left = folders[folder].orEmpty() - key
+    fun setFolderApps(folder: String, keys: Collection<String>) {
+        if (folder !in folders) return
+        val now = folders[folder].orEmpty()
+        folders[folder] = now.filter { it in keys } + keys.filter { it !in now }.distinct()
+        saveFolders()
+    }
+
+    /**
+     * Takes [key] out of folder [folder]; with [putOnStart] it becomes a tile right after the
+     * folder. The folder stays, even empty: it goes only when unpinned.
+     */
+    fun takeOutOfFolder(folder: String, key: String, putOnStart: Boolean = false) {
         val fi = tiles.indexOfFirst { it.key == folder }
         if (putOnStart && tiles.none { it.key == key }) {
             tiles.add(if (fi < 0) tiles.size else fi + 1, Tile(nextId(), key, TileSize.Medium))
+            save()
         }
-        if (left.size <= 1) {
-            folders.remove(folder)
-            customs.remove(folder); prefs.customs = customs.toMap()
-            val at = tiles.indexOfFirst { it.key == folder }
-            if (at >= 0) {
-                val last = left.firstOrNull()
-                if (last != null && tiles.none { it.key == last }) tiles[at] = Tile(tiles[at].id, last, tiles[at].size)
-                else tiles.removeAt(at)
-            }
-            if (openFolder == folder) openFolder = null
-        } else {
-            folders[folder] = left
-        }
-        saveFolders(); save()
+        if (folder in folders) folders[folder] = folders[folder].orEmpty() - key
+        saveFolders()
     }
 
     private fun saveFolders() { prefs.folders = folders.toMap() }

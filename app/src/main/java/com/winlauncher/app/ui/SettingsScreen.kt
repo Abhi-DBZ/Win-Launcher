@@ -100,7 +100,7 @@ fun WinSettingsScreen(
             if (pivot == 0) {
                 MetroItem("start+theme", "${Accents.firstOrNull { it.second == state.accent }?.first?.lowercase() ?: "custom"} · ${state.background.name.lowercase()}") { page = "start+theme" }
                 MetroItem("tiles", "${state.columns} per row · ${if (state.rounded) "rounded" else "square"} · spacing ${spacingName(state.tileGap)}") { page = "tiles" }
-                MetroItem("add a tile", "clock, weather, photos, people, battery...") { page = "add a tile" }
+                MetroItem("add a tile", "new folder, clock, weather, photos, people...") { page = "add a tile" }
                 MetroItem("live tiles", if (state.liveTiles) "on" + if (state.notificationAccess) " · notifications allowed" else "" else "off") { page = "live tiles" }
                 MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
                 MetroItem("hidden apps", if (state.hidden.isEmpty()) "none" else "${state.hidden.size} hidden") { page = "hidden apps" }
@@ -329,8 +329,10 @@ private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherA
             val name = builtInName(key).orEmpty().lowercase()
             (if (state.isPinned(key)) "$name (on Start)" else name) to key
         }
-        ChipRow(extra, "", state.rounded) { key ->
-            if (state.isPinned(key)) state.unpinKey(key)
+        // A new folder: name, size and apps on a page of its own (folders are not made by dragging)
+        ChipRow(listOf("new folder" to NEW_FOLDER) + extra, NEW_FOLDER, state.rounded) { key ->
+            if (key == NEW_FOLDER) state.pickFolder = NEW_FOLDER
+            else if (state.isPinned(key)) state.unpinKey(key)
             else {
                 state.pin(
                     key,
@@ -345,7 +347,7 @@ private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherA
                 if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
             }
         }
-        Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app. For a folder, hold a tile and drag it onto another.")
+        Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app. New folder makes a folder tile: give it a name, pick its apps, and it goes at the end of Start.")
     }
 }
 

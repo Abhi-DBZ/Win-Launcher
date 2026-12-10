@@ -297,6 +297,10 @@ fun AppListScreen(
                                 menuFor = null
                             },
                             onEdit = { menuFor = null; state.editKey = app.key },
+                            onFolder = { folder ->
+                                val now = state.folders[folder].orEmpty()
+                                state.setFolderApps(folder, if (app.key in now) now - app.key else now + app.key)
+                            },
                             onHide = { state.setHidden(app.key, app.key !in hidden); menuFor = null },
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
                             onUninstall = { menuFor = null; repo.uninstall(app) }
@@ -409,6 +413,7 @@ private fun AppRow(
     onLongPress: () -> Unit,
     onPin: () -> Unit,
     onEdit: () -> Unit,
+    onFolder: (String) -> Unit,
     onHide: () -> Unit,
     onInfo: () -> Unit,
     onUninstall: () -> Unit
@@ -475,6 +480,28 @@ private fun AppRow(
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
                 MenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
+                // Put the app in a folder on Start (or take it out): the folders open under this item
+                val folders = state.tiles.map { it.key }.filter { it in state.folders }
+                if (folders.isNotEmpty()) {
+                    var foldersOpen by remember { mutableStateOf(false) }
+                    MenuItem(if (foldersOpen) "add to folder:" else "add to folder") { foldersOpen = !foldersOpen }
+                    AnimatedVisibility(foldersOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        Column(Modifier.padding(start = 20.dp)) {
+                            folders.forEach { f ->
+                                val inIt = app.key in state.folders[f].orEmpty()
+                                val fname = state.customs[f]?.label?.takeIf { it.isNotBlank() } ?: "folder"
+                                Row(
+                                    Modifier.fillMaxWidth().plainClick(if (inIt) "Take out of $fname" else "Add to $fname") { onFolder(f) }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MetroCheckBox(inIt, state.rounded)
+                                    Spacer(Modifier.width(12.dp))
+                                    BasicText(fname.lowercase(Locale.getDefault()), style = textStyle(17, color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
                 MenuItem("edit name, icon and colours", onEdit)
                 MenuItem(if (isHidden) "show in app list" else "hide from app list", onHide)
                 MenuItem("app info", onInfo)

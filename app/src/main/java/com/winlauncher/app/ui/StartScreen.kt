@@ -218,6 +218,8 @@ fun StartScreen(
     apps: List<AppItem>,
     scroll: ScrollState,
     onTileLaunch: (TileModel, outTotalMs: Float) -> Unit,
+    /** An app tapped inside an open folder. */
+    onOpenApp: (AppItem) -> Unit,
     onOpenApps: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     /** Double-tap on empty space (locks the phone when that is turned on). */
@@ -271,8 +273,11 @@ fun StartScreen(
     val holes = remember { mutableStateMapOf<Long, Hole>() }
     val origin = remember { mutableStateOf(Offset.Zero) }
 
-    // Reply from a tile: the tile whose box is (or should be) open, and the one the box is drawn under
+    // A box that swings down under a tile's row: a reply box, or an open folder (one at a time).
+    // The tile whose box is (or should be) open, and the one the box is drawn under.
     var replyId by remember { mutableStateOf<Long?>(null) }
+    val folderId = state.openFolder?.let { k -> state.tiles.firstOrNull { it.key == k }?.id }
+    val openId = replyId ?: folderId
     var panelTile by remember { mutableStateOf<Long?>(null) }
     var panelPx by remember { mutableFloatStateOf(0f) }
     val panelBottom = remember { mutableFloatStateOf(0f) }
@@ -283,11 +288,15 @@ fun StartScreen(
     // Opening anything else, editing tiles or leaving Start folds the box away
     LaunchedEffect(active, state.editingId, state.phase) {
         if (!active || state.editingId != null || state.phase != Phase.Idle) replyId = null
+        if (state.editingId != null || state.phase != Phase.Idle) state.openFolder = null
     }
-    androidx.activity.compose.BackHandler(enabled = replyId != null) { replyId = null }
+    // Opening a folder folds a reply box away; a folder whose tile went is closed
+    LaunchedEffect(state.openFolder) { if (state.openFolder != null) replyId = null }
+    LaunchedEffect(state.openFolder, folderId) { if (state.openFolder != null && folderId == null) state.openFolder = null }
+    androidx.activity.compose.BackHandler(enabled = openId != null) { if (replyId != null) replyId = null else state.openFolder = null }
     // The box swings down from its top edge, Windows Phone style, and back up when closed
-    LaunchedEffect(replyId) {
-        val id = replyId
+    LaunchedEffect(openId) {
+        val id = openId
         if (id != null) {
             if (panelTile != id) { swing.snapTo(0f); panelPx = 0f; panelBottom.floatValue = 0f; panelTile = id }
             swing.animateTo(1f, tween(if (state.animations) 320 else 0, easing = CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)))
@@ -298,6 +307,18 @@ fun StartScreen(
             panelTile = null
             panelBottom.floatValue = 0f
         }
+    }
+    // An open folder that reaches past the bottom of the screen: Start scrolls just enough to show
+    // it, without pushing the folder tile off the top
+    val navBars = WindowInsets.navigationBars
+    LaunchedEffect(folderId) {
+        if (folderId == null) return@LaunchedEffect
+        delay(if (state.animations) 340 else 60)
+        val bottom = panelBottom.floatValue
+        if (bottom <= 0f || screen.height <= 0) return@LaunchedEffect
+        val limit = screen.height - navBars.getBottom(dens) - with(dens) { 16.dp.toPx() }
+        val over = min(bottom - limit, (bottom - panelPx) - screen.height * 0.3f)
+        if (over > 1f) scroll.animateScrollBy(over)
     }
     // Start rides up with the keyboard, frame by frame, only as far as it takes to keep the whole
     // box above the keys; as the keyboard goes down (or the box closes) it slides back
@@ -362,33 +383,14 @@ fun StartScreen(
         }
         val panelNote = panelIndex?.let { models[it].second.reply }
         // The tile went away, or its message was cleared elsewhere: close (a sent reply closes itself)
-        LaunchedEffect(panelTile != null && panelIndex == null) { if (panelTile != null && panelIndex == null) replyId = null }
+        LaunchedEffect(panelTile != null && panelIndex == null) {
+            if (panelTile != null && panelIndex == null) { replyId = null; state.openFolder = null }
+        }
         val lastNote = remember { arrayOfNulls<LatestNote>(1) }
         if (panelNote != null) lastNote[0] = panelNote
         // Tiles under the box slide down to make room for it
-        val shiftPx = if (cut != null && replyId != null && replyId == panelTile && panelPx > 0f) panelPx + gap else 0f
+        val shiftPx = if (cut != null && openId != null && openId == panelTile && panelPx > 0f) panelPx + gap else 0f
         val gridHeight = with(density) { max(0f, packed.rows * step - gap + shiftPx).toDp() }
-
-        /**
-         * The tile a drop at [center] would make a folder with: the dragged tile's middle must be in
-         * the middle half of an app or folder tile. Built-in tiles take no part.
-         */
-        fun folderTargetFor(dragId: Long, center: Offset): Long? {
-            val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
-            if (target < 0 || target >= models.size) return null
-            val tm = models[target].second
-            if (tm.tile.id == dragId) return null
-            val dragKey = state.tiles.firstOrNull { it.id == dragId }?.key ?: return null
-            if (isFolderKey(dragKey) || dragKey.startsWith("w:") || tm.tile.key.startsWith("w:")) return null
-            val pl = packed.placed[target]
-            val tx = margin + pl.col * step
-            val ty = pl.row * step
-            val tw = pl.w * unit + (pl.w - 1) * gap
-            val th = pl.h * unit + (pl.h - 1) * gap
-            val inX = center.x >= tx + tw * 0.25f && center.x <= tx + tw * 0.75f
-            val inY = center.y >= ty + th * 0.25f && center.y <= ty + th * 0.75f
-            return if (inX && inY) tm.tile.id else null
-        }
 
         Column(
             Modifier
@@ -431,27 +433,22 @@ fun StartScreen(
                             flipped = flips[m.tile.id] == true && state.liveTiles && m.back != null,
                             active = active,
                             replyOpen = replyId == m.tile.id,
-                            onReply = { replyId = if (replyId == m.tile.id) null else m.tile.id },
+                            folderOpen = folderId == m.tile.id && state.editingId == null,
+                            onReply = { state.openFolder = null; replyId = if (replyId == m.tile.id) null else m.tile.id },
                             onTap = {
                                 if (state.editingId != null) state.editingId = m.tile.id
                                 else if (state.phase == Phase.Idle) onTileLaunch(m, outTotal)
                             },
                             onLongPress = { if (state.phase == Phase.Idle) state.editingId = m.tile.id },
-                            onDragMove = { center -> state.folderTarget = folderTargetFor(m.tile.id, center) },
+                            // Dropping on another tile only moves: folders are made in Win Settings
                             onDrop = { center ->
-                                state.folderTarget = null
-                                val folderWith = folderTargetFor(m.tile.id, center)
-                                if (folderWith != null) {
-                                    state.dropIntoFolder(m.tile.id, folderWith)
-                                } else {
-                                    val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
-                                    val to = when {
-                                        target >= 0 -> models[target].first
-                                        center.y >= packed.rows * step -> models.last().first
-                                        else -> -1
-                                    }
-                                    if (to >= 0) state.move(stateIndex, to)
+                                val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
+                                val to = when {
+                                    target >= 0 -> models[target].first
+                                    center.y >= packed.rows * step -> models.last().first
+                                    else -> -1
                                 }
+                                if (to >= 0) state.move(stateIndex, to)
                             },
                             onBounds = { r ->
                                 val id = m.tile.id
@@ -463,34 +460,54 @@ fun StartScreen(
                 }
                 val note = panelNote ?: lastNote[0]
                 val owner = panelIndex?.let { models[it].second }
-                if (cut != null && note != null && owner != null) {
+                if (cut != null && owner != null) {
+                    val panelModifier = Modifier
+                        .zIndex(6f)
+                        .offset { IntOffset(margin.roundToInt(), (cut * step).roundToInt()) }
+                        .width(with(density) { (widthPx - 2 * margin).toDp() })
+                        // Its own full height, not squeezed into the grid's (which grows after)
+                        .wrapContentHeight(Alignment.Top, unbounded = true)
+                        .onSizeChanged { panelPx = it.height.toFloat() }
+                        .onGloballyPositioned { panelBottom.floatValue = it.positionInRoot().y + it.size.height }
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0.5f, 0f)
+                            rotationX = -88f * (1f - swing.value)
+                            alpha = swing.value.coerceIn(0f, 1f)
+                            cameraDistance = 14f * density.density
+                        }
                     key(panelTile) {
-                        ReplyPanel(
-                            note = note,
-                            appLabel = owner.label,
-                            rounded = state.rounded,
-                            modifier = Modifier
-                                .zIndex(6f)
-                                .offset { IntOffset(margin.roundToInt(), (cut * step).roundToInt()) }
-                                .width(with(density) { (widthPx - 2 * margin).toDp() })
-                                // Its own full height, not squeezed into the grid's (which grows after)
-                                .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .onSizeChanged { panelPx = it.height.toFloat() }
-                                .onGloballyPositioned { panelBottom.floatValue = it.positionInRoot().y + it.size.height }
-                                .graphicsLayer {
-                                    transformOrigin = TransformOrigin(0.5f, 0f)
-                                    rotationX = -88f * (1f - swing.value)
-                                    alpha = swing.value.coerceIn(0f, 1f)
-                                    cameraDistance = 14f * density.density
+                        if (isFolderKey(owner.tile.key)) {
+                            val pl = packed.placed[panelIndex ?: 0]
+                            FolderPanel(
+                                folderKey = owner.tile.key,
+                                name = owner.label,
+                                apps = state.folders[owner.tile.key].orEmpty().mapNotNull { byKey[it] },
+                                cols = cols,
+                                gapDp = state.tileGap.dp,
+                                // The notch points up at the middle of the folder tile
+                                notchX = pl.col * step + (pl.w * unit + (pl.w - 1) * gap) / 2f,
+                                notchH = min(gap, with(density) { 9.dp.toPx() }),
+                                state = state,
+                                repo = repo,
+                                modifier = panelModifier,
+                                onOpenApp = onOpenApp,
+                                onAdd = { state.pickFolder = owner.tile.key }
+                            )
+                        } else if (note != null) {
+                            ReplyPanel(
+                                note = note,
+                                appLabel = owner.label,
+                                rounded = state.rounded,
+                                modifier = panelModifier,
+                                onSend = { text ->
+                                    val ok = NotificationHub.reply(context, note.key, text)
+                                    if (ok) { focusManager.clearFocus(); keyboard?.hide() }
+                                    ok
                                 },
-                            onSend = { text ->
-                                val ok = NotificationHub.reply(context, note.key, text)
-                                if (ok) { focusManager.clearFocus(); keyboard?.hide() }
-                                ok
-                            },
-                            onDismiss = { NotificationHub.dismiss(note.key); replyId = null },
-                            onClose = { replyId = null }
-                        )
+                                onDismiss = { NotificationHub.dismiss(note.key); replyId = null },
+                                onClose = { replyId = null }
+                            )
+                        }
                     }
                 }
             }
@@ -542,10 +559,10 @@ private fun TileView(
     flipped: Boolean,
     active: Boolean,
     replyOpen: Boolean,
+    folderOpen: Boolean,
     onReply: () -> Unit,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
-    onDragMove: (Offset) -> Unit,
     onDrop: (Offset) -> Unit,
     onBounds: (Rect?) -> Unit
 ) {
@@ -559,7 +576,6 @@ private fun TileView(
     val tapNow by rememberUpdatedState(onTap)
     val longPressNow by rememberUpdatedState(onLongPress)
     val dropNow by rememberUpdatedState(onDrop)
-    val dragMoveNow by rememberUpdatedState(onDragMove)
     val boundsNow by rememberUpdatedState(onBounds)
     DisposableEffect(Unit) { onDispose { boundsNow(null) } }
     val wallpaperNow = state.background == com.winlauncher.app.data.Background.Wallpaper
@@ -651,7 +667,6 @@ private fun TileView(
                     onDrag = { change, amount ->
                         change.consume()
                         drag += amount
-                        dragMoveNow(originNow + drag)
                     },
                     onDragEnd = {
                         val dropped = targetNow + drag.round()
@@ -660,7 +675,7 @@ private fun TileView(
                         drag = Offset.Zero
                         dragging = false
                     },
-                    onDragCancel = { drag = Offset.Zero; dragging = false; state.folderTarget = null }
+                    onDragCancel = { drag = Offset.Zero; dragging = false }
                 )
             }
     ) {
@@ -712,9 +727,9 @@ private fun TileView(
         if (reply != null && !small && !editing && !flipped) {
             ReplyCircle(m.textColor, replyOpen, "Reply to ${reply.title.ifBlank { m.label }}", Modifier.align(Alignment.TopEnd), onReply)
         }
-        if (state.folderTarget == m.tile.id) {
-            // Let go here to make a folder
-            Box(Modifier.fillMaxSize().border(3.dp, LocalPalette.current.fg, shape))
+        if (folderOpen) {
+            // This folder is open under its row
+            Box(Modifier.fillMaxSize().border(3.dp, m.textColor, shape))
         }
         if (selected) {
             val btn = min(36f, min(wDp.value, hDp.value) / 2.3f).dp
@@ -924,9 +939,167 @@ private fun ReplyPanel(
     }
 }
 
+/**
+ * An open folder, swung down under its row: the name, edit, and the apps as small 1x1 tiles in
+ * Start's own columns, then a + tile that opens the app picker. Edit (or holding an app) puts an
+ * x on each tile to take that app out of the folder; rename opens the folder's edit page.
+ */
+@Composable
+private fun FolderPanel(
+    folderKey: String,
+    name: String,
+    apps: List<AppItem>,
+    cols: Int,
+    gapDp: androidx.compose.ui.unit.Dp,
+    notchX: Float,
+    notchH: Float,
+    state: LauncherState,
+    repo: AppRepository,
+    modifier: Modifier,
+    onOpenApp: (AppItem) -> Unit,
+    onAdd: () -> Unit
+) {
+    val p = LocalPalette.current
+    var editing by remember { mutableStateOf(false) }
+    val panelBg = if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD)
+    Column(
+        modifier
+            .drawBehind {
+                if (notchH > 1f) {
+                    val notch = Path().apply {
+                        moveTo(notchX - notchH * 1.1f, 0f)
+                        lineTo(notchX, -notchH)
+                        lineTo(notchX + notchH * 1.1f, 0f)
+                        close()
+                    }
+                    drawPath(notch, panelBg)
+                }
+            }
+            .background(panelBg, shapeOf(state.rounded))
+            // Taps between the tiles stay in the folder (a double-tap here must not lock the phone)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                name.lowercase(java.util.Locale.getDefault()),
+                style = textStyle(22, FontWeight.Light, p.fg),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (editing) {
+                BasicText(
+                    "rename", style = textStyle(14, FontWeight.SemiBold, p.fg),
+                    modifier = Modifier.plainClick("Rename or recolour the folder") { editing = false; state.editKey = folderKey }.padding(horizontal = 10.dp, vertical = 10.dp)
+                )
+            }
+            BasicText(
+                if (editing) "done" else "edit", style = textStyle(14, FontWeight.SemiBold, p.fg),
+                modifier = Modifier.plainClick(if (editing) "Done editing" else "Edit the folder") { editing = !editing }.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 2.dp)
+            )
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = (maxWidth - gapDp * (cols - 1)) / cols
+            val rows = (apps.size + 1 + cols - 1) / cols
+            Column(verticalArrangement = Arrangement.spacedBy(gapDp)) {
+                for (r in 0 until rows) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(gapDp)) {
+                        for (c in 0 until cols) {
+                            val i = r * cols + c
+                            if (i < apps.size) {
+                                val app = apps[i]
+                                key(app.key) {
+                                    FolderAppTile(
+                                        app, cell, editing, state, repo,
+                                        onOpen = { onOpenApp(app) },
+                                        onHold = { editing = true },
+                                        onRemove = { state.takeOutOfFolder(folderKey, app.key) }
+                                    )
+                                }
+                            } else if (i == apps.size) {
+                                Box(
+                                    Modifier
+                                        .size(cell)
+                                        .border(2.dp, p.muted, shapeOf(state.rounded))
+                                        .plainClick("Add apps to $name") { editing = false; onAdd() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Glyph(Glyphs.plus, p.fg, cell * 0.36f)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (apps.isEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Hint("Tap + to put apps in this folder.")
+        }
+    }
+}
+
+/** One app in an open folder: a 1x1 tile with its icon, in the app's own tile colour. */
+@Composable
+private fun FolderAppTile(
+    app: AppItem,
+    cell: androidx.compose.ui.unit.Dp,
+    editing: Boolean,
+    state: LauncherState,
+    repo: AppRepository,
+    onOpen: () -> Unit,
+    onHold: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val p = LocalPalette.current
+    val custom = state.customs[app.key]
+    val white = state.whiteIcons
+    val pack = state.iconPack
+    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, custom?.icon) {
+        value = repo.icon(app, white, 128, pack, custom?.icon)
+    }
+    val label = custom?.label?.takeIf { it.isNotBlank() } ?: app.label
+    val openNow by rememberUpdatedState(onOpen)
+    val holdNow by rememberUpdatedState(onHold)
+    val editingNow by rememberUpdatedState(editing)
+    Box(Modifier.size(cell)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(custom?.tileColor?.let { Color(it) } ?: p.accent, shapeOf(state.rounded))
+                .semantics {
+                    contentDescription = label
+                    role = Role.Button
+                    onClick { if (!editingNow) openNow(); true }
+                    onLongClick { holdNow(); true }
+                }
+                .pointerInput(app.key) {
+                    detectTapGestures(onTap = { if (!editingNow) openNow() }, onLongPress = { holdNow() })
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(cell * 0.5f * (custom?.iconScale ?: 1f))) }
+        }
+        if (editing) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(p.fg)
+                    .plainClick("Take $label out of the folder", onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Glyph(Glyphs.close, p.bg, 13.dp)
+            }
+        }
+    }
+}
+
 /** A round app-bar style button with a word under it, small enough to keep the reply box short. */
 @Composable
-private fun RoundAction(icon: ImageVector, label: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun RoundAction(icon: ImageVector, label: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(
         Modifier

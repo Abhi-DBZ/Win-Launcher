@@ -23,6 +23,22 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.sp
+import com.winlauncher.app.data.TileSize
+import java.text.Collator
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -103,60 +119,106 @@ private fun BottomMenu(title: String, items: List<Pair<String, () -> Unit>>, onD
     }
 }
 
+/** Win Settings, add a tile: the picker makes a new folder instead of changing one. */
+const val NEW_FOLDER = "new"
+
 /**
- * An open folder: its apps as tiles. Tap opens, hold offers to take the app out. The pencil
- * renames or recolours the folder (the usual edit page).
+ * Ticks apps for a folder, full screen: the + in an open folder (apps already inside start ticked),
+ * or a new folder from Win Settings (with a name and a tile size on top). Done or add to Start
+ * saves; cancel and back leave things as they were.
  */
 @Composable
-fun FolderScreen(
+fun FolderPicker(
     state: LauncherState,
     repo: AppRepository,
     folderKey: String,
     apps: List<AppItem>,
-    onOpenApp: (AppItem) -> Unit,
     onClose: () -> Unit
 ) {
     val p = LocalPalette.current
-    val inside = state.folders[folderKey].orEmpty().mapNotNull { k -> apps.firstOrNull { it.key == k } }
-    val name = state.customs[folderKey]?.label?.takeIf { it.isNotBlank() } ?: "folder"
-    var menuFor by remember { mutableStateOf<AppItem?>(null) }
-    BackHandler { if (menuFor != null) menuFor = null else onClose() }
+    val isNew = folderKey == NEW_FOLDER
+    var picked by remember(folderKey) { mutableStateOf<Set<String>>(if (isNew) emptySet() else state.folders[folderKey].orEmpty().toSet()) }
+    var name by remember(folderKey) { mutableStateOf("") }
+    var size by remember(folderKey) { mutableStateOf(TileSize.Medium) }
+    val focus = LocalFocusManager.current
+    BackHandler { onClose() }
+    fun labelOf(a: AppItem) = state.customs[a.key]?.label?.takeIf { it.isNotBlank() } ?: a.label
+    val collator = remember { Collator.getInstance() }
+    // Hidden apps are left out, unless already in this folder
+    val list = remember(apps, state.hidden, folderKey) {
+        apps.filter { it.key !in state.hidden || it.key in picked }.sortedWith { x, y -> collator.compare(labelOf(x), labelOf(y)) }
+    }
+    val folderName = state.customs[folderKey]?.label?.takeIf { it.isNotBlank() } ?: "folder"
 
-    Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }) {
+        Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            OverlayHeader(name, onClose) { state.editKey = folderKey }
-            Hint("Hold an app to take it out of the folder.")
-            Spacer(Modifier.height(12.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+                BasicText(
+                    if (isNew) "WIN SETTINGS" else "ADD APPS TO ${folderName.uppercase(Locale.getDefault())}",
+                    style = textStyle(13, FontWeight.SemiBold, p.fg).copy(letterSpacing = 1.sp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                if (isNew) BasicText("new folder", style = textStyle(40, FontWeight.Light, p.fg))
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)
             ) {
-                items(inside, key = { it.key }) { app ->
-                    AppCell(app, state, repo, onTap = { onOpenApp(app) }, onHold = { menuFor = app })
+                if (isNew) {
+                    item(key = "name") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            BasicText("name", style = textStyle(14, color = p.muted))
+                            NameField(name, "folder") { name = it }
+                            Spacer(Modifier.height(8.dp))
+                            BasicText("tile size", style = textStyle(14, color = p.muted))
+                            ChipRow(listOf("small" to TileSize.Small, "medium" to TileSize.Medium, "wide" to TileSize.Wide), size, state.rounded) { size = it }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+                item(key = "count") {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (isNew) BasicText("apps", style = textStyle(14, color = p.muted), modifier = Modifier.weight(1f))
+                        BasicText(
+                            if (picked.isEmpty()) "tick the apps for this folder" else "${picked.size} in the folder",
+                            style = textStyle(15, FontWeight.SemiBold, p.accent)
+                        )
+                    }
+                }
+                listItems(list, key = { it.key }) { app ->
+                    val on = app.key in picked
+                    TickRow(app, labelOf(app), on, state, repo) { picked = if (on) picked - app.key else picked + app.key }
                 }
             }
-        }
-        menuFor?.let { app ->
-            val label = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label
-            BottomMenu(
-                label,
-                listOf(
-                    "take out of folder" to { state.takeOutOfFolder(folderKey, app.key); menuFor = null },
-                    "cancel" to { menuFor = null }
-                ),
-                onDismiss = { menuFor = null }
-            )
+            // App bar, Windows Phone style
+            Row(
+                Modifier.fillMaxWidth().background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD)).padding(top = 8.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                if (isNew) {
+                    RoundAction(Glyphs.check, "add to Start", "Add the folder to Start", enabled = picked.isNotEmpty()) {
+                        val keys = list.map { it.key }.filter { it in picked }
+                        state.addFolder(name, size, keys)
+                        onClose()
+                        state.settingsOpen = false
+                    }
+                } else {
+                    RoundAction(Glyphs.check, "done", "Done") {
+                        state.setFolderApps(folderKey, list.map { it.key }.filter { it in picked })
+                        onClose()
+                    }
+                }
+                RoundAction(Glyphs.close, "cancel", "Cancel", onClick = onClose)
+            }
+            Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD)))
         }
     }
 }
 
-/** One app as a square tile with its name, in the user's colours. */
+/** One app with a tick box, its icon square and its name; tap anywhere on the row to tick. */
 @Composable
-private fun AppCell(app: AppItem, state: LauncherState, repo: AppRepository, onTap: () -> Unit, onHold: () -> Unit) {
+private fun TickRow(app: AppItem, name: String, on: Boolean, state: LauncherState, repo: AppRepository, onFlip: () -> Unit) {
     val p = LocalPalette.current
     val custom = state.customs[app.key]
     val white = state.whiteIcons
@@ -164,25 +226,50 @@ private fun AppCell(app: AppItem, state: LauncherState, repo: AppRepository, onT
     val icon by produceState<ImageBitmap?>(null, app.key, white, pack, custom?.icon) {
         value = repo.icon(app, white, 128, pack, custom?.icon)
     }
-    val bg = custom?.tileColor?.let { Color(it) } ?: p.accent
-    val ink = custom?.labelColor?.let { Color(it) } ?: Color.White
-    Box(
+    Row(
         Modifier
-            .aspectRatio(1f)
-            .background(bg, shapeOf(state.rounded))
-            .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
+            .fillMaxWidth()
+            .toggleable(value = on, interactionSource = null, indication = null, role = Role.Checkbox) { onFlip() }
+            .semantics { contentDescription = name }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        icon?.let {
-            Image(it, contentDescription = null, modifier = Modifier.size(40.dp * (custom?.iconScale ?: 1f)).align(Alignment.Center))
+        MetroCheckBox(on, state.rounded)
+        Spacer(Modifier.width(14.dp))
+        Box(Modifier.size(48.dp).background(custom?.tileColor?.let { Color(it) } ?: p.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
+            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(32.dp)) }
         }
-        BasicText(
-            custom?.label?.takeIf { it.isNotBlank() } ?: app.label,
-            style = textStyle(12, SemiLight, ink),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, end = 7.dp, bottom = 5.dp)
-        )
+        Spacer(Modifier.width(14.dp))
+        BasicText(name, style = textStyle(20, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** A white text box with an accent edge while typing, as on Windows Phone. */
+@Composable
+private fun NameField(value: String, placeholder: String, onChange: (String) -> Unit) {
+    val p = LocalPalette.current
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = value,
+        onValueChange = { onChange(it.take(40)) },
+        singleLine = true,
+        textStyle = textStyle(18, color = Color(0xFF111111)),
+        cursorBrush = SolidColor(p.accent),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Folder name" },
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .border(2.dp, if (focused) p.accent else Color.White)
+                    .padding(horizontal = 10.dp, vertical = 9.dp)
+            ) {
+                if (value.isEmpty()) BasicText(placeholder, style = textStyle(18, color = Color(0xFF767676)))
+                inner()
+            }
+        }
+    )
 }
 
 /**

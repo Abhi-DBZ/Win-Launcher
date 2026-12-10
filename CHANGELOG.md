@@ -10,6 +10,12 @@
   drag to run through the list.
 - **Music tile**: no album art any more. The song sits on the tile's own colour with Windows Phone round buttons,
   laid out for each size: one play/pause ring on a small tile, three rings on medium, wide and large tiles.
+- **Folders open in place**: tap a folder tile and it swings open under its row, like the reply box, with its apps
+  as small 1x1 tiles. The + tile opens the app list with ticks to add or take out apps; edit puts an x on each.
+- **New folder** in Win Settings > add a tile: name it, pick small, medium or wide, tick the apps, add to Start.
+  Hold an app in the app list for **add to folder**.
+- Dropping a tile on another tile now only moves it; it no longer makes a folder by mistake. Unpinning a folder
+  removes it without putting its apps on Start, and a folder stays even with one app or none.
 - Fixed: a music tile could show the song upside down when the tile had flipped just before the music started.
 
 ## v0.6.0

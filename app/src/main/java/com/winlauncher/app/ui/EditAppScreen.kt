@@ -197,7 +197,7 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
                 ChipRow(IconSizes, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
                     state.editCustom(key) { it.copy(iconScale = v.takeIf { s -> s != 1f }) }
                 }
-                Hint("On Start, and on the folder page.")
+                Hint("On Start, and at the top of the open folder.")
             }
 
             SwitchRow(

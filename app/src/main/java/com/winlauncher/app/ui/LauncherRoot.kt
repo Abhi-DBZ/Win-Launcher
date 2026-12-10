@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,16 +27,23 @@ import androidx.compose.ui.unit.IntSize
 import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.core.WeatherRepository
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Phase
 import kotlinx.coroutines.launch
 
 /** What the screens ask the activity to do. */
 interface LauncherActions {
+    /** Handles a tap that opens no other app (asks for a permission, picks photos...): no turnstile then. */
+    fun tapInPlace(m: TileModel): Boolean
     /** Opens what a tile stands for; false when nothing could be opened. */
     fun openTile(m: TileModel): Boolean
     fun openApp(app: AppItem)
     fun pickPhoto()
+    fun pickTilePhotos()
+    fun requestPermission(permission: String)
     fun openNotificationAccess()
     fun openHomeSettings()
     fun openUrl(url: String)
@@ -44,17 +52,20 @@ interface LauncherActions {
 }
 
 @Composable
-fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, actions: LauncherActions) {
+fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weather: WeatherRepository, actions: LauncherActions) {
     val palette = paletteOf(state.background, state.accent)
     val pager = rememberPagerState { 2 }
     val startScroll = rememberScrollState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val apps by repo.apps.collectAsState()
+    // Keeps the edit page drawn while it fades out
+    val lastEditKey = remember { mutableStateOf<String?>(null) }
 
     // Registered first, so the screens' own back handlers (jump grid, personalise) win
     BackHandler {
         when {
+            state.editKey != null -> state.editKey = null
             state.personaliseOpen -> state.personaliseOpen = false
             state.editingId != null -> state.editingId = null
             pager.currentPage == 1 -> scope.launch { pager.animateScrollToPage(0) }
@@ -68,6 +79,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     LaunchedEffect(state.homeSignal) {
         if (state.homeSignal == 0) return@LaunchedEffect
         state.personaliseOpen = false
+        state.editKey = null
         state.editingId = null
         if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
     }
@@ -76,17 +88,11 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     LaunchedEffect(state.resumeSignal) {
         if (!state.returnPending) return@LaunchedEffect
         state.returnPending = false
-        if (state.animations) {
-            state.phase = Phase.In
-            state.turnstile.snapTo(0f)
-            state.turnstile.animateTo(state.inTotalMs, tween(state.inTotalMs.toInt(), easing = LinearEasing))
-        }
-        state.phase = Phase.Idle
-        state.launchId = null
-        state.turnstile.snapTo(0f)
+        swingIn(state)
     }
 
     fun launchTile(m: TileModel, outTotal: Float) {
+        if (actions.tapInPlace(m)) return
         scope.launch {
             if (state.animations) {
                 state.launchId = m.tile.id
@@ -120,6 +126,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                             state = state,
                             repo = repo,
                             live = live,
+                            weather = weather,
                             apps = apps,
                             scroll = startScroll,
                             onTileLaunch = ::launchTile,
@@ -146,15 +153,66 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                 ) {
                     PersonaliseScreen(
                         state = state,
+                        repo = repo,
+                        live = live,
+                        weather = weather,
                         version = actions.version,
                         onClose = { state.personaliseOpen = false },
                         onPickPhoto = actions::pickPhoto,
+                        onPickTilePhotos = actions::pickTilePhotos,
+                        onRequestPermission = actions::requestPermission,
                         onOpenNotificationAccess = actions::openNotificationAccess,
                         onOpenHomeSettings = actions::openHomeSettings,
                         onOpenUrl = actions::openUrl
                     )
                 }
+                // Edit one tile's name, icon and colours (from edit mode or the app list)
+                val editKey = state.editKey
+                AnimatedVisibility(
+                    visible = editKey != null,
+                    enter = slideInVertically { it / 10 } + fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    val key = editKey ?: lastEditKey.value
+                    if (key != null) {
+                        EditAppScreen(state, repo, key, apps.firstOrNull { it.key == key }) { state.editKey = null }
+                    }
+                }
+                SideEffect { if (editKey != null) lastEditKey.value = editKey }
+
+                // First run: the guide, on top of everything; Start swings in when it closes
+                AnimatedVisibility(visible = !state.onboarded, enter = fadeIn(), exit = fadeOut(tween(250))) {
+                    WelcomeScreen(
+                        state = state,
+                        live = live,
+                        weather = weather,
+                        onRequestPermission = actions::requestPermission,
+                        onOpenNotificationAccess = actions::openNotificationAccess,
+                        onOpenHomeSettings = actions::openHomeSettings,
+                        onDone = {
+                            state.onboarded = true
+                            state.personaliseOpen = false
+                            scope.launch {
+                                pager.scrollToPage(0)
+                                startScroll.scrollTo(0)
+                                swingIn(state)
+                            }
+                        }
+                    )
+                }
             }
         }
     }
+}
+
+/** Start's tiles swing in from the left edge (or just appear, with animations off). */
+private suspend fun swingIn(state: LauncherState) {
+    if (state.animations) {
+        state.phase = Phase.In
+        state.turnstile.snapTo(0f)
+        state.turnstile.animateTo(state.inTotalMs, tween(state.inTotalMs.toInt(), easing = LinearEasing))
+    }
+    state.phase = Phase.Idle
+    state.launchId = null
+    state.turnstile.snapTo(0f)
 }

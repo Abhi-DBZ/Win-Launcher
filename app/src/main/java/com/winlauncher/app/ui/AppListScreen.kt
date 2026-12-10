@@ -66,6 +66,7 @@ import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.data.LauncherState
 import kotlinx.coroutines.launch
+import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 
@@ -120,10 +121,19 @@ fun AppListScreen(
     }
 
     val q = query.trim().lowercase(Locale.getDefault())
-    val filtered = remember(apps, q) { if (q.isEmpty()) apps else apps.filter { matches(it.label, q) } }
+    // Names the user gave apps count for sorting, letters and search
+    val customs = state.customs.toMap()
+    fun nameOf(app: AppItem) = customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label
+    val sorted = remember(apps, customs) {
+        val collator = Collator.getInstance()
+        apps.sortedWith { a, b -> collator.compare(nameOf(a), nameOf(b)) }
+    }
+    val filtered = remember(sorted, q) {
+        if (q.isEmpty()) sorted else sorted.filter { matches(nameOf(it), q) || matches(it.label, q) }
+    }
     val groups = remember(filtered) {
         val map = LinkedHashMap<String, MutableList<AppItem>>()
-        filtered.forEach { map.getOrPut(letterOf(it.label)) { mutableListOf() }.add(it) }
+        filtered.forEach { map.getOrPut(letterOf(nameOf(it))) { mutableListOf() }.add(it) }
         map.entries.sortedBy { JUMP_LETTERS.indexOf(it.key) }.map { it.key to it.value.toList() }
     }
     // Index of each letter box in the list, for the jump grid
@@ -190,6 +200,7 @@ fun AppListScreen(
                     items(list, key = { it.key }) { app ->
                         AppRow(
                             app = app,
+                            name = nameOf(app),
                             repo = repo,
                             state = state,
                             menuOpen = menuFor == app.key,
@@ -199,6 +210,7 @@ fun AppListScreen(
                                 if (state.isPinned(app.key)) state.unpinKey(app.key) else state.pin(app.key)
                                 menuFor = null
                             },
+                            onEdit = { menuFor = null; state.editKey = app.key },
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
                             onUninstall = { menuFor = null; repo.uninstall(app) }
                         )
@@ -240,24 +252,30 @@ private fun LetterBox(letter: String, rounded: Boolean, modifier: Modifier, onCl
 @Composable
 private fun AppRow(
     app: AppItem,
+    name: String,
     repo: AppRepository,
     state: LauncherState,
     menuOpen: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onPin: () -> Unit,
+    onEdit: () -> Unit,
     onInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
     val p = LocalPalette.current
     val white = state.whiteIcons
-    val icon by produceState<ImageBitmap?>(null, app.key, white) { value = repo.icon(app, white, 128) }
+    val pack = state.iconPack
+    val custom = state.customs[app.key]
+    val spec = custom?.icon
+    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 128, pack, spec) }
+    val boxColor = custom?.tileColor?.let { Color(it) } ?: p.accent
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
                 .semantics {
-                    contentDescription = app.label
+                    contentDescription = name
                     role = Role.Button
                     onClick { onTap(); true }
                     onLongClick(label = "Options") { onLongPress(); true }
@@ -267,14 +285,14 @@ private fun AppRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(48.dp).background(p.accent, shapeOf(state.rounded)),
+                Modifier.size(48.dp).background(boxColor, shapeOf(state.rounded)),
                 contentAlignment = Alignment.Center
             ) {
                 icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(32.dp)) }
             }
             Spacer(Modifier.width(14.dp))
             BasicText(
-                app.label,
+                name,
                 style = textStyle(20, SemiLight, p.fg),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -288,6 +306,7 @@ private fun AppRow(
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
                 MenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
+                MenuItem("edit name, icon and colours", onEdit)
                 MenuItem("app info", onInfo)
                 if (app.isMainUser) MenuItem("uninstall", onUninstall)
             }

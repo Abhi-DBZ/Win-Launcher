@@ -15,12 +15,16 @@ enum class TileSize(val w: Int, val h: Int) {
 
 /**
  * One tile on Start. [key] is an app key (see AppItem.key) or a built-in tile:
- * [CLOCK_TILE], [BATTERY_TILE].
+ * [CLOCK_TILE], [BATTERY_TILE], [WEATHER_TILE].
  */
 data class Tile(val id: Long, val key: String, val size: TileSize)
 
 const val CLOCK_TILE = "w:clock"
 const val BATTERY_TILE = "w:battery"
+const val WEATHER_TILE = "w:weather"
+const val STEPS_TILE = "w:steps"
+const val STORAGE_TILE = "w:storage"
+const val PHOTOS_TILE = "w:photos"
 
 /** Where a tile landed on the grid, in blocks. */
 data class Placed(val row: Int, val col: Int, val w: Int, val h: Int)

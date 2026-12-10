@@ -6,6 +6,19 @@ import org.json.JSONObject
 
 enum class Background { Dark, Light, Photo }
 
+/**
+ * The user's own look for one app or built-in tile; null fields keep the default.
+ * [icon] is "pack:<icon pack package>/<drawable name>".
+ */
+data class AppCustom(
+    val label: String? = null,
+    val icon: String? = null,
+    val tileColor: Int? = null,
+    val labelColor: Int? = null
+) {
+    val isEmpty: Boolean get() = label == null && icon == null && tileColor == null && labelColor == null
+}
+
 /** Saved settings and the Start layout. Written only when something changes. */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("win_launcher", Context.MODE_PRIVATE)
@@ -38,7 +51,21 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("white_icons", true)
         set(v) = sp.edit().putBoolean("white_icons", v).apply()
 
+    /** Package of the chosen icon pack, "" for none. */
+    var iconPack: String
+        get() = sp.getString("icon_pack", "") ?: ""
+        set(v) = sp.edit().putString("icon_pack", v).apply()
+
+    var customs: Map<String, AppCustom>
+        get() = parseCustoms(sp.getString("customs", null))
+        set(v) = sp.edit().putString("customs", customsJson(v)).apply()
+
     val seeded: Boolean get() = sp.contains("tiles")
+
+    /** False until the first-run guide is done. Installs from before the guide count as done. */
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", seeded)
+        set(v) = sp.edit().putBoolean("onboarded", v).apply()
 
     var tiles: List<Tile>
         get() = parseTiles(sp.getString("tiles", null))
@@ -53,6 +80,36 @@ class Prefs(context: Context) {
                 arr.put(JSONObject().put("id", t.id).put("key", t.key).put("size", t.size.name))
             }
             return arr.toString()
+        }
+
+        fun customsJson(map: Map<String, AppCustom>): String {
+            val o = JSONObject()
+            map.forEach { (key, c) ->
+                if (c.isEmpty) return@forEach
+                val j = JSONObject()
+                c.label?.let { j.put("label", it) }
+                c.icon?.let { j.put("icon", it) }
+                c.tileColor?.let { j.put("tileColor", it) }
+                c.labelColor?.let { j.put("labelColor", it) }
+                o.put(key, j)
+            }
+            return o.toString()
+        }
+
+        fun parseCustoms(json: String?): Map<String, AppCustom> {
+            if (json.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                val o = JSONObject(json)
+                o.keys().asSequence().associateWith { key ->
+                    val j = o.getJSONObject(key)
+                    AppCustom(
+                        label = if (j.has("label")) j.getString("label") else null,
+                        icon = if (j.has("icon")) j.getString("icon") else null,
+                        tileColor = if (j.has("tileColor")) j.getInt("tileColor") else null,
+                        labelColor = if (j.has("labelColor")) j.getInt("labelColor") else null
+                    )
+                }
+            }.getOrDefault(emptyMap())
         }
 
         fun parseTiles(json: String?): List<Tile> {

@@ -95,6 +95,13 @@ object Glyphs {
     val clock = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l3 2")
     val battery = line("M3 8h15v8H3z M21 11v2 M6 11v2 M9 11v2")
     val bolt = line("M13 3 5 14h6l-1 7 8-11h-6z")
+    val pencil = line("M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4", 2f)
+    val sun = line("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4")
+    val cloud = line("M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 0 8.5z")
+    val rain = line("M7 15a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 6.5a4.25 4.25 0 0 1 0 8.5z M8 18l-1 3 M12 18l-1 3 M16 18l-1 3")
+    val steps = line("M8 3c-2 0-3 3-3 6s1 4 3 4 3-1 3-4-1-6-3-6z M16 9c-2 0-3 3-3 6s1 4 3 4 3-1 3-4-1-6-3-6z")
+    val photo = line("M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15 9h.01")
+    val storage = line("M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0 M4 6v12a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0")
 }
 
 @Composable

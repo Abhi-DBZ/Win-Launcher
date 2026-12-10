@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -50,15 +51,44 @@ class LauncherState(private val prefs: Prefs) {
         get() = _white.value
         set(v) { _white.value = v; prefs.whiteIcons = v }
 
+    private val _iconPack = mutableStateOf(prefs.iconPack)
+    /** Package of the chosen icon pack, "" for none. */
+    var iconPack: String
+        get() = _iconPack.value
+        set(v) { _iconPack.value = v; prefs.iconPack = v }
+
+    /** Per-app (and per built-in tile) name, icon and colours, by tile key. */
+    val customs = mutableStateMapOf<String, AppCustom>().apply { putAll(prefs.customs) }
+
+    fun setCustom(key: String, custom: AppCustom?) {
+        if (custom == null || custom.isEmpty) customs.remove(key) else customs[key] = custom
+        prefs.customs = customs.toMap()
+    }
+
+    fun editCustom(key: String, change: (AppCustom) -> AppCustom) =
+        setCustom(key, change(customs[key] ?: AppCustom()))
+
     /** Start background picture for the Photo look, null until the user picks one. */
     var photo by mutableStateOf<ImageBitmap?>(null)
+
+    /** Pictures the photos tile cycles through (up to 10, picked by the user). */
+    var tilePhotos by mutableStateOf<List<ImageBitmap>>(emptyList())
 
     val tiles = mutableStateListOf<Tile>().apply { addAll(prefs.tiles) }
     val seeded: Boolean get() = prefs.seeded
 
+    // Saved as false at once on a new install, so leaving mid-guide does not skip it next time
+    private val _onboarded = mutableStateOf(prefs.onboarded).also { if (!it.value) prefs.onboarded = false }
+    /** False while the first-run guide should show. */
+    var onboarded: Boolean
+        get() = _onboarded.value
+        set(v) { _onboarded.value = v; prefs.onboarded = v }
+
     // Screen state, not saved
     var editingId by mutableStateOf<Long?>(null)
     var personaliseOpen by mutableStateOf(false)
+    /** Key of the app or tile whose edit page is open. */
+    var editKey by mutableStateOf<String?>(null)
     var phase by mutableStateOf(Phase.Idle)
     var launchId by mutableStateOf<Long?>(null)
     val turnstile = Animatable(0f)

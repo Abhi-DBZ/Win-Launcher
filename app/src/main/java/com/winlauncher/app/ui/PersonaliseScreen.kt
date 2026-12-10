@@ -41,17 +41,100 @@ import com.winlauncher.app.data.Background
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.TileSize
+import android.Manifest
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.winlauncher.app.core.AppRepository
+import com.winlauncher.app.core.City
+import com.winlauncher.app.core.IconPackInfo
+import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.core.WeatherRepository
+import com.winlauncher.app.data.PHOTOS_TILE
+import com.winlauncher.app.data.STEPS_TILE
+import com.winlauncher.app.data.STORAGE_TILE
+import com.winlauncher.app.data.WEATHER_TILE
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+@Composable
+private fun WeatherSection(state: LauncherState, weather: WeatherRepository, onRequestPermission: (String) -> Unit) {
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<City>>(emptyList()) }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) { results = emptyList(); return@LaunchedEffect }
+        delay(450)
+        results = weather.searchCities(query)
+    }
+    val place = when {
+        weather.useLocation -> "my location"
+        else -> weather.cityName ?: "not set"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Weather", place)
+        ChipRow(listOf("°C" to false, "°F" to true), weather.fahrenheit, state.rounded) { weather.setFahrenheit(it) }
+        ChipRow(listOf("Use my location" to true), weather.useLocation, state.rounded) {
+            if (weather.useLocation) weather.setUseLocation(false)
+            else {
+                weather.setUseLocation(true)
+                if (!weather.hasLocationPermission()) onRequestPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                else scope.launch { weather.refresh(force = true) }
+            }
+        }
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            textStyle = textStyle(16, color = p.fg),
+            cursorBrush = SolidColor(p.accent),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search a city" },
+            decorationBox = { inner ->
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.outline, shapeOf(state.rounded)).padding(horizontal = 12.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Glyph(Glyphs.search, p.fg, 20.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) BasicText("Search a city", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                        inner()
+                    }
+                }
+            }
+        )
+        results.forEach { city ->
+            ActionRow(city.name, city.detail.ifBlank { "%.2f, %.2f".format(city.lat, city.lon) }) {
+                weather.setCity(city)
+                query = ""
+                results = emptyList()
+                if (!state.isPinned(WEATHER_TILE)) state.pin(WEATHER_TILE, TileSize.Wide)
+                scope.launch { weather.refresh(force = true) }
+            }
+        }
+        Hint("Forecasts come from Open-Meteo. Only the place is sent, nothing about you.")
+    }
+}
 
 const val SOURCE_URL = "https://github.com/Abhi-DBZ/Win-Launcher"
 
 @Composable
 fun PersonaliseScreen(
     state: LauncherState,
+    repo: AppRepository,
+    live: LiveInfo,
+    weather: WeatherRepository,
     version: String,
     onClose: () -> Unit,
     onPickPhoto: () -> Unit,
+    onPickTilePhotos: () -> Unit,
+    onRequestPermission: (String) -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     onOpenUrl: (String) -> Unit
@@ -59,6 +142,8 @@ fun PersonaliseScreen(
     val p = LocalPalette.current
     var licenceOpen by remember { mutableStateOf(false) }
     BackHandler { if (licenceOpen) licenceOpen = false else onClose() }
+    // Permissions can change while this is open; resumeSignal moves after each answer, so read it to redraw
+    @Suppress("UNUSED_VARIABLE") val permissionTick = state.resumeSignal
 
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(
@@ -137,6 +222,19 @@ fun PersonaliseScreen(
                 Hint("White uses the app's themed icon. Apps without one keep their colours.")
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val packs by produceState<List<IconPackInfo>?>(null) { value = repo.installedPacks() }
+                SectionTitle("Icon pack", packs?.firstOrNull { it.packageName == state.iconPack }?.label ?: "none")
+                when {
+                    packs == null -> Hint("Looking for icon packs...")
+                    packs!!.isEmpty() -> Hint("No icon pack installed. Any pack made for Nova, ADW or Lawnchair works.")
+                    else -> ChipRow(listOf("None" to "") + packs!!.map { it.label to it.packageName }, state.iconPack, state.rounded) {
+                        state.iconPack = it
+                    }
+                }
+                Hint("Apps the pack does not cover keep the tile icon style above. To change one app, hold its tile and tap the pencil, or hold it in the app list.")
+            }
+
             SwitchRow("Live tiles", "Tiles flip to show the time, battery, messages and music", state.liveTiles, state.rounded) {
                 state.liveTiles = it
             }
@@ -152,16 +250,38 @@ fun PersonaliseScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Add a tile")
-                val extra = listOf(
-                    (if (state.isPinned(CLOCK_TILE)) "clock (on Start)" else "clock") to CLOCK_TILE,
-                    (if (state.isPinned(BATTERY_TILE)) "battery (on Start)" else "battery") to BATTERY_TILE
-                )
+                val extra = listOf(CLOCK_TILE, WEATHER_TILE, PHOTOS_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE).map { key ->
+                    val name = builtInName(key).orEmpty().lowercase()
+                    (if (state.isPinned(key)) "$name (on Start)" else name) to key
+                }
                 ChipRow(extra, "", state.rounded) { key ->
                     if (state.isPinned(key)) state.unpinKey(key)
-                    else state.pin(key, if (key == CLOCK_TILE) TileSize.Wide else TileSize.Medium)
+                    else {
+                        state.pin(key, if (key == CLOCK_TILE || key == WEATHER_TILE) TileSize.Wide else TileSize.Medium)
+                        if (key == STEPS_TILE && !live.hasStepPermission()) onRequestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+                        if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) onPickTilePhotos()
+                    }
                 }
                 Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app.")
+                ActionRow(
+                    "Photos tile",
+                    if (state.tilePhotos.isEmpty()) "Pick up to 10 pictures. The tile fades from one to the next."
+                    else "${state.tilePhotos.size} pictures. Tap to pick again.",
+                    onPickTilePhotos
+                )
+                if (!live.hasCalendarPermission()) {
+                    ActionRow("Next event on the calendar tile", "Tap to allow calendar access. Events stay on your phone.") {
+                        onRequestPermission(Manifest.permission.READ_CALENDAR)
+                    }
+                }
+                if (state.isPinned(STEPS_TILE) && !live.hasStepPermission()) {
+                    ActionRow("Steps tile", "Tap to allow activity access, so the tile can read the step counter.") {
+                        onRequestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+                    }
+                }
             }
+
+            WeatherSection(state, weather, onRequestPermission)
 
             ActionRow(
                 "Home app",
@@ -174,6 +294,9 @@ fun PersonaliseScreen(
                 Hint("Win Launcher $version")
                 ActionRow("Font: Selawik", "By Microsoft, under the SIL Open Font License 1.1. Tap to read it.") { licenceOpen = true }
                 ActionRow("Source code", SOURCE_URL.removePrefix("https://")) { onOpenUrl(SOURCE_URL) }
+                ActionRow("Show the guide again", "The first-run tour: colours, gestures and live tiles.") {
+                    state.onboarded = false
+                }
                 Hint("Inspired by the Windows Phone Start screen. Not made by or connected with Microsoft.")
             }
             Spacer(Modifier.height(24.dp))

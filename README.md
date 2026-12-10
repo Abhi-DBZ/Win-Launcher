@@ -7,13 +7,13 @@
 <p align="center">
   <b>A simple Windows Phone style home screen for Android.</b><br>
   Live tiles that flip, the turnstile animation, tiles that tilt under your finger and an accent colour of your choice.<br>
-  No Shizuku, no root, no account, no ads, no tracking.
+  Icon packs, live weather, a photos tile and message previews. No Shizuku, no root, no account, no ads, no tracking.
 </p>
 
 <p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-0050EF?style=flat-square&labelColor=1f1f1f">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-FA6800?style=flat-square&labelColor=1f1f1f">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.1.0-00ABA9?style=flat-square&labelColor=1f1f1f">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-00ABA9?style=flat-square&labelColor=1f1f1f">
 </p>
 
 ---
@@ -24,7 +24,8 @@ Win Launcher brings back the Start screen of Windows Phone: a grid of flat tiles
 alphabetical app list one swipe away, and the motion that made it feel alive. It is a normal Android launcher,
 so it works on any phone with Android 8.0 or newer, without Shizuku, root or special setup.
 
-It is built to stay simple: one Start screen, one app list, one personalise page.
+It is built to stay simple: one Start screen, one app list, one personalise page. On first start a short guide
+walks through the colours, the gestures and the optional live-tile permissions.
 
 ## Features
 
@@ -32,20 +33,34 @@ It is built to stay simple: one Start screen, one app list, one personalise page
 - **Tiles in four sizes**: small, medium, wide and large, on a grid of **4 or 6 tiles per row**.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
 - Tiles **glide** to their new place after every change.
-- Pin any app from the app list, plus two built-in tiles: **Clock** and **Battery**.
+- Pin any app from the app list, plus built-in tiles: **Clock**, **Weather**, **Photos**, **Battery**, **Steps** and **Storage**.
+- **Edit any tile or app**: its name, its icon (from an icon pack), its tile colour and its name colour. Hold a tile
+  and tap the pencil, or hold the app in the app list.
 
 ### Live tiles
 Live tiles flip now and then to show more:
 | Tile | Front | Back |
 |---|---|---|
 | Clock | Time, day and date | Next alarm |
+| Weather | Temperature, place, conditions, high and low | The next three days |
+| Photos | Your pictures, cross-fading with a slow zoom | |
 | Battery | Charge level | Charging state and temperature |
-| Calendar app | Today's date | Unread count |
+| Steps ** | Steps today | Progress to 8,000 |
+| Storage | Free space | Used and total |
+| Calendar app | Today's date | Next event ** |
 | Clock app | App icon | Next alarm |
-| Any app with notifications * | Icon and unread count | Newest message |
+| Messages, WhatsApp, mail, any app with notifications * | Icon, unread count and a preview of the newest message | The newest message in full |
 | The music app playing * | App icon | Song and artist |
 
-\* Only after you allow notification access in personalise. That access is optional, and nothing leaves your phone.
+\* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>
+\*\* Only after you allow activity (steps) or calendar access. Both are optional.
+
+**Weather** uses [Open-Meteo](https://open-meteo.com) (free, no account). Pick a city in personalise, or allow your
+approximate location. Only the place is sent; the forecast refreshes at most every 30 minutes, and only while a
+weather tile is on Start. Celsius or Fahrenheit.
+
+**Photos**: pick up to 10 pictures with Android's photo picker (no storage permission). They are scaled down and
+copied into the app; the tile fades from one to the next, each zooming in slowly.
 
 ### Animations
 - **Turnstile**: when you open an app from a tile, the tiles swing away row by row, and swing back in when you return.
@@ -68,7 +83,12 @@ Live tiles flip now and then to show more:
 - **Tiles per row**: 4 or 6.
 - **Tile corners**: square, as on Windows Phone, or rounded.
 - **Tile icons**: white (the app's themed icon, like Windows Phone glyphs) or original colours.
-- Switches for **live tiles** and **animations**.
+- **Icon pack**: any pack made for Nova, ADW, Lawnchair and similar launchers. A white pack suits the Metro look.
+  Apps the pack does not cover keep the tile icon style.
+- **Per-app edits**: name, icon from any installed pack, tile colour and name colour; reset any time.
+- **Weather**: city search or approximate location, Celsius or Fahrenheit.
+- **Add a tile**: clock, weather, photos, battery, steps, storage.
+- Switches for **live tiles** and **animations**, and **show the guide again**.
 
 ### Type
 The whole launcher uses **Selawik**, Microsoft's open-licensed font made to match Segoe UI, so headings and
@@ -98,10 +118,16 @@ Every release is signed with the same key, so new versions install over the old 
 |---|---|
 | See all installed apps | A launcher lists every app. |
 | Ask to uninstall apps | The "uninstall" item in the app list. Android still asks you first. |
-| Notification access (optional, off until you allow it) | Unread counts, the newest message and the song playing on tiles. |
+| Internet | Only for the weather tile's forecast from Open-Meteo. |
+| Approximate location (optional, asked only if you choose it) | Weather for where you are, instead of a city you picked. |
+| Calendar (optional, asked only if you choose it) | The next event on the calendar tile. |
+| Physical activity (optional, asked only if you pin the steps tile) | Reading the phone's step counter. |
+| Notification access (optional, off until you allow it) | Unread counts, message previews and the song playing on tiles. |
 
-Win Launcher has **no internet permission**. It collects nothing and sends nothing. Your layout and settings stay
-on the phone. A Start photo you pick is copied into the app's own storage and never leaves it.
+Win Launcher collects nothing and has no analytics. The only thing that ever leaves the phone is the place for
+the weather forecast (a city's coordinates, or your approximate location), and only while a weather tile is on
+Start. Your layout, settings, messages and photos stay on the phone; pictures you pick are copied into the app's
+own storage.
 
 ## Build from source
 
@@ -126,18 +152,21 @@ with that version's notes from `CHANGELOG.md`.
 | `.../data/Layout.kt` | Tile sizes and the grid packing (unit tested) |
 | `.../data/Prefs.kt`, `LauncherState.kt` | Saved settings and layout, screen state |
 | `.../core/AppRepository.kt` | Installed apps, icons, launching, first layout |
-| `.../core/LiveInfo.kt` | Battery, next alarm, song playing |
+| `.../core/LiveInfo.kt` | Battery, next alarm, song playing, steps, storage, next event |
+| `.../core/IconPacks.kt` | Reads Nova/ADW style icon packs (appfilter.xml, drawable.xml) |
+| `.../core/Weather.kt` | Open-Meteo forecast and city search (parser unit tested) |
 | `.../service/WinNotificationListener.kt` | Optional notification reader for live tiles |
 | `.../ui/StartScreen.kt` | Tiles, live faces, flip, tilt, turnstile, edit mode |
 | `.../ui/AppListScreen.kt` | App list, search, letter grid |
 | `.../ui/PersonaliseScreen.kt` | Settings page and font licence |
+| `.../ui/EditAppScreen.kt` | Per-app name, icon, tile colour and name colour; icon pack picker |
+| `.../ui/WelcomeScreen.kt` | The first-run guide |
 
 ## Roadmap
 
 - Folders on Start
 - Android widgets as tiles
-- More built-in live tiles (weather, steps, photos)
-- Icon packs
+- Contacts (people) tile
 - Backup and restore of the layout
 - In-app updates
 

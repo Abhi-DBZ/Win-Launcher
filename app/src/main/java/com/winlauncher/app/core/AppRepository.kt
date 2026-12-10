@@ -22,6 +22,7 @@ import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.provider.Telephony
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.winlauncher.app.R
@@ -107,6 +108,7 @@ class AppRepository(private val context: Context) {
             val collator = Collator.getInstance()
             list.sortWith { a, b -> collator.compare(a.label, b.label) }
             iconCache.clear()
+            packs.clear()
             clockPackage = defaultPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             calendarPackage = defaultPackage(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
             _apps.value = list
@@ -115,19 +117,68 @@ class AppRepository(private val context: Context) {
 
     fun find(key: String): AppItem? = _apps.value.firstOrNull { it.key == key }
 
+    val packs = IconPacks(context)
+    // Icons shown in the icon picker: many, small, kept only while recently used
+    private val pickerCache = object : LruCache<String, ImageBitmap>(400) {}
+
     /**
-     * The app's icon as a bitmap. With [white] the Android 13+ monochrome layer is drawn in white,
-     * like Windows Phone's tile glyphs; apps without one keep their colour icon.
+     * The icon to show for [item]. Order: the icon picked for this app ([spec]), then the chosen
+     * icon pack ([pack]), then the app's own icon. With [white] the app's Android 13+ monochrome
+     * layer is drawn in white, like Windows Phone's tile glyphs; apps without one keep their colours.
+     * Icon pack icons are drawn as they are.
      */
-    suspend fun icon(item: AppItem, white: Boolean, sizePx: Int = 160): ImageBitmap? {
-        val cacheKey = "${item.key}|$white|$sizePx"
+    suspend fun icon(item: AppItem, white: Boolean, sizePx: Int = 160, pack: String = "", spec: String? = null): ImageBitmap? {
+        val cacheKey = "${item.key}|$white|$sizePx|$pack|$spec"
         iconCache[cacheKey]?.let { return it }
         return withContext(Dispatchers.IO) {
-            val info = infos[item.key] ?: return@withContext null
-            val drawable = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
-            val bmp = runCatching { render(drawable, white, sizePx) }.getOrNull() ?: return@withContext null
+            val packDrawable = spec?.let { specDrawable(it) }
+                ?: if (pack.isNotBlank()) packs.iconFor(pack, item.packageName, item.className) else null
+            val bmp = if (packDrawable != null) {
+                runCatching { render(packDrawable, false, sizePx) }.getOrNull()
+            } else {
+                val info = infos[item.key] ?: return@withContext null
+                val drawable = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
+                runCatching { render(drawable, white, sizePx) }.getOrNull()
+            } ?: return@withContext null
             bmp.asImageBitmap().also { iconCache[cacheKey] = it }
         }
+    }
+
+    /** A picked icon on its own, for built-in tiles. */
+    suspend fun specIcon(spec: String, sizePx: Int = 160): ImageBitmap? {
+        val cacheKey = "spec|$spec|$sizePx"
+        iconCache[cacheKey]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val d = specDrawable(spec) ?: return@withContext null
+            runCatching { render(d, false, sizePx) }.getOrNull()?.asImageBitmap()?.also { iconCache[cacheKey] = it }
+        }
+    }
+
+    /** One icon of a pack, for the picker grid. */
+    suspend fun packIcon(pack: String, name: String, sizePx: Int = 112): ImageBitmap? {
+        val cacheKey = "$pack/$name|$sizePx"
+        pickerCache.get(cacheKey)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val d = packs.drawable(pack, name) ?: return@withContext null
+            runCatching { render(d, false, sizePx) }.getOrNull()?.asImageBitmap()?.also { pickerCache.put(cacheKey, it) }
+        }
+    }
+
+    suspend fun installedPacks(): List<IconPackInfo> = withContext(Dispatchers.IO) { packs.installed() }
+
+    /** Every icon name in [pack], with the one the pack gives [item] first. */
+    suspend fun packIconNames(pack: String, item: AppItem?): List<String> = withContext(Dispatchers.IO) {
+        val all = packs.allIcons(pack)
+        val mapped = item?.let { packs.mappedName(pack, it.packageName, it.className) }
+        if (mapped != null) listOf(mapped) + all.filter { it != mapped } else all
+    }
+
+    private fun specDrawable(spec: String): Drawable? {
+        val body = spec.removePrefix("pack:").takeIf { spec.startsWith("pack:") } ?: return null
+        val pkg = body.substringBefore('/')
+        val name = body.substringAfter('/', "")
+        if (pkg.isBlank() || name.isBlank()) return null
+        return packs.drawable(pkg, name)
     }
 
     private fun render(drawable: Drawable, white: Boolean, size: Int): Bitmap {

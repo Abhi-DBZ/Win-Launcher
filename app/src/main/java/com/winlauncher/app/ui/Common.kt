@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -127,5 +128,31 @@ fun ActionRow(title: String, sub: String, onClick: () -> Unit) {
     ) {
         BasicText(title, style = textStyle(16, FontWeight.SemiBold, p.fg))
         Hint(sub)
+    }
+}
+
+/** A grid of colour squares, five to a row; [selected] gets a ring. */
+@Composable
+fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolean, onPick: (Int) -> Unit) {
+    val p = LocalPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        colours.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (name, colour) ->
+                    val on = colour == selected
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .then(if (on) Modifier.border(3.dp, p.fg, shapeOf(rounded)) else Modifier)
+                            .padding(if (on) 6.dp else 0.dp)
+                            .background(Color(colour), shapeOf(rounded))
+                            .then(if (colour == 0xFF000000.toInt() && p.dark) Modifier.border(1.dp, p.outline, shapeOf(rounded)) else Modifier)
+                            .plainClick(name) { onPick(colour) }
+                    )
+                }
+                repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }

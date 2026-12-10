@@ -2,7 +2,12 @@ package com.winlauncher.app.ui
 
 import android.text.format.DateFormat
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -79,8 +84,16 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.winlauncher.app.core.AppItem
+import com.winlauncher.app.data.AppCustom
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.core.STEP_GOAL
+import com.winlauncher.app.core.WeatherParser
+import com.winlauncher.app.core.WeatherRepository
+import com.winlauncher.app.data.PHOTOS_TILE
+import com.winlauncher.app.data.STEPS_TILE
+import com.winlauncher.app.data.STORAGE_TILE
+import com.winlauncher.app.data.WEATHER_TILE
 import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
@@ -104,13 +117,16 @@ import kotlin.math.roundToInt
 
 /** What one side of a tile shows. */
 sealed interface Face {
-    /** The app's icon, with the unread count beside it when there is one. */
-    data class Iconic(val count: Int) : Face
+    /**
+     * The app's icon, with the unread count beside it when there is one, and a small preview of
+     * the newest message ([from]: [text]) on medium and wide tiles.
+     */
+    data class Iconic(val count: Int, val from: String? = null, val text: String? = null) : Face
     /** A big number or time, then a few short lines. */
     data class Text(val big: String?, val lines: List<Line>) : Face
 }
 
-data class Line(val text: String, val bold: Boolean = false)
+data class Line(val text: String, val bold: Boolean = false, val maxLines: Int = 1)
 
 data class TileModel(
     val tile: Tile,
@@ -120,7 +136,13 @@ data class TileModel(
     /** The face a live tile flips to; null for tiles with nothing more to show. */
     val back: Face?,
     /** Built-in tiles draw a line icon instead of an app icon. */
-    val glyph: ImageVector?
+    val glyph: ImageVector?,
+    /** Icon the user picked from an icon pack, "pack:<package>/<name>". */
+    val iconSpec: String? = null,
+    /** The user's tile colour, null for the accent (or the photo). */
+    val tileColor: Color? = null,
+    /** Colour of the name and the text on the tile. */
+    val textColor: Color = Color.White
 )
 
 // Turnstile timing, in ms
@@ -134,6 +156,7 @@ fun StartScreen(
     state: LauncherState,
     repo: AppRepository,
     live: LiveInfo,
+    weather: WeatherRepository,
     apps: List<AppItem>,
     scroll: ScrollState,
     onTileLaunch: (TileModel, outTotalMs: Float) -> Unit,
@@ -151,7 +174,9 @@ fun StartScreen(
 
     // Tiles whose app is gone (or not loaded yet) stay saved but are not drawn
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
-        buildModel(t, byKey, repo, live, counts, latest, now, is24, state.liveTiles)?.let { i to it }
+        buildModel(t, byKey, repo, live, weather, counts, latest, now, is24, state.liveTiles)
+            ?.let { withCustom(it, state.customs[t.key]) }
+            ?.let { i to it }
     }
     val cols = state.columns
     val packed = TileLayout.pack(models.map { it.second.tile.size }, cols)
@@ -310,6 +335,12 @@ private fun TileView(
     val selected = state.editingId == m.tile.id
     val small = placed.w == 1
     val target = IntOffset(x.roundToInt(), y.roundToInt())
+    // The gesture blocks below outlive recompositions: read the latest values through these
+    val tapNow by rememberUpdatedState(onTap)
+    val longPressNow by rememberUpdatedState(onLongPress)
+    val dropNow by rememberUpdatedState(onDrop)
+    val targetNow by rememberUpdatedState(target)
+    val originNow by rememberUpdatedState(Offset(x + wPx / 2f, y + hPx / 2f))
 
     // Tiles glide to their new place after a resize, unpin, drop or column change
     val pos = remember { Animatable(target, IntOffset.VectorConverter) }
@@ -331,8 +362,13 @@ private fun TileView(
     val flip by animateFloatAsState(if (flipped) 180f else 0f, tween(800, easing = FastOutSlowInEasing), label = "flip")
     val rootPos = remember { mutableStateOf(Offset.Zero) }
     val white = state.whiteIcons
-    val icon by produceState<ImageBitmap?>(null, m.app?.key, white) {
-        value = m.app?.let { repo.icon(it, white) }
+    val pack = state.iconPack
+    val icon by produceState<ImageBitmap?>(null, m.app?.key, white, pack, m.iconSpec) {
+        value = when {
+            m.app != null -> repo.icon(m.app, white, 160, pack, m.iconSpec)
+            m.iconSpec != null -> repo.specIcon(m.iconSpec)
+            else -> null
+        }
     }
     val shape = shapeOf(state.rounded)
     val wDp = with(density) { wPx.toDp() }
@@ -369,8 +405,8 @@ private fun TileView(
                         tryAwaitRelease()
                         press = null
                     },
-                    onTap = { onTap() },
-                    onLongPress = { press = null; onLongPress() }
+                    onTap = { tapNow() },
+                    onLongPress = { press = null; longPressNow() }
                 )
             }
             .pointerInput(m.tile.id, editing) {
@@ -379,9 +415,9 @@ private fun TileView(
                     onDragStart = { dragging = true; state.editingId = m.tile.id },
                     onDrag = { change, amount -> change.consume(); drag += amount },
                     onDragEnd = {
-                        val dropped = target + drag.round()
+                        val dropped = targetNow + drag.round()
                         scope.launch { pos.snapTo(dropped) }
-                        onDrop(Offset(x + drag.x + wPx / 2f, y + drag.y + hPx / 2f))
+                        dropNow(originNow + drag)
                         drag = Offset.Zero
                         dragging = false
                     },
@@ -408,21 +444,68 @@ private fun TileView(
                         cameraDistance = 14f * density.density
                     }
             ) {
-                val showBack = flip > 90f && m.back != null && !small
-                val face = if (small) Face.Iconic((m.front as? Face.Iconic)?.count ?: 0) else if (showBack) m.back!! else m.front
-                Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
-                    FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos)
+                if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
+                    PhotoCycle(state.tilePhotos, m, shape, small, cycle = state.liveTiles, zoom = state.animations, seed = m.tile.id)
+                } else {
+                    val showBack = flip > 90f && m.back != null && !small
+                    val face = if (small) Face.Iconic((m.front as? Face.Iconic)?.count ?: 0) else if (showBack) m.back!! else m.front
+                    Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
+                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos)
+                    }
                 }
             }
         }
         if (selected) {
             val btn = min(36f, min(wDp.value, hDp.value) / 2.3f).dp
+            EditButton(Glyphs.pencil, "Edit ${m.label}", btn, Modifier.align(Alignment.TopStart).padding(3.dp)) {
+                state.editKey = m.tile.key
+            }
             EditButton(Glyphs.close, "Unpin ${m.label}", btn, Modifier.align(Alignment.TopEnd).padding(3.dp)) {
                 state.unpin(m.tile.id)
             }
             EditButton(Glyphs.resize, "Resize ${m.label}", btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
                 state.resize(m.tile.id)
             }
+        }
+    }
+}
+
+/**
+ * The photos tile: the picked pictures one after another, cross-fading, each slowly zooming in
+ * (with [zoom]). With [cycle] off it keeps the first picture.
+ */
+@Composable
+private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.compose.ui.graphics.Shape, small: Boolean, cycle: Boolean, zoom: Boolean, seed: Long) {
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(photos.size, cycle) {
+        index = 0
+        if (!cycle || photos.size < 2) return@LaunchedEffect
+        delay(1500L + (seed % 5) * 700L)
+        while (true) {
+            delay(5000)
+            index = (index + 1) % photos.size
+        }
+    }
+    val img = photos[index.coerceIn(0, photos.size - 1)]
+    Box(Modifier.fillMaxSize().clip(shape).background(Color.Black)) {
+        Crossfade(targetState = img, animationSpec = tween(900), label = "photo") { bmp ->
+            val scale = remember(bmp) { Animatable(1f) }
+            LaunchedEffect(bmp, zoom) { if (zoom) scale.animateTo(1.12f, tween(6000, easing = LinearEasing)) }
+            Image(
+                bmp,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            )
+        }
+        if (!small) {
+            BasicText(
+                m.label,
+                style = textStyle(13, SemiLight, m.textColor).copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 4f)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
+            )
         }
     }
 }
@@ -473,7 +556,10 @@ private fun FaceView(
     rootPos: State<Offset>
 ) {
     val p = LocalPalette.current
-    val bgModifier = if (photo != null && screen.width > 0) {
+    val ink = m.textColor
+    val bgModifier = if (m.tileColor != null) {
+        Modifier.background(m.tileColor)
+    } else if (photo != null && screen.width > 0) {
         Modifier.drawBehind {
             // One picture across all of Start: each tile shows its own slice of it
             val s = max(screen.width / photo.width.toFloat(), screen.height / photo.height.toFloat())
@@ -492,17 +578,48 @@ private fun FaceView(
     Box(Modifier.fillMaxSize().clip(shape).then(bgModifier)) {
         when (face) {
             is Face.Iconic -> {
-                val iconDp = if (small) wDp * 0.46f else min(wDp, hDp) * 0.32f
-                Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                val hasPreview = !small && face.from != null
+                val wide = wDp > hDp * 1.5f
+                val iconDp = if (small) wDp * 0.46f else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)
+                val iconAlign = when {
+                    hasPreview && wide -> Alignment.CenterStart
+                    hasPreview -> Alignment.TopCenter
+                    else -> Alignment.Center
+                }
+                val iconPad = when {
+                    hasPreview && wide -> Modifier.padding(start = 18.dp, bottom = 12.dp)
+                    hasPreview -> Modifier.padding(top = (hDp * 0.16f).dp)
+                    else -> Modifier
+                }
+                if (hasPreview) {
+                    // Newest message: beside the icon on a wide tile, one line above the name on a medium one
+                    Column(
+                        if (wide) Modifier.align(Alignment.CenterStart).padding(start = (iconDp * 2.2f + 28f).dp, end = 10.dp, bottom = 12.dp)
+                        else Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 24.dp)
+                    ) {
+                        BasicText(
+                            face.from.orEmpty(),
+                            style = textStyle(if (wide) 15 else 12, FontWeight.SemiBold, ink),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        if (!face.text.isNullOrBlank()) BasicText(
+                            face.text,
+                            style = textStyle(if (wide) 14 else 12, color = ink.copy(alpha = 0.9f)),
+                            maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Row(Modifier.align(iconAlign).then(iconPad), verticalAlignment = Alignment.CenterVertically) {
                     when {
-                        m.glyph != null -> Glyph(m.glyph, Color.White, iconDp.dp)
+                        m.iconSpec != null && icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
+                        m.glyph != null -> Glyph(m.glyph, ink, iconDp.dp)
                         icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
                     }
                     if (face.count > 0) {
                         Spacer(Modifier.width(6.dp))
                         BasicText(
                             if (face.count > 99) "99+" else face.count.toString(),
-                            style = textStyle((iconDp * 0.62f).roundToInt().coerceAtLeast(11), FontWeight.Light, Color.White)
+                            style = textStyle((iconDp * 0.62f).roundToInt().coerceAtLeast(11), FontWeight.Light, ink)
                         )
                     }
                 }
@@ -516,7 +633,7 @@ private fun FaceView(
                     face.big?.let {
                         BasicText(
                             it,
-                            style = textStyle(min(hDp * 0.26f, 46f).roundToInt(), FontWeight.Light, Color.White)
+                            style = textStyle(min(hDp * 0.26f, 46f).roundToInt(), FontWeight.Light, ink)
                                 .copy(lineHeight = (min(hDp * 0.26f, 46f) * 1.08f).sp),
                             maxLines = 1
                         )
@@ -524,8 +641,8 @@ private fun FaceView(
                     face.lines.forEach { line ->
                         BasicText(
                             line.text,
-                            style = textStyle(if (line.bold) lineSize + 1 else lineSize, if (line.bold) FontWeight.SemiBold else FontWeight.Normal, Color.White),
-                            maxLines = 1,
+                            style = textStyle(if (line.bold) lineSize + 1 else lineSize, if (line.bold) FontWeight.SemiBold else FontWeight.Normal, ink),
+                            maxLines = line.maxLines,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -535,7 +652,7 @@ private fun FaceView(
         if (!small) {
             BasicText(
                 m.label,
-                style = textStyle(13, SemiLight, Color.White),
+                style = textStyle(13, SemiLight, ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
@@ -570,11 +687,34 @@ private fun dayLabel(ms: Long, now: Long): String {
     }
 }
 
+private fun gb(bytes: Long): String {
+    val g = bytes / 1_000_000_000.0
+    return if (g >= 10) "${g.roundToInt()} GB" else "%.1f GB".format(g)
+}
+
+private fun weatherGlyph(code: Int?): ImageVector = when (code ?: -1) {
+    0, 1 -> Glyphs.sun
+    in 51..67, in 80..82, in 95..99 -> Glyphs.rain
+    else -> Glyphs.cloud
+}
+
+/** Applies the user's name, icon and colours for this tile. */
+private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
+    if (c == null) return m
+    return m.copy(
+        label = c.label?.takeIf { it.isNotBlank() } ?: m.label,
+        iconSpec = c.icon,
+        tileColor = c.tileColor?.let { Color(it) },
+        textColor = c.labelColor?.let { Color(it) } ?: Color.White
+    )
+}
+
 private fun buildModel(
     t: Tile,
     byKey: Map<String, AppItem>,
     repo: AppRepository,
     live: LiveInfo,
+    weather: WeatherRepository,
     counts: Map<String, Int>,
     latest: Map<String, LatestNote>,
     now: Long,
@@ -607,6 +747,53 @@ private fun buildModel(
                 glyph = if (b?.charging == true) Glyphs.bolt else Glyphs.battery
             )
         }
+        WEATHER_TILE -> {
+            val w = weather.weather
+            val f = weather.fahrenheit
+            val front = if (w == null) {
+                Face.Text(null, listOf(Line("Weather", true), Line(if (weather.hasPlace) "Loading..." else "Pick a place in personalise")))
+            } else {
+                Face.Text(
+                    WeatherParser.temp(w.tempC, f),
+                    listOf(
+                        Line(w.place.ifBlank { "Weather" }, true),
+                        Line("${WeatherParser.describe(w.code)}, ${WeatherParser.temp(w.maxC, f)} / ${WeatherParser.temp(w.minC, f)}")
+                    )
+                )
+            }
+            val back = w?.takeIf { liveOn && it.days.isNotEmpty() }?.let { wd ->
+                Face.Text(null, listOf(Line("Next days", true)) + wd.days.map { d ->
+                    Line("${d.day}  ${WeatherParser.temp(d.maxC, f)} / ${WeatherParser.temp(d.minC, f)}  ${WeatherParser.describe(d.code)}")
+                })
+            }
+            return TileModel(t, null, "Weather", front, back, weatherGlyph(w?.code))
+        }
+        STEPS_TILE -> {
+            val steps = live.stepsToday
+            val front = if (steps == null) {
+                Face.Text(null, listOf(Line("Steps", true), Line(if (live.hasStepPermission()) "No step counter" else "Allow in personalise")))
+            } else {
+                Face.Text("%,d".format(steps), listOf(Line("steps today")))
+            }
+            val back = steps?.takeIf { liveOn }?.let {
+                Face.Text(null, listOf(Line("Goal ${"%,d".format(STEP_GOAL)}", true), Line("${it * 100 / STEP_GOAL}% done")))
+            }
+            return TileModel(t, null, "Steps", front, back, Glyphs.steps)
+        }
+        PHOTOS_TILE -> return TileModel(
+            t, null, "Photos",
+            front = Face.Text(null, listOf(Line("Photos", true), Line("Tap to pick a few pictures", maxLines = 2))),
+            back = null,
+            glyph = Glyphs.photo
+        )
+        STORAGE_TILE -> {
+            val st = live.storage
+            val front = Face.Text(st?.let { gb(it.freeBytes) } ?: "", listOf(Line("free")))
+            val back = st?.takeIf { liveOn }?.let {
+                Face.Text(null, listOf(Line("Storage", true), Line("${gb(it.totalBytes - it.freeBytes)} used"), Line("of ${gb(it.totalBytes)}")))
+            }
+            return TileModel(t, null, "Storage", front, back, Glyphs.storage)
+        }
     }
     val app = byKey[t.key] ?: return null
     val pkg = app.packageName
@@ -614,11 +801,21 @@ private fun buildModel(
     val note = if (app.isMainUser && liveOn) latest[pkg] else null
     val playing = live.nowPlaying?.takeIf { liveOn && it.packageName == pkg }
     val isCalendar = pkg == repo.calendarPackage
-    val front: Face = if (isCalendar && liveOn) Face.Text(fmt("d", now), listOf(Line(fmt("EEEE", now)))) else Face.Iconic(count)
+    val front: Face = when {
+        isCalendar && liveOn -> Face.Text(fmt("d", now), listOf(Line(fmt("EEEE", now))))
+        note != null -> Face.Iconic(count, note.title.ifBlank { app.label }, note.text)
+        else -> Face.Iconic(count)
+    }
+    val event = live.nextEvent
+    val eventFace = event?.let { e ->
+        val whenText = if (e.allDay) dayLabel(e.startMs, now) else "${dayLabel(e.startMs, now)}, ${fmt(timePattern, e.startMs)}"
+        Face.Text(null, listOf(Line(e.title, true), Line(whenText), Line(e.location)).filter { it.text.isNotBlank() })
+    }
     val back: Face? = when {
         !liveOn -> null
+        isCalendar && eventFace != null -> eventFace
         playing != null -> Face.Text(null, listOf(Line("Now playing", true), Line(playing.title), Line(playing.artist)).filter { it.text.isNotBlank() })
-        note != null -> Face.Text(null, listOf(Line(note.title.ifBlank { app.label }, true), Line(note.text)).filter { it.text.isNotBlank() })
+        note != null -> Face.Text(null, listOf(Line(note.title.ifBlank { app.label }, true), Line(note.text, maxLines = 4)).filter { it.text.isNotBlank() })
         pkg == repo.clockPackage && alarmFace != null -> alarmFace
         isCalendar -> Face.Iconic(count)
         else -> null

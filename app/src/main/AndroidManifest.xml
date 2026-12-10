@@ -6,6 +6,14 @@
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <!-- Weather tile only: fetches the forecast for the chosen place from Open-Meteo -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional: weather for where you are; asked only if you choose "use my location" -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Optional: next event on the calendar tile -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Optional: the steps tile reads the phone's step counter -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- "uninstall" in the app list -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
@@ -14,6 +22,18 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Weather tile tap opens a web search -->
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
+        <!-- Installed icon packs -->
+        <intent><action android:name="org.adw.launcher.THEMES" /></intent>
+        <intent><action android:name="com.novalauncher.THEME" /></intent>
+        <intent><action android:name="com.teslacoilsw.launcher.THEME" /></intent>
+        <intent><action android:name="com.anddoes.launcher.THEME" /></intent>
+        <intent><action android:name="ch.deletescape.lawnchair.ICONPACK" /></intent>
+        <intent><action android:name="com.gau.go.launcherex.theme" /></intent>
+        <intent><action android:name="com.fede.launcher.THEME_ICONPACK" /></intent>
     </queries>
 
     <application

@@ -336,7 +336,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         val artist = (meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
-        if (chosen == null || title.isBlank()) { nowPlaying = null; return }
+        if (chosen == null || meta == null || title.isBlank()) { nowPlaying = null; return }
         val s = stateOf(chosen)
         mediaVersion++
         nowPlaying = NowPlaying(

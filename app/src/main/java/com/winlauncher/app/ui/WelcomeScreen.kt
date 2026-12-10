@@ -346,8 +346,9 @@ private fun TileMosaic(state: LauncherState) {
     val p = LocalPalette.current
     val swing = remember { Mosaic.map { Animatable(if (state.animations) 0f else 1f) } }
     val turn = remember { Mosaic.map { Animatable(0f) } }
-    LaunchedEffect(Unit) {
-        if (!state.animations) return@LaunchedEffect
+    // Restarts when the guide comes back on screen; no timer runs while it is hidden
+    LaunchedEffect(state.visible) {
+        if (!state.animations || !state.visible) return@LaunchedEffect
         Mosaic.forEachIndexed { i, m ->
             launch {
                 delay(250L + m.row * 110L + m.col * 55L)

@@ -107,12 +107,19 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onStart() {
         super.onStart()
+        state.visible = true
         live.start()
     }
 
     override fun onStop() {
+        state.visible = false
         live.stop()
         super.onStop()
+    }
+
+    override fun onPause() {
+        state.leftAfterLaunch = true
+        super.onPause()
     }
 
     override fun onResume() {
@@ -160,8 +167,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
         return when (m.tile.key) {
             CLOCK_TILE -> repo.openIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+            // The Battery page of Settings; battery saver settings, then Settings itself, if a phone lacks it
             BATTERY_TILE -> repo.openIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) ||
-                repo.openIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+                repo.openIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) ||
+                repo.openIntent(Intent(Settings.ACTION_SETTINGS))
             STORAGE_TILE -> repo.openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
             WEATHER_TILE -> {
                 val q = "weather " + (weather.weather?.place ?: weather.cityName).orEmpty()

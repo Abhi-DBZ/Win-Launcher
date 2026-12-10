@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Phase
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.key
+import kotlinx.coroutines.delay
 
 /** What the screens ask the activity to do. */
 interface LauncherActions {
@@ -94,19 +96,29 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     fun launchTile(m: TileModel, outTotal: Float) {
         if (actions.tapInPlace(m)) return
         scope.launch {
-            if (state.animations) {
-                state.launchId = m.tile.id
-                state.phase = Phase.Out
-                state.turnstile.snapTo(0f)
-                state.turnstile.animateTo(outTotal, tween(outTotal.toInt(), easing = LinearEasing))
-            }
-            val opened = actions.openTile(m)
-            if (opened && state.animations) {
-                state.returnPending = true
-            } else {
-                state.phase = Phase.Idle
-                state.launchId = null
-                state.turnstile.snapTo(0f)
+            try {
+                if (state.animations) {
+                    state.launchId = m.tile.id
+                    state.phase = Phase.Out
+                    state.turnstile.snapTo(0f)
+                    state.turnstile.animateTo(outTotal, tween(outTotal.toInt(), easing = LinearEasing))
+                }
+                state.leftAfterLaunch = false
+                val opened = actions.openTile(m)
+                if (opened && state.animations) {
+                    state.returnPending = true
+                    // The launcher normally goes behind the app within a moment. If it never does
+                    // (the app opened as a small window, or refused), swing back in instead of
+                    // leaving Start blank and still.
+                    delay(2000)
+                    if (state.returnPending && !state.leftAfterLaunch) {
+                        state.returnPending = false
+                        swingIn(state)
+                    }
+                }
+            } finally {
+                // Whatever happened (cancelled, failed, nothing opened), Start must end up usable
+                if (!state.returnPending && state.phase == Phase.Out) settle(state)
             }
         }
     }
@@ -124,6 +136,9 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                     if (page == 0) {
                         StartScreen(
                             state = state,
+                            // Live tiles and photos move only while Start is really on screen
+                            active = state.visible && state.onboarded && pager.currentPage == 0 &&
+                                !state.personaliseOpen && state.editKey == null,
                             repo = repo,
                             live = live,
                             weather = weather,
@@ -175,7 +190,11 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 ) {
                     val key = editKey ?: lastEditKey.value
                     if (key != null) {
-                        EditAppScreen(state, repo, key, apps.firstOrNull { it.key == key }) { state.editKey = null }
+                        // key(): a fresh page (and text field) for each tile, so text the keyboard is
+                        // still sending for one tile can never land on the next one
+                        key(key) {
+                            EditAppScreen(state, repo, key, apps.firstOrNull { it.key == key }) { state.editKey = null }
+                        }
                     }
                 }
                 SideEffect { if (editKey != null) lastEditKey.value = editKey }
@@ -205,14 +224,25 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     }
 }
 
-/** Start's tiles swing in from the left edge (or just appear, with animations off). */
+/**
+ * Start's tiles swing in from the left edge (or just appear, with animations off). Interrupted
+ * (another resume, Home pressed), the tiles jump to place: Start never stays half-swung, which
+ * would leave it ignoring touches.
+ */
 private suspend fun swingIn(state: LauncherState) {
-    if (state.animations) {
-        state.phase = Phase.In
-        state.turnstile.snapTo(0f)
-        state.turnstile.animateTo(state.inTotalMs, tween(state.inTotalMs.toInt(), easing = LinearEasing))
+    try {
+        if (state.animations) {
+            state.phase = Phase.In
+            state.turnstile.snapTo(0f)
+            state.turnstile.animateTo(state.inTotalMs, tween(state.inTotalMs.toInt(), easing = LinearEasing))
+        }
+    } finally {
+        settle(state)
     }
+}
+
+/** Tiles in place and touchable. Not suspending, so it also runs from a cancelled coroutine. */
+private fun settle(state: LauncherState) {
     state.phase = Phase.Idle
     state.launchId = null
-    state.turnstile.snapTo(0f)
 }

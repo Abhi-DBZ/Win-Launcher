@@ -51,6 +51,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _white.value
         set(v) { _white.value = v; prefs.whiteIcons = v }
 
+    private val _photoMotion = mutableStateOf(prefs.photoMotion)
+    var photoMotion: Boolean
+        get() = _photoMotion.value
+        set(v) { _photoMotion.value = v; prefs.photoMotion = v }
+
     private val _iconPack = mutableStateOf(prefs.iconPack)
     /** Package of the chosen icon pack, "" for none. */
     var iconPack: String
@@ -94,6 +99,10 @@ class LauncherState(private val prefs: Prefs) {
     val turnstile = Animatable(0f)
     /** Set when a tile launched an app; Start swings back in when the launcher returns. */
     var returnPending = false
+    /** Set by onPause: the launcher really went behind the app a tile opened. */
+    var leftAfterLaunch = false
+    /** True between onStart and onStop. Repeating animations run only while this is true. */
+    var visible by mutableStateOf(false)
     /** Bumped each time Home is pressed while the launcher is already showing. */
     var homeSignal by mutableIntStateOf(0)
     /** Bumped on every onResume, to play the return turnstile and refresh the clock. */
@@ -136,7 +145,8 @@ class LauncherState(private val prefs: Prefs) {
         tiles.add(to, t); save()
     }
 
-    private fun nextId(): Long = (tiles.maxOfOrNull { it.id } ?: 0L) + 1L
+    // Never reuses the id of a tile that was unpinned, so no tile inherits another's on-screen state
+    private fun nextId(): Long = maxOf(System.currentTimeMillis(), (tiles.maxOfOrNull { it.id } ?: 0L) + 1L)
 
     private fun save() { prefs.tiles = tiles.toList() }
 }

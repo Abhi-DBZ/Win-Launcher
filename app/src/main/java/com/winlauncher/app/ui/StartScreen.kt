@@ -145,6 +145,11 @@ data class TileModel(
     val textColor: Color = Color.White
 )
 
+/** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
+private const val FLIP_EVERY_MS = 5000L
+/** Time each picture of the photos tile stays. */
+private const val PHOTO_EVERY_MS = 8000L
+
 // Turnstile timing, in ms
 private const val ROW_STEP = 28f
 private const val COL_STEP = 14f
@@ -154,6 +159,8 @@ private const val IN_MS = 320f
 @Composable
 fun StartScreen(
     state: LauncherState,
+    /** Start is on screen (not behind another page, an overlay or another app): live tiles may move. */
+    active: Boolean,
     repo: AppRepository,
     live: LiveInfo,
     weather: WeatherRepository,
@@ -168,7 +175,7 @@ fun StartScreen(
     val context = LocalContext.current
     val counts by NotificationHub.counts.collectAsState()
     val latest by NotificationHub.latest.collectAsState()
-    val now = rememberMinuteClock(state.resumeSignal)
+    val now = rememberMinuteClock(state.resumeSignal, active)
     val is24 = DateFormat.is24HourFormat(context)
     val byKey = remember(apps) { apps.associateBy { it.key } }
 
@@ -185,16 +192,17 @@ fun StartScreen(
     val outTotal = maxDelay + 90f + OUT_MS
     SideEffect { state.inTotalMs = maxDelay + IN_MS }
 
-    // Live tiles flip one at a time, at random, every few seconds
+    // Live tiles flip one at a time, at random, every few seconds. Only while Start is on screen:
+    // each flip draws frames for most of a second, so the loop stops (no timer, no frames) otherwise.
     val flips = remember { mutableStateMapOf<Long, Boolean>() }
     val flippable = models.filter { it.second.back != null && it.second.tile.size != TileSize.Small }.map { it.second.tile.id }
     val flippableNow = rememberUpdatedState(flippable)
-    LaunchedEffect(state.liveTiles) {
-        flips.clear()
-        if (!state.liveTiles) return@LaunchedEffect
+    LaunchedEffect(state.liveTiles) { if (!state.liveTiles) flips.clear() }
+    LaunchedEffect(state.liveTiles, active) {
+        if (!state.liveTiles || !active) return@LaunchedEffect
         var last = -1L
         while (true) {
-            delay(2600)
+            delay(FLIP_EVERY_MS)
             if (state.phase != Phase.Idle || state.editingId != null) continue
             val ids = flippableNow.value
             if (ids.isEmpty()) continue
@@ -253,6 +261,7 @@ fun StartScreen(
                             photo = photo,
                             screen = screen,
                             flipped = flips[m.tile.id] == true && state.liveTiles,
+                            active = active,
                             onTap = {
                                 if (state.editingId != null) state.editingId = m.tile.id
                                 else if (state.phase == Phase.Idle) onTileLaunch(m, outTotal)
@@ -325,6 +334,7 @@ private fun TileView(
     photo: ImageBitmap?,
     screen: IntSize,
     flipped: Boolean,
+    active: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onDrop: (Offset) -> Unit
@@ -445,7 +455,12 @@ private fun TileView(
                     }
             ) {
                 if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
-                    PhotoCycle(state.tilePhotos, m, shape, small, cycle = state.liveTiles, zoom = state.animations, seed = m.tile.id)
+                    PhotoCycle(
+                        state.tilePhotos, m, shape, small,
+                        cycle = state.liveTiles && active,
+                        zoom = state.animations && state.photoMotion && active,
+                        seed = m.tile.id
+                    )
                 } else {
                     val showBack = flip > 90f && m.back != null && !small
                     val face = if (small) Face.Iconic((m.front as? Face.Iconic)?.count ?: 0) else if (showBack) m.back!! else m.front
@@ -472,17 +487,18 @@ private fun TileView(
 
 /**
  * The photos tile: the picked pictures one after another, cross-fading, each slowly zooming in
- * (with [zoom]). With [cycle] off it keeps the first picture.
+ * (with [zoom], off by default: it redraws the tile on every frame). With [cycle] off it holds the
+ * current picture and runs no timer.
  */
 @Composable
 private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.compose.ui.graphics.Shape, small: Boolean, cycle: Boolean, zoom: Boolean, seed: Long) {
     var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(photos.size) { if (index >= photos.size) index = 0 }
     LaunchedEffect(photos.size, cycle) {
-        index = 0
         if (!cycle || photos.size < 2) return@LaunchedEffect
         delay(1500L + (seed % 5) * 700L)
         while (true) {
-            delay(5000)
+            delay(PHOTO_EVERY_MS)
             index = (index + 1) % photos.size
         }
     }
@@ -490,7 +506,7 @@ private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.
     Box(Modifier.fillMaxSize().clip(shape).background(Color.Black)) {
         Crossfade(targetState = img, animationSpec = tween(900), label = "photo") { bmp ->
             val scale = remember(bmp) { Animatable(1f) }
-            LaunchedEffect(bmp, zoom) { if (zoom) scale.animateTo(1.12f, tween(6000, easing = LinearEasing)) }
+            LaunchedEffect(bmp, zoom) { if (zoom) scale.animateTo(1.12f, tween(PHOTO_EVERY_MS.toInt(), easing = LinearEasing)) }
             Image(
                 bmp,
                 contentDescription = null,
@@ -662,9 +678,12 @@ private fun FaceView(
 }
 
 @Composable
-private fun rememberMinuteClock(resumeSignal: Int): Long {
+private fun rememberMinuteClock(resumeSignal: Int, active: Boolean): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(resumeSignal) {
+    // Ticks on the minute while Start is on screen; catches up at once when it comes back
+    LaunchedEffect(resumeSignal, active) {
+        now = System.currentTimeMillis()
+        if (!active) return@LaunchedEffect
         while (true) {
             val n = System.currentTimeMillis()
             now = n
@@ -736,14 +755,8 @@ private fun buildModel(
             return TileModel(
                 t, null, "Battery",
                 front = Face.Text(b?.let { "${it.level}%" } ?: "", listOf(Line(if (b?.charging == true) "charging" else "battery"))),
-                back = if (liveOn && b != null) Face.Text(
-                    null,
-                    listOf(
-                        Line("Battery", true),
-                        Line(if (b.charging) "Charging" else "Not charging"),
-                        Line("${b.tempC.roundToInt()}°C")
-                    )
-                ) else null,
+                // Static: no back face, so it never flips
+                back = null,
                 glyph = if (b?.charging == true) Glyphs.bolt else Glyphs.battery
             )
         }
@@ -753,20 +766,18 @@ private fun buildModel(
             val front = if (w == null) {
                 Face.Text(null, listOf(Line("Weather", true), Line(if (weather.hasPlace) "Loading..." else "Pick a place in personalise")))
             } else {
-                Face.Text(
-                    WeatherParser.temp(w.tempC, f),
-                    listOf(
-                        Line(w.place.ifBlank { "Weather" }, true),
-                        Line("${WeatherParser.describe(w.code)}, ${WeatherParser.temp(w.maxC, f)} / ${WeatherParser.temp(w.minC, f)}")
-                    )
+                val today = listOf(
+                    Line(w.place.ifBlank { "Weather" }, true),
+                    Line("${WeatherParser.describe(w.code)}, ${WeatherParser.temp(w.maxC, f)} / ${WeatherParser.temp(w.minC, f)}")
                 )
-            }
-            val back = w?.takeIf { liveOn && it.days.isNotEmpty() }?.let { wd ->
-                Face.Text(null, listOf(Line("Next days", true)) + wd.days.map { d ->
+                // A large tile has room for the next days; smaller ones keep to today
+                val days = if (t.size == TileSize.Large) w.days.map { d ->
                     Line("${d.day}  ${WeatherParser.temp(d.maxC, f)} / ${WeatherParser.temp(d.minC, f)}  ${WeatherParser.describe(d.code)}")
-                })
+                } else emptyList()
+                Face.Text(WeatherParser.temp(w.tempC, f), today + days)
             }
-            return TileModel(t, null, "Weather", front, back, weatherGlyph(w?.code))
+            // Static: no back face, so it never flips
+            return TileModel(t, null, "Weather", front, null, weatherGlyph(w?.code))
         }
         STEPS_TILE -> {
             val steps = live.stepsToday

@@ -236,7 +236,7 @@ fun PersonaliseScreen(
                 Hint("Apps the pack does not cover keep the tile icon style above. To change one app, hold its tile and tap the pencil, or hold it in the app list.")
             }
 
-            SwitchRow("Live tiles", "Tiles flip to show the time, battery, messages and music", state.liveTiles, state.rounded) {
+            SwitchRow("Live tiles", "Tiles flip to show the next alarm, events, messages and music", state.liveTiles, state.rounded) {
                 state.liveTiles = it
             }
             SwitchRow("Animations", "Turnstile when apps open, tilt when you press a tile", state.animations, state.rounded) {
@@ -270,6 +270,13 @@ fun PersonaliseScreen(
                     else "${state.tilePhotos.size} pictures. Tap to pick again.",
                     onPickTilePhotos
                 )
+                if (state.tilePhotos.isNotEmpty()) {
+                    SwitchRow(
+                        "Moving photos",
+                        "Each picture zooms in slowly. Uses a little more battery.",
+                        state.photoMotion, state.rounded
+                    ) { state.photoMotion = it }
+                }
                 if (!live.hasCalendarPermission()) {
                     ActionRow("Next event on the calendar tile", "Tap to allow calendar access. Events stay on your phone.") {
                         onRequestPermission(Manifest.permission.READ_CALENDAR)

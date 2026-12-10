@@ -13,7 +13,7 @@
 <p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-0050EF?style=flat-square&labelColor=1f1f1f">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-FA6800?style=flat-square&labelColor=1f1f1f">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-00ABA9?style=flat-square&labelColor=1f1f1f">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.2.1-00ABA9?style=flat-square&labelColor=1f1f1f">
 </p>
 
 ---
@@ -42,9 +42,9 @@ Live tiles flip now and then to show more:
 | Tile | Front | Back |
 |---|---|---|
 | Clock | Time, day and date | Next alarm |
-| Weather | Temperature, place, conditions, high and low | The next three days |
-| Photos | Your pictures, cross-fading with a slow zoom | |
-| Battery | Charge level | Charging state and temperature |
+| Weather | Temperature, place, conditions, high and low; a large tile adds the next three days | (stays still) |
+| Photos | Your pictures, cross-fading; a slow zoom is optional | |
+| Battery | Charge level and charging state; opens the Battery page of Settings | (stays still) |
 | Steps ** | Steps today | Progress to 8,000 |
 | Storage | Free space | Used and total |
 | Calendar app | Today's date | Next event ** |
@@ -60,7 +60,11 @@ approximate location. Only the place is sent; the forecast refreshes at most eve
 weather tile is on Start. Celsius or Fahrenheit.
 
 **Photos**: pick up to 10 pictures with Android's photo picker (no storage permission). They are scaled down and
-copied into the app; the tile fades from one to the next, each zooming in slowly.
+copied into the app; the tile fades from one to the next every few seconds. "Moving photos" in personalise
+adds a slow zoom (it redraws the tile constantly, so it is off by default).
+
+**Battery**: live tiles flip, and photos change, only while Start is on screen. On another page, behind an app
+or with the screen off, nothing animates and no timer runs. The step counter is read in batches.
 
 ### Animations
 - **Turnstile**: when you open an app from a tile, the tiles swing away row by row, and swing back in when you return.

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.2.1
+
+- Fix: Start could stop responding after going home with a gesture (the tiles' swing-in got interrupted).
+  It now always finishes, and comes back by itself if an app opened without hiding the launcher.
+- Fix: a name edited on one tile could end up on another tile.
+- Weather and battery tiles stay still (no flip). A large weather tile shows the next three days.
+- The battery tile opens the Battery page of Settings.
+- Less battery use: live tiles, photos and the clock only update while Start is on screen; flips every 5 s
+  instead of 2.6 s; photos change every 8 s; the slow photo zoom is now the "Moving photos" switch, off by
+  default; the step counter is read in batches.
+
 ## v0.2.0
 
 - **First-run guide**: five short pages (hello, your colours, how it works, live tiles, home app). Skip it any time;

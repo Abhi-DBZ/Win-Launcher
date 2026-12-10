@@ -51,6 +51,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("white_icons", true)
         set(v) = sp.edit().putBoolean("white_icons", v).apply()
 
+    /** Slow zoom on the photos tile. Off by default: it redraws the tile on every frame. */
+    var photoMotion: Boolean
+        get() = sp.getBoolean("photo_motion", false)
+        set(v) = sp.edit().putBoolean("photo_motion", v).apply()
+
     /** Package of the chosen icon pack, "" for none. */
     var iconPack: String
         get() = sp.getString("icon_pack", "") ?: ""

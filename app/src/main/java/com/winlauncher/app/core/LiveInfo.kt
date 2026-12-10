@@ -136,7 +136,8 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         if (sensorOn || !hasStepPermission()) return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
-        sensorOn = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+        // Batched: the sensor hub reports every 10 s at most instead of waking the phone for each step
+        sensorOn = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 10_000_000)
     }
 
     private fun stopSteps() {

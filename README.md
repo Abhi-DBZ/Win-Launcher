@@ -148,7 +148,8 @@ swing in and out with the turnstile.
 - **add a tile**: **new folder**, Win Settings, clock, weather, music, notifications, quick settings, notes,
   calculator, photos, people, battery, steps, storage.
 - **live tiles**: the live tiles switch and notification access.
-- **gestures+animations**: turnstile and tilt, **double-tap to lock**.
+- **gestures+animations**: turnstile and tilt, **refresh rate** (dynamic: fastest while you touch or scroll, then
+  the phone's own rate so LTPO screens can drop low; always highest; phone decides), **double-tap to lock**.
 - **permissions**: every permission Win Launcher can use in one place (home app, notification access, location,
   calendar, physical activity, contacts, notifications, install updates, screen lock), what each is for, whether it
   is allowed, and **allow all**. A link opens Win Launcher's page in Android settings to allow or take one back.

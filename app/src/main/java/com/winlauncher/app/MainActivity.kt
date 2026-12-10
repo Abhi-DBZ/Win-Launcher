@@ -39,6 +39,7 @@ import com.winlauncher.app.data.PHOTOS_TILE
 import com.winlauncher.app.data.STEPS_TILE
 import com.winlauncher.app.data.STORAGE_TILE
 import com.winlauncher.app.data.WEATHER_TILE
+import com.winlauncher.app.data.RefreshMode
 import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.Background
 import com.winlauncher.app.data.CLOCK_TILE
@@ -160,8 +161,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { NotificationHub.changes.collect { live.refreshMedia() } }
         }
-        // High refresh rate only when asked for in Win Settings (it costs battery the whole time Start is open)
-        lifecycleScope.launch { snapshotFlow { state.highRefresh }.collect { applyRefreshRate(it) } }
+        // Refresh rate mode from Win Settings: High holds the fastest rate, Dynamic asks for it only
+        // while something moves (see dispatchTouchEvent and boostRefresh), Auto never asks
+        lifecycleScope.launch {
+            snapshotFlow { state.refreshMode }.collect { mode ->
+                refreshHandler.removeCallbacks(settleRefresh)
+                applyRefreshRate(mode == RefreshMode.High)
+            }
+        }
 
         setContent { LauncherRoot(state, repo, live, weather, this) }
     }
@@ -194,6 +201,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         updater.onResumed()
         updater.dailyCheck(state.autoUpdate)
         state.resumeSignal++
+        // The tiles swing back in on return
+        boostRefresh(1200L)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -207,6 +216,38 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
     }
 
+    private val refreshHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val settleRefresh = Runnable { if (state.refreshMode == RefreshMode.Dynamic) applyRefreshRate(false) }
+
+    /**
+     * Dynamic refresh rate: the fastest rate from the moment a finger touches the screen until a
+     * little after it lifts (a fling and the turnstile are still moving then), then back to the
+     * phone's choice so an LTPO screen can drop low while Start sits still.
+     */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (state.refreshMode == RefreshMode.Dynamic) {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    refreshHandler.removeCallbacks(settleRefresh)
+                    applyRefreshRate(true)
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> boostRefresh(1500L)
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Dynamic mode: the fastest rate for [ms] (the turnstile swinging back in, for one). */
+    private fun boostRefresh(ms: Long) {
+        if (state.refreshMode != RefreshMode.Dynamic) return
+        applyRefreshRate(true)
+        refreshHandler.removeCallbacks(settleRefresh)
+        refreshHandler.postDelayed(settleRefresh, ms)
+    }
+
+    /** The fastest display mode at the current resolution, worked out once. */
+    private var fastestMode = -1
+
     /**
      * With [high]: asks for the screen's fastest refresh rate (90 or 120 Hz on many phones) at the
      * current resolution. That pins the screen there even when nothing moves, so it is off by
@@ -216,11 +257,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private fun applyRefreshRate(high: Boolean) {
         runCatching {
             val wanted = if (!high) 0 else {
-                val disp = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
-                val current = disp.mode
-                disp.supportedModes
-                    .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-                    .maxByOrNull { it.refreshRate }?.modeId ?: return
+                if (fastestMode < 0) {
+                    val disp = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+                    val current = disp.mode
+                    fastestMode = disp.supportedModes
+                        .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                        .maxByOrNull { it.refreshRate }?.modeId ?: return
+                }
+                fastestMode
             }
             if (wanted != window.attributes.preferredDisplayModeId) {
                 window.attributes = window.attributes.apply { preferredDisplayModeId = wanted }

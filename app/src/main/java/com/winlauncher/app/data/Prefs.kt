@@ -8,6 +8,14 @@ import org.json.JSONObject
 enum class Background { Dark, Light, Photo, Wallpaper }
 
 /**
+ * Screen refresh rate while Win Launcher is open. Dynamic: the fastest rate while a finger is on
+ * the screen and for a moment after (scrolls, swipes, the turnstile), then the phone's own choice,
+ * so an LTPO screen can drop low when Start is still. High: always the fastest (costs battery).
+ * Auto: never asks, the phone decides.
+ */
+enum class RefreshMode { Dynamic, High, Auto }
+
+/**
  * The user's own look for one app or built-in tile; null fields keep the default.
  * [icon] is "pack:<icon pack package>/<drawable name>".
  */
@@ -65,10 +73,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("white_icons", true)
         set(v) = sp.edit().putBoolean("white_icons", v).apply()
 
-    /** Highest screen refresh rate while Win Launcher is open. Off by default: it costs battery. */
-    var highRefresh: Boolean
-        get() = sp.getBoolean("high_refresh", false)
-        set(v) = sp.edit().putBoolean("high_refresh", v).apply()
+    /** Refresh rate mode; v0.7.3's "highest refresh rate" switch carries over as High. */
+    var refreshMode: RefreshMode
+        get() = runCatching { RefreshMode.valueOf(sp.getString("refresh_mode", null) ?: "") }
+            .getOrElse { if (sp.getBoolean("high_refresh", false)) RefreshMode.High else RefreshMode.Dynamic }
+        set(v) = sp.edit().putString("refresh_mode", v.name).apply()
 
     /** Slow zoom on the photos tile. Off by default: it redraws the tile on every frame. */
     var photoMotion: Boolean

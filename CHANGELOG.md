@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.4
+
+- **Dynamic refresh rate** (new default): the screen runs at its fastest rate (90 or 120 Hz) while you touch,
+  scroll or swipe, as apps open and as the tiles swing back in, then returns to the phone's own rate, so an LTPO
+  screen can drop as low as 1 Hz while Start sits still. Win Settings > gestures+animations > refresh rate:
+  dynamic, always highest, or phone decides. "Highest refresh rate" turned on in v0.7.3 becomes always highest.
+
 ## v0.7.3
 
 - **Uses much less battery**:

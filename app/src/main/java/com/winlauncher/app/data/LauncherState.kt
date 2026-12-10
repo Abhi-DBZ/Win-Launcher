@@ -54,10 +54,10 @@ class LauncherState(private val prefs: Prefs) {
         get() = _white.value
         set(v) { _white.value = v; prefs.whiteIcons = v }
 
-    private val _highRefresh = mutableStateOf(prefs.highRefresh)
-    var highRefresh: Boolean
-        get() = _highRefresh.value
-        set(v) { _highRefresh.value = v; prefs.highRefresh = v }
+    private val _refreshMode = mutableStateOf(prefs.refreshMode)
+    var refreshMode: RefreshMode
+        get() = _refreshMode.value
+        set(v) { _refreshMode.value = v; prefs.refreshMode = v }
 
     private val _photoMotion = mutableStateOf(prefs.photoMotion)
     var photoMotion: Boolean

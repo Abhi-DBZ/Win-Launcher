@@ -49,6 +49,7 @@ import com.winlauncher.app.core.UpdateState
 import com.winlauncher.app.core.WeatherRepository
 import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.Background
+import com.winlauncher.app.data.RefreshMode
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.PEOPLE_TILE
@@ -385,12 +386,19 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
     SwitchRow("Animations", "Turnstile when apps open, tilt when you press a tile", state.animations, state.rounded) {
         state.animations = it
     }
-    SwitchRow(
-        "Highest refresh rate",
-        "Keeps the screen at its fastest rate (90 or 120 Hz) while Start is open: a little smoother, but it uses " +
-            "more battery even when nothing moves. Off: the phone picks the rate itself.",
-        state.highRefresh, state.rounded
-    ) { state.highRefresh = it }
+    SectionTitle("Refresh rate")
+    ChipRow(
+        listOf("dynamic" to RefreshMode.Dynamic, "always highest" to RefreshMode.High, "phone decides" to RefreshMode.Auto),
+        state.refreshMode, state.rounded
+    ) { state.refreshMode = it }
+    Hint(
+        when (state.refreshMode) {
+            RefreshMode.Dynamic -> "Fastest rate (90 or 120 Hz) while you touch, scroll or swipe and as apps open, then the phone's own rate, " +
+                "so an LTPO screen can drop as low as 1 Hz when Start is still. Smooth and light on the battery."
+            RefreshMode.High -> "The fastest rate all the time Start is open, even when nothing moves. Smoothest, but uses the most battery."
+            RefreshMode.Auto -> "Win Launcher never asks: the phone picks the rate. Some phones then keep apps at 60 Hz."
+        }
+    )
     SwitchRow(
         "Double-tap to lock",
         "Double-tap an empty part of Start to turn the screen off. Needs the screen-lock permission. " +

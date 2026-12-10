@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.2
+
+- **Close button on an open folder**: an × next to edit closes it (tapping the folder tile still works too).
+
 ## v0.8.1
 
 - **Tile settings on the edit page**: hold a tile, tap the pencil, and its own options are right there under tile

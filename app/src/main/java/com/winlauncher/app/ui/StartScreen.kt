@@ -1203,8 +1203,13 @@ private fun FolderPanel(
             }
             BasicText(
                 if (editing) "done" else "edit", style = textStyle(14, FontWeight.SemiBold, p.fg),
-                modifier = Modifier.plainClick(if (editing) "Done editing" else "Edit the folder") { editing = !editing }.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 2.dp)
+                modifier = Modifier.plainClick(if (editing) "Done editing" else "Edit the folder") { editing = !editing }.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 6.dp)
             )
+            // Close the folder (tapping its tile again does the same)
+            Box(
+                Modifier.size(40.dp).plainClick("Close the folder") { editing = false; state.openFolder = null },
+                contentAlignment = Alignment.Center
+            ) { Glyph(Glyphs.close, p.fg, 18.dp) }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cell = (maxWidth - gapDp * (cols - 1)) / cols

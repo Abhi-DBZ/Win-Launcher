@@ -24,7 +24,7 @@ Win Launcher brings back the Start screen of Windows Phone: a grid of flat tiles
 alphabetical app list one swipe away, and the motion that made it feel alive. It is a normal Android launcher,
 so it works on any phone with Android 8.0 or newer, without Shizuku, root or special setup.
 
-It is built to stay simple: one Start screen, one app list, one personalise page. On first start a short guide
+It is built to stay simple: one Start screen, one app list, one Win Settings. On first start a short guide
 walks through the colours, the gestures and the optional live-tile permissions.
 
 ## Features
@@ -33,7 +33,8 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Tiles in four sizes**: small, medium, wide and large, on a grid of **4 or 6 tiles per row**.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
 - Tiles **glide** to their new place after every change.
-- Pin any app from the app list, plus built-in tiles: **Clock**, **Weather**, **Photos**, **People**, **Battery**, **Steps** and **Storage**.
+- Pin any app from the app list, plus built-in tiles: **Win Settings**, **Clock**, **Weather**, **Photos**, **People**, **Battery**, **Steps** and **Storage**.
+- **Space above the tiles** and **between tiles** to your taste.
 - **Edit any tile or app**: its name, its icon (from an icon pack), its **icon size**, its tile colour and its name
   colour, and whether it is **live**. Hold a tile and tap the pencil, or hold the app in the app list.
 - **Folders**: in edit mode, drag one app tile onto another to make a folder; drop more apps on it to add them. The
@@ -52,7 +53,7 @@ Live tiles flip now and then to show more:
 | Photos | Your pictures, cross-fading; a slow zoom is optional | |
 | People | Favourite contacts' photos | |
 | Folder | Small icons of the apps inside, unread total | |
-| Battery | Charge level and charging state; opens the Battery page of Settings | (stays still) |
+| Battery | Charge level and charging state; opens the battery app | (stays still) |
 | Steps ** | Steps today | Progress to 8,000 |
 | Storage | Free space | Used and total |
 | Calendar app | Today's date | Next event ** |
@@ -63,12 +64,12 @@ Live tiles flip now and then to show more:
 \* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>
 \*\* Only after you allow activity (steps) or calendar access. Both are optional.
 
-**Weather** uses [Open-Meteo](https://open-meteo.com) (free, no account). Pick a city in personalise, or allow your
+**Weather** uses [Open-Meteo](https://open-meteo.com) (free, no account). Pick a city in Win Settings, or allow your
 approximate location. Only the place is sent; the forecast refreshes at most every 30 minutes, and only while a
 weather tile is on Start. Celsius or Fahrenheit.
 
 **Photos**: pick up to 10 pictures with Android's photo picker (no storage permission). They are scaled down and
-copied into the app; the tile fades from one to the next every few seconds. "Moving photos" in personalise
+copied into the app; the tile fades from one to the next every few seconds. "Moving photos" in Win Settings
 adds a slow zoom (it redraws the tile constantly, so it is off by default).
 
 Any single tile can be made still on its edit page: it then never flips, shows no message preview and (for photos)
@@ -76,6 +77,20 @@ does not change picture. The unread count stays.
 
 **Battery**: live tiles flip, and photos change, only while Start is on screen. On another page, behind an app
 or with the screen off, nothing animates and no timer runs. The step counter is read in batches.
+
+### Small apps behind the tiles
+The weather, battery, steps and calendar tiles open small apps inside Win Launcher, full screen in the Windows Phone
+style: swipe between pivots, with an app bar of round buttons at the bottom. The tiles swing away as one opens and
+swing back when you leave it.
+
+| App | Pivots |
+|---|---|
+| Weather | now (feels like, humidity, wind, UV, rain chance, sunrise, sunset), hourly (24 h), daily (7 days) |
+| Battery | now (level, charging, time to full), details (temperature, health, voltage, type, cycles, capacity) |
+| Steps | today (against your goal, distance, calories), history (last 7 days and every recorded day) |
+| Calendar | agenda (next 30 days), month; tap an event to open it, or add one |
+
+The calendar app's own tile opens the agenda; turn that off in Win Settings > applications > calendar.
 
 ### Animations
 - **Turnstile**: when you open an app from a tile, the tiles swing away row by row, and swing back in when you return.
@@ -88,28 +103,26 @@ or with the screen off, nothing animates and no timer runs. The step counter is 
 - Tap a letter box for the **letter grid** and jump straight to any letter.
 - **Search** by name, by any word in the name, or by **initials** (`gm` finds Google Maps). Press Go to open the first match.
 - Hold an app for **pin to Start**, **edit**, **hide from app list**, **app info** and **uninstall**. Hidden apps
-  still show up in search, and come back from personalise.
+  still show up in search, and come back from Win Settings.
 - Apps installed in the last week carry a **new** label until you open them.
 - Work profile apps are listed too, marked "work".
 
-### Personalise
-- **20 accent colours**: lime, green, emerald, teal, cyan, cobalt, indigo, violet, pink, magenta, crimson, red,
-  orange, amber, yellow, brown, olive, steel, mauve and taupe.
-- **Background**: Dark (pure black, kind to OLED screens), Light, **Photo**, where one picture of yours
-  shows through all the tiles at once, or **Wallpaper**, where the phone's own wallpaper (live ones too) shows
-  through the tiles.
-- **Tiles per row**: 4 or 6.
-- **Tile corners**: square, as on Windows Phone, or rounded.
-- **Tile icons**: white (the app's themed icon, like Windows Phone glyphs) or original colours.
-- **Icon pack**: any pack made for Nova, ADW, Lawnchair and similar launchers. A white pack suits the Metro look.
-  Apps the pack does not cover keep the tile icon style.
-- **Per-app edits**: name, icon from any installed pack, tile colour and name colour; reset any time.
-- **Weather**: city search or approximate location, Celsius or Fahrenheit.
-- **Add a tile**: clock, weather, photos, people, battery, steps, storage.
-- Switches for **live tiles**, **animations** and **double-tap to lock**, and **show the guide again**.
-- **Hidden apps**: the list of apps hidden from the app list; tap one to show it again.
-- **Backup**: save your layout, folders, names, colours, people and settings to a file you choose, and restore it
-  later or on another phone. Pictures are not in the file.
+### Win Settings
+Laid out like Windows Phone settings: open it from **win settings** at the bottom of Start or from its tile.
+
+**system**
+- **start+theme**: 20 accent colours; background Dark (pure black, kind to OLED screens), Light, **Photo** (one
+  picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper, live ones too).
+- **tiles**: 4 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
+  original-colour icons, any Nova/ADW/Lawnchair **icon pack**.
+- **add a tile**: Win Settings, clock, weather, photos, people, battery, steps, storage.
+- **live tiles**: the live tiles switch and notification access.
+- **gestures+animations**: turnstile and tilt, **double-tap to lock**.
+- **hidden apps**, **backup** (save and restore to a file), **updates**, **home app**, **about**.
+
+**applications**: weather (place and units), photos, people, steps (daily goal), calendar.
+
+Per-tile edits (name, icon, icon size, colours, live or still) are on each tile: hold it and tap the pencil.
 
 ### Type
 The whole launcher uses **Selawik**, Microsoft's open-licensed font made to match Segoe UI, so headings and
@@ -144,6 +157,7 @@ Every release is signed with the same key, so new versions install over the old 
 | Calendar (optional, asked only if you choose it) | The next event on the calendar tile. |
 | Physical activity (optional, asked only if you pin the steps tile) | Reading the phone's step counter. |
 | Notification access (optional, off until you allow it) | Unread counts, message previews and the song playing on tiles. |
+| Install apps (used only when you tap Install on the updates page) | Installing a new version of Win Launcher. Android asks you to confirm. |
 | Contacts (optional, asked when you add someone to the people tile) | Only the photos of the people you picked. Names and calling work without it. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 
@@ -181,7 +195,10 @@ with that version's notes from `CHANGELOG.md`.
 | `.../service/WinNotificationListener.kt` | Optional notification reader for live tiles |
 | `.../ui/StartScreen.kt` | Tiles, live faces, flip, tilt, turnstile, edit mode |
 | `.../ui/AppListScreen.kt` | App list, search, letter grid |
-| `.../ui/PersonaliseScreen.kt` | Settings page and font licence |
+| `.../ui/SettingsScreen.kt` | Win Settings: system and applications lists, each page |
+| `.../ui/Metro.kt` | The Windows Phone page: app name, pivots, app bar, list items |
+| `.../ui/MiniApps.kt` | Weather, battery, steps and calendar apps |
+| `.../core/Updater.kt` | Update check, download and install from GitHub releases |
 | `.../ui/EditAppScreen.kt` | Per-app name, icon, tile colour and name colour; icon pack picker |
 | `.../ui/WelcomeScreen.kt` | The first-run guide |
 | `.../ui/Overlays.kt` | The open folder and the people page |
@@ -191,7 +208,7 @@ with that version's notes from `CHANGELOG.md`.
 ## Roadmap
 
 - Android widgets as tiles
-- In-app updates
+- In-app updates need the repository to be public (GitHub hides private releases)
 
 ## Credits
 

@@ -1,0 +1,317 @@
+package com.winlauncher.app.core
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
+import com.winlauncher.app.BuildConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class ReleaseInfo(val version: String, val notes: String, val apkUrl: String, val apkSize: Long, val pageUrl: String)
+
+/**
+ * Idle -> Checking -> UpToDate | Available -> Downloading -> Downloaded -> Installing -> (app restarts).
+ * Android's install prompt only ever appears after the user taps Install.
+ */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val release: ReleaseInfo) : UpdateState
+    data class Downloading(val release: ReleaseInfo, val done: Long = 0L, val total: Long = 0L) : UpdateState {
+        val progress: Float get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+    }
+    data class Downloaded(val release: ReleaseInfo, val note: String? = null) : UpdateState
+    data class Installing(val release: ReleaseInfo) : UpdateState
+    data class Error(val message: String, val release: ReleaseInfo? = null) : UpdateState
+}
+
+val UpdateState.release: ReleaseInfo?
+    get() = when (this) {
+        is UpdateState.Available -> release
+        is UpdateState.Downloading -> release
+        is UpdateState.Downloaded -> release
+        is UpdateState.Installing -> release
+        is UpdateState.Error -> release
+        else -> null
+    }
+
+/** Checks GitHub for a newer release of Win Launcher, downloads it and hands it to Android's installer. */
+class Updater(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val state: StateFlow<UpdateState> = _state
+    private var job: Job? = null
+    @Volatile internal var promptShown = false
+    private val dir: File get() = File(context.cacheDir, "update")
+    private val prefs get() = context.getSharedPreferences("win_updater", Context.MODE_PRIVATE)
+
+    val hasUpdate: Boolean get() = _state.value.let { it is UpdateState.Available || it is UpdateState.Downloaded }
+
+    init {
+        active = this
+        scope.launch(Dispatchers.IO) {
+            dir.listFiles()?.forEach { f ->
+                val v = f.name.removePrefix("WinLauncher-").substringBefore(".apk")
+                if (f.name.endsWith(".part") || !isNewer(v, BuildConfig.VERSION_NAME)) f.delete()
+            }
+        }
+    }
+
+    /** At most once every 20 hours, quietly: a failure leaves nothing behind. */
+    fun dailyCheck(enabled: Boolean) {
+        if (!enabled) return
+        val s = _state.value
+        if (s !is UpdateState.Idle && s !is UpdateState.UpToDate && s !is UpdateState.Error) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_check", 0L) in 0 until 20L * 3600_000L) return
+        prefs.edit().putLong("last_check", now).apply()
+        check(silent = true)
+    }
+
+    fun check(silent: Boolean = false) {
+        val before = _state.value
+        if (before is UpdateState.Checking || before is UpdateState.Downloading || before is UpdateState.Installing) return
+        _state.value = UpdateState.Checking
+        scope.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { latest() } }
+            _state.value = result.fold(
+                onSuccess = { r ->
+                    when {
+                        r == null || !isNewer(r.version, BuildConfig.VERSION_NAME) -> UpdateState.UpToDate
+                        complete(r) != null -> UpdateState.Downloaded(r)
+                        else -> UpdateState.Available(r)
+                    }
+                },
+                onFailure = { e -> if (silent) before else UpdateState.Error(e.message ?: "No connection") }
+            )
+        }
+    }
+
+    fun download(r: ReleaseInfo) {
+        if (job?.isActive == true) return
+        if (complete(r) != null) { _state.value = UpdateState.Downloaded(r); return }
+        _state.value = UpdateState.Downloading(r)
+        job = scope.launch {
+            try {
+                withContext(Dispatchers.IO) { fetchApk(r) }
+                _state.value = UpdateState.Downloaded(r)
+            } catch (e: CancellationException) {
+                _state.value = UpdateState.Available(r)
+                throw e
+            } catch (e: Exception) {
+                _state.value = UpdateState.Error("Download failed: ${e.message ?: "network error"}", r)
+            }
+        }
+    }
+
+    fun cancel() {
+        val r = (_state.value as? UpdateState.Downloading)?.release ?: return
+        job?.cancel()
+        job = null
+        part(r).delete()
+        _state.value = UpdateState.Available(r)
+    }
+
+    fun install(r: ReleaseInfo) {
+        val file = complete(r) ?: return download(r)
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            _state.value = UpdateState.Downloaded(r, "Allow Win Launcher to install apps, then come back and tap Install.")
+            return
+        }
+        promptShown = false
+        _state.value = UpdateState.Installing(r)
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { commit(file) } }
+                .onFailure { _state.value = UpdateState.Error("Couldn't start the installer: ${it.message}", r) }
+        }
+    }
+
+    /** Back in the launcher after Android's prompt was shown: if we are still running, it was closed. */
+    fun onResumed() {
+        val s = _state.value
+        if (s !is UpdateState.Installing || !promptShown) return
+        scope.launch {
+            delay(2500)
+            val now = _state.value
+            if (now is UpdateState.Installing && promptShown) {
+                promptShown = false
+                _state.value = UpdateState.Downloaded(s.release, "Install not finished? Tap Install to try again.")
+            }
+        }
+    }
+
+    internal fun feedback(message: String?, cancelled: Boolean = false) {
+        val r = _state.value.release
+        promptShown = false
+        when {
+            message == null -> Unit
+            cancelled && r != null && complete(r) != null -> _state.value = UpdateState.Downloaded(r, message)
+            else -> _state.value = UpdateState.Error(message, r)
+        }
+    }
+
+    private fun latest(): ReleaseInfo? {
+        val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 15_000
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        conn.setRequestProperty("User-Agent", "WinLauncher-Android")
+        try {
+            when (val code = conn.responseCode) {
+                200 -> Unit
+                // GitHub answers 404 for a private repository as well as a missing one
+                404 -> error("No public releases found. The GitHub repository has to be public for updates to work.")
+                else -> error("GitHub answered $code")
+            }
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val assets = json.optJSONArray("assets") ?: return null
+            val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }
+                ?: return null
+            return ReleaseInfo(
+                version = json.optString("tag_name").removePrefix("v"),
+                notes = json.optString("body"),
+                apkUrl = apk.getString("browser_download_url"),
+                apkSize = apk.optLong("size", 0L),
+                pageUrl = json.optString("html_url", "https://github.com/$REPO/releases")
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private suspend fun fetchApk(r: ReleaseInfo) {
+        dir.mkdirs()
+        dir.listFiles()?.forEach { it.delete() }
+        val part = part(r)
+        val conn = URL(r.apkUrl).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 30_000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", "WinLauncher-Android")
+        try {
+            if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+            val total = conn.contentLengthLong.takeIf { it > 0 } ?: r.apkSize
+            conn.inputStream.use { input ->
+                part.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    var lastEmit = 0L
+                    while (true) {
+                        currentCoroutineContextEnsureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        val t = SystemClock.uptimeMillis()
+                        if (t - lastEmit > 200) {
+                            lastEmit = t
+                            val d = done
+                            withContext(Dispatchers.Main) { _state.value = UpdateState.Downloading(r, d, total) }
+                        }
+                    }
+                    if (total > 0 && done != total) error("incomplete download")
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+        if (!part.renameTo(apk(r))) error("couldn't save the update")
+    }
+
+    private suspend fun currentCoroutineContextEnsureActive() = kotlinx.coroutines.currentCoroutineContext().ensureActive()
+
+    private fun complete(r: ReleaseInfo): File? {
+        val f = apk(r)
+        if (!f.isFile || f.length() <= 0L) return null
+        if (r.apkSize > 0 && f.length() != r.apkSize) return null
+        return f
+    }
+
+    private fun commit(file: File) {
+        val installer = context.packageManager.packageInstaller
+        val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+        installer.openSession(id).use { session ->
+            session.openWrite("win_update.apk", 0, file.length()).use { out ->
+                file.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            val sender = PendingIntent.getBroadcast(context, id, Intent(context, UpdateReceiver::class.java), flags).intentSender
+            session.commit(sender)
+        }
+    }
+
+    private fun apk(r: ReleaseInfo) = File(dir, "WinLauncher-${r.version}.apk")
+    private fun part(r: ReleaseInfo) = File(dir, "WinLauncher-${r.version}.apk.part")
+
+    companion object {
+        const val REPO = "Abhi-DBZ/Win-Launcher"
+        @Volatile var foreground = false
+        @Volatile internal var active: Updater? = null
+
+        fun isNewer(remote: String, local: String): Boolean {
+            fun parts(v: String) = v.split('.', '-').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+            val a = parts(remote)
+            val b = parts(local)
+            for (i in 0 until maxOf(a.size, b.size)) {
+                val x = a.getOrElse(i) { 0 }
+                val y = b.getOrElse(i) { 0 }
+                if (x != y) return x > y
+            }
+            return false
+        }
+    }
+}
+
+/** Android's answers about the install session. */
+class UpdateReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val u = Updater.active
+        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                else intent.getParcelableExtra(Intent.EXTRA_INTENT)) ?: return
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (Updater.foreground) {
+                    runCatching { context.startActivity(confirm) }
+                        .onSuccess { u?.promptShown = true }
+                        .onFailure { u?.feedback("Couldn't open Android's installer. Tap Install to try again.", cancelled = true) }
+                } else {
+                    u?.feedback("Open Win Settings > updates and tap Install to finish.", cancelled = true)
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> u?.feedback(null)
+            PackageInstaller.STATUS_FAILURE_ABORTED -> u?.feedback("Install cancelled. Tap Install to try again.", cancelled = true)
+            PackageInstaller.STATUS_FAILURE_CONFLICT -> u?.feedback("This update is signed with a different key than the installed app.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> u?.feedback("Not enough storage to install the update.")
+            else -> u?.feedback("Install failed ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "unknown error"}")
+        }
+    }
+}

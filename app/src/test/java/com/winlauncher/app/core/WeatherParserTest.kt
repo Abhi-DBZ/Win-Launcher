@@ -27,6 +27,38 @@ class WeatherParserTest {
     }
 
     @Test
+    fun readsHoursAndTheWholeWeekWhenPresent() {
+        val json = """
+            {"current":{"time":"2026-12-10T14:30","temperature_2m":30.1,"weather_code":2,"apparent_temperature":33.0,
+                        "relative_humidity_2m":62,"wind_speed_10m":11.5,"is_day":1},
+             "hourly":{"time":["2026-12-10T13:00","2026-12-10T14:00","2026-12-10T15:00"],
+                       "temperature_2m":[29.0,30.0,31.0],"weather_code":[1,2,3],
+                       "precipitation_probability":[0,10,40],"is_day":[1,1,1]},
+             "daily":{"time":["2026-12-10","2026-12-11"],"weather_code":[2,61],
+                      "temperature_2m_max":[33.0,31.0],"temperature_2m_min":[23.0,22.0],
+                      "precipitation_probability_max":[10,70],"sunrise":["2026-12-10T07:02","2026-12-11T07:03"],
+                      "sunset":["2026-12-10T18:01","2026-12-11T18:02"],"uv_index_max":[7.5,3.0]}}
+        """.trimIndent()
+        val w = WeatherParser.parseForecast(json, "Mumbai", Locale.ENGLISH)!!
+        assertEquals(62, w.humidity)
+        assertEquals(33.0, w.feelsC, 0.001)
+        assertEquals(2, w.week.size)
+        assertEquals(70, w.week[1].rain)
+        assertEquals("2026-12-10T18:01", w.week[0].sunset)
+        // The hour that already passed is left out
+        assertEquals(listOf("2026-12-10T14:00", "2026-12-10T15:00"), w.hours.map { it.time })
+        assertEquals(1, w.days.size)
+    }
+
+    @Test
+    fun anOldCachedAnswerStillParses() {
+        val w = WeatherParser.parseForecast(forecast, "Mumbai", Locale.ENGLISH)!!
+        assertEquals(4, w.week.size)
+        assertEquals(emptyList<HourForecast>(), w.hours)
+        assertEquals(-1, w.humidity)
+    }
+
+    @Test
     fun brokenAnswerGivesNull() {
         assertNull(WeatherParser.parseForecast("{\"oops\":1}", "x"))
     }

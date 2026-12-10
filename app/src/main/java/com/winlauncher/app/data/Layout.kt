@@ -26,6 +26,8 @@ const val STEPS_TILE = "w:steps"
 const val STORAGE_TILE = "w:storage"
 const val PHOTOS_TILE = "w:photos"
 const val PEOPLE_TILE = "w:people"
+/** Opens Win Settings. */
+const val SETTINGS_TILE = "w:settings"
 
 /** Folder tiles have keys "f:<number>"; what is inside is saved separately (Prefs.folders). */
 const val FOLDER_PREFIX = "f:"

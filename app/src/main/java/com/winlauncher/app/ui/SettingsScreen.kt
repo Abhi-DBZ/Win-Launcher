@@ -1,0 +1,501 @@
+package com.winlauncher.app.ui
+
+import android.Manifest
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.winlauncher.app.core.AppRepository
+import com.winlauncher.app.core.City
+import com.winlauncher.app.core.IconPackInfo
+import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.core.UpdateState
+import com.winlauncher.app.core.WeatherRepository
+import com.winlauncher.app.data.BATTERY_TILE
+import com.winlauncher.app.data.Background
+import com.winlauncher.app.data.CLOCK_TILE
+import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.PHOTOS_TILE
+import com.winlauncher.app.data.SETTINGS_TILE
+import com.winlauncher.app.data.STEPS_TILE
+import com.winlauncher.app.data.STORAGE_TILE
+import com.winlauncher.app.data.TileSize
+import com.winlauncher.app.data.WEATHER_TILE
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+const val SOURCE_URL = "https://github.com/Abhi-DBZ/Win-Launcher"
+
+/**
+ * Win Settings, laid out like Windows Phone settings: a "system" list and an "applications"
+ * list, each item opening its own page. [LauncherState.settingsPage] opens one page directly
+ * (back then leaves Win Settings, returning to where the user came from).
+ */
+@Composable
+fun WinSettingsScreen(
+    state: LauncherState,
+    repo: AppRepository,
+    live: LiveInfo,
+    weather: WeatherRepository,
+    actions: LauncherActions,
+    onClose: () -> Unit
+) {
+    var page by remember { mutableStateOf<String?>(null) }
+    var direct by remember { mutableStateOf(false) }
+    LaunchedEffect(state.settingsPage) {
+        state.settingsPage?.let { page = it; direct = true; state.settingsPage = null }
+    }
+    // Permissions can change while this is open; resumeSignal moves after each answer, so read it to redraw
+    @Suppress("UNUSED_VARIABLE") val permissionTick = state.resumeSignal
+    val updates by actions.updater.state.collectAsState()
+
+    Box(Modifier.fillMaxSize()) {
+        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose) { pivot ->
+            if (pivot == 0) {
+                MetroItem("start+theme", "${Accents.firstOrNull { it.second == state.accent }?.first?.lowercase() ?: "custom"} · ${state.background.name.lowercase()}") { page = "start+theme" }
+                MetroItem("tiles", "${state.columns} per row · ${if (state.rounded) "rounded" else "square"} · spacing ${spacingName(state.tileGap)}") { page = "tiles" }
+                MetroItem("add a tile", "clock, weather, photos, people, battery...") { page = "add a tile" }
+                MetroItem("live tiles", if (state.liveTiles) "on" + if (state.notificationAccess) " · notifications allowed" else "" else "off") { page = "live tiles" }
+                MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
+                MetroItem("hidden apps", if (state.hidden.isEmpty()) "none" else "${state.hidden.size} hidden") { page = "hidden apps" }
+                MetroItem("backup", "save or restore your layout and settings") { page = "backup" }
+                MetroItem(
+                    "updates",
+                    when (val u = updates) {
+                        is UpdateState.Available -> "version ${u.release.version} is ready"
+                        is UpdateState.Downloaded -> "version ${u.release.version} downloaded, tap to install"
+                        else -> "version ${actions.version}"
+                    },
+                    dot = actions.updater.hasUpdate
+                ) { page = "updates" }
+                MetroItem("home app", if (state.isDefaultHome) "Win Launcher is your home app" else "tap to make Win Launcher your home app") { actions.openHomeSettings() }
+                MetroItem("about", "version ${actions.version}, font, source code, guide") { page = "about" }
+            } else {
+                MetroItem("weather", weather.cityName?.let { if (weather.useLocation) "my location" else it } ?: if (weather.useLocation) "my location" else "no place yet") { page = "weather" }
+                MetroItem("photos", if (state.tilePhotos.isEmpty()) "no pictures yet" else "${state.tilePhotos.size} pictures") { page = "photos" }
+                MetroItem("people", if (state.people.isEmpty()) "nobody yet" else "${state.people.size} people") { page = "people" }
+                MetroItem("steps", "goal ${"%,d".format(state.stepGoal)}") { page = "steps" }
+                MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
+            }
+        }
+        page?.let { name ->
+            SettingsPage(name, state, repo, live, weather, actions) {
+                page = null
+                if (direct) { direct = false; onClose() }
+            }
+        }
+    }
+}
+
+private fun spacingName(gap: Int) = when {
+    gap <= 2 -> "tight"
+    gap <= 4 -> "small"
+    gap <= 8 -> "normal"
+    else -> "wide"
+}
+
+@Composable
+private fun SettingsPage(
+    name: String,
+    state: LauncherState,
+    repo: AppRepository,
+    live: LiveInfo,
+    weather: WeatherRepository,
+    actions: LauncherActions,
+    onBack: () -> Unit
+) {
+    var licenceOpen by remember { mutableStateOf(false) }
+    MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack) {
+        when (name) {
+            "start+theme" -> ThemePage(state, actions)
+            "tiles" -> TilesPage(state, repo)
+            "add a tile" -> AddTilePage(state, live, actions)
+            "live tiles" -> LiveTilesPage(state, live, actions)
+            "gestures+animations" -> GesturesPage(state, actions)
+            "hidden apps" -> HiddenAppsPage(state, repo)
+            "backup" -> BackupPage(actions)
+            "updates" -> UpdatesPage(state, actions)
+            "about" -> AboutPage(state, actions) { licenceOpen = true }
+            "weather" -> WeatherSection(state, weather, actions::requestPermission)
+            "photos" -> PhotosPage(state, actions)
+            "people" -> PeoplePage(state, actions)
+            "steps" -> StepsPage(state, live, actions)
+            "calendar" -> CalendarPage(state, live, actions)
+        }
+    }
+    if (licenceOpen) LicencePage { licenceOpen = false }
+}
+
+@Composable
+private fun ThemePage(state: LauncherState, actions: LauncherActions) {
+    val p = LocalPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle("Accent colour", Accents.firstOrNull { it.second == state.accent }?.first ?: "Custom")
+        Accents.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (name, colour) ->
+                    val on = colour == state.accent
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .then(if (on) Modifier.border(3.dp, p.fg, shapeOf(state.rounded)) else Modifier)
+                            .padding(if (on) 6.dp else 0.dp)
+                            .background(Color(colour), shapeOf(state.rounded))
+                            .plainClick("Accent $name") { state.accent = colour }
+                    )
+                }
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Background")
+        ChipRow(
+            listOf("Dark" to Background.Dark, "Light" to Background.Light, "Photo" to Background.Photo, "Wallpaper" to Background.Wallpaper),
+            state.background, state.rounded
+        ) { b -> if (b == Background.Photo && state.photo == null) actions.pickPhoto() else state.background = b }
+        Hint(
+            when (state.background) {
+                Background.Dark -> "Black background, tiles in your accent colour. Black saves battery on OLED screens."
+                Background.Light -> "White background, tiles in your accent colour."
+                Background.Photo -> "Your photo shows through the tiles, as one picture across Start."
+                Background.Wallpaper -> "Your phone's wallpaper shows through the tiles. Change it in the phone's own settings."
+            }
+        )
+        if (state.background == Background.Photo) {
+            ChipRow(listOf("choose another photo" to 0), -1, state.rounded) { actions.pickPhoto() }
+        }
+    }
+}
+
+@Composable
+private fun TilesPage(state: LauncherState, repo: AppRepository) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Tiles per row")
+        ChipRow(listOf("4 per row" to 4, "6 per row" to 6), state.columns, state.rounded) { state.columns = it }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Space between tiles", spacingName(state.tileGap))
+        ChipRow(listOf("Tight" to 2, "Small" to 4, "Normal" to 8, "Wide" to 12), state.tileGap, state.rounded) { state.tileGap = it }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Space above the tiles")
+        ChipRow(listOf("None" to 0, "Small" to 12, "Normal" to 28, "Large" to 56), state.topSpace, state.rounded) { state.topSpace = it }
+        Hint("Below the status bar, before the first row.")
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Tile corners")
+        ChipRow(listOf("Square" to false, "Rounded" to true), state.rounded, state.rounded) { state.rounded = it }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Tile icons")
+        ChipRow(listOf("White" to true, "Original colours" to false), state.whiteIcons, state.rounded) { state.whiteIcons = it }
+        Hint("White uses the app's themed icon. Apps without one keep their colours.")
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val packs by produceState<List<IconPackInfo>?>(null) { value = repo.installedPacks() }
+        SectionTitle("Icon pack", packs?.firstOrNull { it.packageName == state.iconPack }?.label ?: "none")
+        when {
+            packs == null -> Hint("Looking for icon packs...")
+            packs!!.isEmpty() -> Hint("No icon pack installed. Any pack made for Nova, ADW or Lawnchair works.")
+            else -> ChipRow(listOf("None" to "") + packs!!.map { it.label to it.packageName }, state.iconPack, state.rounded) {
+                state.iconPack = it
+            }
+        }
+        Hint("To change one tile's name, icon, icon size or colour, hold it and tap the pencil.")
+    }
+}
+
+@Composable
+private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE).map { key ->
+            val name = builtInName(key).orEmpty().lowercase()
+            (if (state.isPinned(key)) "$name (on Start)" else name) to key
+        }
+        ChipRow(extra, "", state.rounded) { key ->
+            if (state.isPinned(key)) state.unpinKey(key)
+            else {
+                state.pin(
+                    key,
+                    when (key) {
+                        CLOCK_TILE, WEATHER_TILE -> TileSize.Wide
+                        SETTINGS_TILE -> TileSize.Small
+                        else -> TileSize.Medium
+                    }
+                )
+                if (key == STEPS_TILE && !live.hasStepPermission()) actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+                if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) actions.pickTilePhotos()
+                if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
+            }
+        }
+        Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app. For a folder, hold a tile and drag it onto another.")
+    }
+}
+
+@Composable
+private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    SwitchRow("Live tiles", "Tiles flip to show the next alarm, events, messages and music", state.liveTiles, state.rounded) {
+        state.liveTiles = it
+    }
+    ActionRow(
+        "Live tiles from your apps",
+        if (state.notificationAccess) "Allowed. Tiles show unread counts, the newest message and the song playing."
+        else "Not allowed yet. Tap to let tiles show unread counts, messages and music. Nothing leaves your phone.",
+        actions::openNotificationAccess
+    )
+    if (!live.hasCalendarPermission()) {
+        ActionRow("Next event on the calendar tile", "Tap to allow calendar access. Events stay on your phone.") {
+            actions.requestPermission(Manifest.permission.READ_CALENDAR)
+        }
+    }
+    Hint("Each tile can be made still on its own: hold it, tap the pencil and turn off Live tile. Live tiles only move while Start is on screen.")
+}
+
+@Composable
+private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
+    SwitchRow("Animations", "Turnstile when apps open, tilt when you press a tile", state.animations, state.rounded) {
+        state.animations = it
+    }
+    SwitchRow(
+        "Double-tap to lock",
+        "Double-tap an empty part of Start to turn the screen off. Needs the screen-lock permission. " +
+            "After a lock like this the phone asks for your PIN once, not your fingerprint. " +
+            "Turn this off before you uninstall Win Launcher.",
+        state.doubleTapLock, state.rounded
+    ) { actions.setLockEnabled(it) }
+}
+
+@Composable
+private fun HiddenAppsPage(state: LauncherState, repo: AppRepository) {
+    val apps by repo.apps.collectAsState()
+    if (state.hidden.isEmpty()) Hint("No hidden apps. Hold an app in the app list and pick \"hide from app list\".")
+    state.hidden.sorted().forEach { key ->
+        val app = apps.firstOrNull { it.key == key }
+        val name = state.customs[key]?.label?.takeIf { it.isNotBlank() } ?: app?.label ?: "Uninstalled app"
+        ActionRow(name, "Tap to show it in the app list again.") { state.setHidden(key, false) }
+    }
+}
+
+@Composable
+private fun BackupPage(actions: LauncherActions) {
+    ActionRow("Save a backup", "Your tiles, folders, names, colours, people and settings, as one file you choose where to keep.") {
+        actions.exportBackup()
+    }
+    ActionRow("Restore a backup", "Replaces the current layout and settings with the ones in the file.") {
+        actions.importBackup()
+    }
+    Hint("Photos are not in the file: pick them again after a restore.")
+}
+
+@Composable
+private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
+    val p = LocalPalette.current
+    val u = actions.updater
+    val s by u.state.collectAsState()
+    BasicText("Win Launcher ${actions.version}", style = textStyle(22, androidx.compose.ui.text.font.FontWeight.Light, p.fg))
+    when (val st = s) {
+        UpdateState.Idle -> MetroButton("check for updates", state.rounded) { u.check() }
+        UpdateState.Checking -> Hint("Checking...")
+        UpdateState.UpToDate -> {
+            Hint("You have the newest version.")
+            MetroButton("check again", state.rounded) { u.check() }
+        }
+        is UpdateState.Available -> {
+            SectionTitle("Version ${st.release.version} is ready")
+            if (st.release.notes.isNotBlank()) Hint(st.release.notes.take(1500))
+            MetroButton("download", state.rounded) { u.download(st.release) }
+        }
+        is UpdateState.Downloading -> {
+            SectionTitle("Downloading ${st.release.version}", "${(st.progress * 100).toInt()}%")
+            MetroBar(st.progress)
+            MetroButton("cancel", state.rounded) { u.cancel() }
+        }
+        is UpdateState.Downloaded -> {
+            SectionTitle("Version ${st.release.version} downloaded")
+            st.note?.let { Hint(it) }
+            MetroButton("install", state.rounded) { u.install(st.release) }
+        }
+        is UpdateState.Installing -> Hint("Android is installing the update. Win Launcher restarts when it is done.")
+        is UpdateState.Error -> {
+            Hint(st.message)
+            MetroButton("try again", state.rounded) { u.check() }
+        }
+    }
+    SwitchRow("Check once a day", "Looks for a new version in the background, at most once a day. Nothing is downloaded until you tap download.", state.autoUpdate, state.rounded) {
+        state.autoUpdate = it
+    }
+    ActionRow("All releases", "Opens the release page on GitHub.") { actions.openUrl("$SOURCE_URL/releases") }
+}
+
+@Composable
+private fun AboutPage(state: LauncherState, actions: LauncherActions, onLicence: () -> Unit) {
+    Hint("Win Launcher ${actions.version}")
+    ActionRow("Font: Selawik", "By Microsoft, under the SIL Open Font License 1.1. Tap to read it.", onLicence)
+    ActionRow("Source code", SOURCE_URL.removePrefix("https://")) { actions.openUrl(SOURCE_URL) }
+    ActionRow("Show the guide again", "The first-run tour: colours, gestures and live tiles.") {
+        state.settingsOpen = false
+        state.onboarded = false
+    }
+    Hint("Inspired by the Windows Phone Start screen. Not made by or connected with Microsoft.")
+}
+
+@Composable
+private fun PhotosPage(state: LauncherState, actions: LauncherActions) {
+    ActionRow(
+        "Photos tile",
+        if (state.tilePhotos.isEmpty()) "Pick up to 10 pictures. The tile fades from one to the next."
+        else "${state.tilePhotos.size} pictures. Tap to pick again.",
+        actions::pickTilePhotos
+    )
+    SwitchRow("Moving photos", "Each picture zooms in slowly. Uses a little more battery.", state.photoMotion, state.rounded) {
+        state.photoMotion = it
+    }
+}
+
+@Composable
+private fun PeoplePage(state: LauncherState, actions: LauncherActions) {
+    ActionRow("Add someone", "Pick a contact for the people tile.", actions::pickPerson)
+    if (state.people.isEmpty()) Hint("Nobody on the people tile yet.")
+    state.people.toList().forEach { person ->
+        ActionRow(person.name, "Tap to take them off the people tile.") { state.removePerson(person.lookup) }
+    }
+    ActionRow("Show their photos", "Needs contacts access. It is only used for the photos of the people you picked.") {
+        actions.requestPermission(Manifest.permission.READ_CONTACTS)
+    }
+}
+
+@Composable
+private fun StepsPage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Daily goal")
+        ChipRow(listOf(5000, 8000, 10000, 12000, 15000).map { "%,d".format(it) to it }, state.stepGoal, state.rounded) { state.stepGoal = it }
+    }
+    if (!live.hasStepPermission()) {
+        ActionRow("Allow activity access", "So the steps tile and app can read the phone's step counter.") {
+            actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
+    Hint("Tap the steps tile for today and the last days.")
+}
+
+@Composable
+private fun CalendarPage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    if (!live.hasCalendarPermission()) {
+        ActionRow("Allow calendar access", "For the next event on the calendar tile and the agenda. Events stay on your phone.") {
+            actions.requestPermission(Manifest.permission.READ_CALENDAR)
+        }
+    }
+    SwitchRow(
+        "Calendar tile opens the agenda",
+        "Your next 30 days and a month view, in Win Launcher. Off opens your calendar app straight away.",
+        state.calendarAgenda, state.rounded
+    ) { state.calendarAgenda = it }
+}
+
+@Composable
+private fun WeatherSection(state: LauncherState, weather: WeatherRepository, onRequestPermission: (String) -> Unit) {
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<City>>(emptyList()) }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) { results = emptyList(); return@LaunchedEffect }
+        delay(450)
+        results = weather.searchCities(query)
+    }
+    val place = when {
+        weather.useLocation -> "my location"
+        else -> weather.cityName ?: "not set"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Place", place)
+        ChipRow(listOf("°C" to false, "°F" to true), weather.fahrenheit, state.rounded) { weather.fahrenheit = it }
+        ChipRow(listOf("Use my location" to true), weather.useLocation, state.rounded) {
+            if (weather.useLocation) {
+                weather.useLocation = false
+            } else {
+                weather.useLocation = true
+                if (!weather.hasLocationPermission()) onRequestPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                else scope.launch { weather.refresh(force = true) }
+            }
+        }
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            textStyle = textStyle(16, color = p.fg),
+            cursorBrush = SolidColor(p.accent),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search a city" },
+            decorationBox = { inner ->
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.outline, shapeOf(state.rounded)).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Glyph(Glyphs.search, p.fg, 20.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) BasicText("Search a city", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                        inner()
+                    }
+                }
+            }
+        )
+        results.forEach { city ->
+            ActionRow(city.name, city.detail.ifBlank { "%.2f, %.2f".format(city.lat, city.lon) }) {
+                weather.setCity(city)
+                query = ""
+                results = emptyList()
+                if (!state.isPinned(WEATHER_TILE)) state.pin(WEATHER_TILE, TileSize.Wide)
+                scope.launch { weather.refresh(force = true) }
+            }
+        }
+        Hint("Forecasts come from Open-Meteo. Only the place is sent, nothing about you.")
+    }
+}
+
+@Composable
+private fun LicencePage(onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val text by produceState("") {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.assets.open("licenses/Selawik-OFL.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
+        }
+    }
+    MetroPage(app = "win settings", pivots = listOf("font licence"), onBack = onClose) {
+        BasicText(text, style = textStyle(13, color = p.muted).copy(lineHeight = 19.sp))
+    }
+}

@@ -1,0 +1,543 @@
+package com.winlauncher.app.ui
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Intent
+import android.os.BatteryManager
+import android.provider.CalendarContract
+import android.provider.Settings
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.core.WeatherParser
+import com.winlauncher.app.core.WeatherRepository
+import com.winlauncher.app.core.NextEvent
+import com.winlauncher.app.data.InnerApp
+import com.winlauncher.app.data.LauncherState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** Opens one of the launcher's own small apps. */
+@Composable
+fun InnerAppScreen(app: InnerApp, state: LauncherState, live: LiveInfo, weather: WeatherRepository, actions: LauncherActions, onClose: () -> Unit) {
+    when (app) {
+        InnerApp.Weather -> WeatherApp(state, weather, actions, onClose)
+        InnerApp.Battery -> BatteryApp(state, live, actions, onClose)
+        InnerApp.Steps -> StepsApp(state, live, actions, onClose)
+        InnerApp.Calendar -> CalendarApp(state, live, actions, onClose)
+    }
+}
+
+fun weatherIcon(code: Int?, isDay: Boolean = true): ImageVector = when (code ?: -1) {
+    0, 1 -> if (isDay) Glyphs.sun else Glyphs.moon
+    in 51..67, in 80..82, in 95..99 -> Glyphs.rain
+    else -> Glyphs.cloud
+}
+
+private fun fmt(pattern: String, ms: Long) = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(ms))
+
+private fun isoTime(iso: String, is24: Boolean): String = runCatching {
+    val t = java.time.LocalDateTime.parse(iso)
+    t.format(java.time.format.DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h a", Locale.getDefault()))
+}.getOrDefault("")
+
+private fun duration(ms: Long): String {
+    val min = (ms / 60_000L).coerceAtLeast(0)
+    return when {
+        min < 1 -> "a moment"
+        min < 60 -> "$min min"
+        min % 60 == 0L -> "${min / 60} h"
+        else -> "${min / 60} h ${min % 60} min"
+    }
+}
+
+private fun num(n: Int): String = NumberFormat.getIntegerInstance().format(n)
+
+/** A big light number with a small word after it. */
+@Composable
+private fun BigValue(value: String, unit: String = "", size: Int = 96) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.Bottom) {
+        BasicText(value, style = textStyle(size, FontWeight.Light, p.fg), maxLines = 1)
+        if (unit.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            BasicText(unit, style = textStyle(22, FontWeight.Light, p.muted), modifier = Modifier.padding(bottom = (size / 6).dp))
+        }
+    }
+}
+
+@Composable
+private fun PageLine(text: String, size: Int = 18, color: Color = LocalPalette.current.fg, weight: FontWeight = FontWeight.Normal) {
+    BasicText(text, style = textStyle(size, weight, color))
+}
+
+// ---------------------------------------------------------------- weather
+
+@Composable
+private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions: LauncherActions, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val is24 = DateFormat.is24HourFormat(context)
+    val w = weather.weather
+    val f = weather.fahrenheit
+    // An older cached forecast has no hours: fetch the full one once the page opens
+    LaunchedEffect(Unit) { if (weather.hasPlace) weather.refresh(force = w == null || w.hours.isEmpty()) }
+    fun t(c: Double) = WeatherParser.temp(c, f)
+    fun openSettings() { state.settingsPage = "weather"; state.settingsOpen = true }
+
+    MetroPage(
+        app = "weather",
+        pivots = listOf("now", "hourly", "daily"),
+        onBack = onClose,
+        turnstile = state.animations,
+        actions = listOf(
+            BarAction(Glyphs.refresh, "refresh") { scope.launch { weather.refresh(force = true) } },
+            BarAction(Glyphs.gear, "settings") { openSettings() },
+            BarAction(Glyphs.search, "web") {
+                val q = "weather " + (w?.place ?: weather.cityName).orEmpty()
+                actions.startIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(q.trim()))))
+            }
+        )
+    ) { page ->
+        when {
+            !weather.hasPlace -> {
+                Hint("Choose a city, or allow your approximate location, to see the forecast here.")
+                MetroButton("choose a place", state.rounded) { openSettings() }
+            }
+            w == null -> Hint(if (weather.loading) "Getting the forecast..." else "No forecast yet. Tap refresh.")
+            page == 0 -> {
+                BasicText(w.place.ifBlank { "weather" }.lowercase(), style = textStyle(30, FontWeight.Light, p.fg))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BigValue(t(w.tempC), size = 104)
+                    Spacer(Modifier.width(18.dp))
+                    Glyph(weatherIcon(w.code, w.isDay), p.fg, 64.dp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    PageLine(WeatherParser.describe(w.code), 22)
+                    PageLine("Feels like ${t(w.feelsC)} · high ${t(w.maxC)} · low ${t(w.minC)}", 15, p.muted)
+                    val age = System.currentTimeMillis() - weather.fetchedAt
+                    if (weather.fetchedAt > 0) PageLine(if (weather.loading) "Updating..." else "Updated ${duration(age)} ago", 13, p.muted)
+                }
+                val today = w.week.firstOrNull()
+                val wind = when {
+                    w.windKmh < 0 -> "-"
+                    f -> "${(w.windKmh * 0.621371).roundToInt()} mph"
+                    else -> "${w.windKmh.roundToInt()} km/h"
+                }
+                StatSquares(
+                    buildList {
+                        add("Humidity" to if (w.humidity >= 0) "${w.humidity}%" else "-")
+                        add("Wind" to wind)
+                        if (today != null) {
+                            add("Rain chance" to "${today.rain}%")
+                            add("UV index" to today.uv.roundToInt().toString())
+                            add("Sunrise" to isoTime(today.sunrise, true).ifBlank { "-" })
+                            add("Sunset" to isoTime(today.sunset, true).ifBlank { "-" })
+                        }
+                    },
+                    state.rounded
+                )
+            }
+            page == 1 -> {
+                if (w.hours.isEmpty()) Hint("Hourly forecast is loading. Tap refresh if it does not appear.")
+                w.hours.forEachIndexed { i, h ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(if (i == 0) "now" else isoTime(h.time, is24), style = textStyle(20, FontWeight.Light, p.fg), modifier = Modifier.width(78.dp))
+                        Glyph(weatherIcon(h.code, h.isDay), p.fg, 26.dp)
+                        Spacer(Modifier.width(14.dp))
+                        BasicText(t(h.tempC), style = textStyle(24, FontWeight.Light, p.fg), modifier = Modifier.width(60.dp))
+                        BasicText(WeatherParser.describe(h.code), style = textStyle(15, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (h.rain >= 20) BasicText("${h.rain}%", style = textStyle(15, FontWeight.SemiBold, p.accent))
+                    }
+                }
+            }
+            else -> {
+                val days = w.week.ifEmpty { w.days }
+                days.forEachIndexed { i, d ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(96.dp)) {
+                            BasicText(if (i == 0 && w.week.isNotEmpty()) "today" else d.day.lowercase(), style = textStyle(24, FontWeight.Light, p.fg))
+                            if (d.rain >= 20) BasicText("rain ${d.rain}%", style = textStyle(13, FontWeight.SemiBold, p.accent))
+                        }
+                        Glyph(weatherIcon(d.code), p.fg, 28.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            BasicText("${t(d.maxC)} / ${t(d.minC)}", style = textStyle(22, FontWeight.Light, p.fg))
+                            BasicText(WeatherParser.describe(d.code), style = textStyle(14, color = p.muted))
+                        }
+                    }
+                }
+                Hint("Forecast from Open-Meteo.")
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- battery
+
+@Composable
+private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val is24 = DateFormat.is24HourFormat(context)
+    val b = live.battery
+    MetroPage(
+        app = "battery",
+        pivots = listOf("now", "details"),
+        onBack = onClose,
+        turnstile = state.animations,
+        actions = listOf(
+            BarAction(Glyphs.battery, "usage") {
+                actions.startIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) || actions.startIntent(Intent(Settings.ACTION_SETTINGS))
+            },
+            BarAction(Glyphs.bolt, "saver") {
+                actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) || actions.startIntent(Intent(Settings.ACTION_SETTINGS))
+            }
+        )
+    ) { page ->
+        if (b == null) {
+            Hint("Reading the battery...")
+            return@MetroPage
+        }
+        if (page == 0) {
+            BigValue("${b.level}", "%", 120)
+            val plug = when (b.plugged) {
+                BatteryManager.BATTERY_PLUGGED_AC -> "charger"
+                BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
+                else -> null
+            }
+            PageLine(
+                when {
+                    b.full -> "Fully charged"
+                    b.charging -> "Charging" + (plug?.let { " from $it" } ?: "")
+                    else -> "On battery"
+                },
+                22
+            )
+            MetroBar(b.level / 100f, 18.dp, if (!b.charging && b.level <= 15) Color(0xFFE51400) else p.accent)
+            val left = remember(b.level, b.charging) { if (b.charging) live.chargeTimeLeftMs() else -1L }
+            if (left > 0) {
+                PageLine("Full in ${duration(left)}, at about ${fmt(if (is24) "HH:mm" else "h:mm a", System.currentTimeMillis() + left)}", 16, p.muted)
+            } else if (!b.charging && b.level <= 20) {
+                PageLine("Battery is low. Battery saver helps it last.", 16, p.muted)
+            }
+            StatSquares(
+                listOf(
+                    "Temperature" to String.format(Locale.getDefault(), "%.1f°C", b.tempC),
+                    "Health" to healthName(b.health)
+                ),
+                state.rounded
+            )
+        } else {
+            val cap = remember(b.level) { live.capacityMah() }
+            StatSquares(
+                buildList {
+                    add("Temperature" to String.format(Locale.getDefault(), "%.1f°C", b.tempC))
+                    add("Health" to healthName(b.health))
+                    if (b.voltageMv > 0) add("Voltage" to String.format(Locale.getDefault(), "%.2f V", b.voltageMv / 1000f))
+                    if (b.technology.isNotBlank()) add("Type" to b.technology)
+                    if (b.cycles >= 0) add("Charge cycles" to num(b.cycles))
+                    cap?.let { add("Capacity" to "≈ ${num(it)} mAh") }
+                },
+                state.rounded
+            )
+            Hint("Capacity is worked out from the charge counter, so it is only a guide. Some phones do not report every value.")
+        }
+    }
+}
+
+private fun healthName(h: Int) = when (h) {
+    BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+    BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Hot"
+    BatteryManager.BATTERY_HEALTH_DEAD -> "Worn out"
+    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+    BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+    else -> "Unknown"
+}
+
+// ---------------------------------------------------------------- steps
+
+private val GOALS = listOf(5000, 8000, 10000, 12000, 15000)
+
+@Composable
+private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val goal = state.stepGoal
+    MetroPage(
+        app = "steps",
+        pivots = listOf("today", "history"),
+        onBack = onClose,
+        turnstile = state.animations,
+        actions = listOf(
+            BarAction(Glyphs.goal, "goal") { state.stepGoal = GOALS[(GOALS.indexOf(goal) + 1) % GOALS.size] }
+        )
+    ) { page ->
+        if (!live.hasStepPermission()) {
+            Hint("Win Launcher needs activity access to read the phone's step counter.")
+            MetroButton("allow", state.rounded) { actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION) }
+            return@MetroPage
+        }
+        val steps = live.stepsToday
+        if (page == 0) {
+            if (steps == null) {
+                Hint("No step counter found on this phone, or it has not reported yet. Walk a little and come back.")
+                return@MetroPage
+            }
+            BigValue(num(steps), "steps", 96)
+            MetroBar(steps.toFloat() / goal, 14.dp)
+            PageLine(if (steps >= goal) "Goal reached. Well done." else "${num(goal - steps)} to go to ${num(goal)}", 16, p.muted)
+            StatSquares(
+                listOf(
+                    "Distance" to String.format(Locale.getDefault(), "%.1f km", steps * 0.00075f),
+                    "Calories" to "${num((steps * 0.04f).roundToInt())} kcal",
+                    "Goal" to num(goal),
+                    "Done" to "${(steps * 100L / goal.coerceAtLeast(1)).toInt()}%"
+                ),
+                state.rounded
+            )
+            Hint("Tap goal below to change it. Distance and calories are estimates.")
+        } else {
+            val days = remember(steps) { live.stepDays() }
+            val today = LocalDate.now()
+            val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
+            val max = (week.maxOf { days[it.toString()] ?: 0 }).coerceAtLeast(goal).toFloat()
+            GroupLabel("last 7 days")
+            Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                week.forEach { d ->
+                    val n = days[d.toString()] ?: 0
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                        BasicText(if (n >= 1000) "${n / 1000}k" else "$n", style = textStyle(11, color = p.muted), maxLines = 1)
+                        Spacer(Modifier.height(3.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight((n / max).coerceIn(0.02f, 1f) * 0.8f)
+                                .background(if (n >= goal) p.accent else p.accent.copy(alpha = 0.45f))
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        BasicText(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = textStyle(13, color = p.fg))
+                    }
+                }
+            }
+            val known = days.filterValues { it > 0 }
+            if (known.isNotEmpty()) {
+                PageLine("Average ${num(known.values.sum() / known.size)} a day over ${known.size} days", 16, p.muted)
+            }
+            days.entries.sortedByDescending { it.key }.forEach { (day, n) ->
+                val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return@forEach
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        if (date == today) "today" else date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).lowercase(),
+                        style = textStyle(20, FontWeight.Light, p.fg),
+                        modifier = Modifier.weight(1f)
+                    )
+                    BasicText(num(n), style = textStyle(20, if (n >= goal) FontWeight.SemiBold else FontWeight.Light, if (n >= goal) p.accent else p.fg))
+                }
+            }
+            Hint("Days fill in while Win Launcher is your home app.")
+        }
+    }
+}
+
+// ---------------------------------------------------------------- calendar
+
+@Composable
+private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val is24 = DateFormat.is24HourFormat(context)
+    @Suppress("UNUSED_VARIABLE") val permissionTick = state.resumeSignal
+    val allowed = live.hasCalendarPermission()
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now()
+    var month by remember { mutableStateOf(YearMonth.from(today)) }
+    var selected by remember { mutableStateOf(today) }
+
+    val agenda by produceState(emptyList<NextEvent>(), allowed, state.resumeSignal) {
+        value = withContext(Dispatchers.IO) {
+            val from = today.atStartOfDay(zone).toInstant().toEpochMilli()
+            live.events(from, from + 30L * 86_400_000L).filter { it.endMs > System.currentTimeMillis() || it.allDay }
+        }
+    }
+    val firstDow: DayOfWeek = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+    val gridStart = month.atDay(1).minusDays(((month.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7).toLong())
+    val monthEvents by produceState(emptyList<NextEvent>(), allowed, month, state.resumeSignal) {
+        value = withContext(Dispatchers.IO) {
+            val from = gridStart.atStartOfDay(zone).toInstant().toEpochMilli()
+            live.events(from, from + 42L * 86_400_000L)
+        }
+    }
+
+    fun dayOf(ms: Long): LocalDate = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+    fun openEvent(e: NextEvent) {
+        if (e.eventId <= 0) return
+        actions.startIntent(
+            Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.eventId))
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.startMs)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.endMs)
+        )
+    }
+    fun dayName(d: LocalDate): String = when (d) {
+        today -> "today"
+        today.plusDays(1) -> "tomorrow"
+        else -> d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).lowercase()
+    }
+
+    MetroPage(
+        app = "calendar",
+        pivots = listOf("agenda", "month"),
+        onBack = onClose,
+        turnstile = state.animations,
+        actions = listOf(
+            BarAction(Glyphs.plus, "new") { actions.startIntent(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)) },
+            BarAction(Glyphs.open, "calendar app") { actions.openCalendarApp() }
+        )
+    ) { page ->
+        if (!allowed) {
+            Hint("Win Launcher needs calendar access to show your events here. They stay on your phone.")
+            MetroButton("allow", state.rounded) { actions.requestPermission(Manifest.permission.READ_CALENDAR) }
+            return@MetroPage
+        }
+        if (page == 0) {
+            if (agenda.isEmpty()) Hint("Nothing in the next 30 days.")
+            agenda.groupBy { dayOf(it.startMs).let { d -> if (d < today) today else d } }.forEach { (day, events) ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BasicText(dayName(day), style = textStyle(20, FontWeight.SemiBold, p.accent))
+                    events.forEach { e -> EventRow(e, is24) { openEvent(e) } }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(
+                    month.atDay(1).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).lowercase(),
+                    style = textStyle(26, FontWeight.Light, p.fg),
+                    modifier = Modifier.weight(1f)
+                )
+                Box(Modifier.size(44.dp).plainClick("Previous month") { month = month.minusMonths(1) }, contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.left, p.fg, 22.dp)
+                }
+                Box(Modifier.size(44.dp).plainClick("Next month") { month = month.plusMonths(1) }, contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.right, p.fg, 22.dp)
+                }
+            }
+            val busy = remember(monthEvents) {
+                monthEvents.flatMap { e ->
+                    val a = dayOf(e.startMs)
+                    val b = dayOf((e.endMs - 1).coerceAtLeast(e.startMs))
+                    generateSequence(a) { it.plusDays(1) }.takeWhile { !it.isAfter(b) }.take(31).toList()
+                }.toSet()
+            }
+            Row(Modifier.fillMaxWidth()) {
+                (0 until 7).forEach { i ->
+                    BasicText(
+                        firstDow.plus(i.toLong()).getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                        style = textStyle(13, FontWeight.SemiBold, p.muted),
+                        modifier = Modifier.weight(1f).padding(start = 6.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                (0 until 6).forEach { w ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (0 until 7).forEach { i ->
+                            val d = gridStart.plusDays((w * 7 + i).toLong())
+                            val inMonth = d.month == month.month
+                            val has = d in busy
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .then(if (has && inMonth) Modifier.background(p.accent, shapeOf(state.rounded)) else Modifier)
+                                    .then(if (d == selected) Modifier.border(2.dp, p.fg, shapeOf(state.rounded)) else Modifier)
+                                    .plainClick(d.toString()) { selected = d }
+                                    .padding(start = 5.dp, bottom = 2.dp),
+                                contentAlignment = Alignment.BottomStart
+                            ) {
+                                BasicText(
+                                    d.dayOfMonth.toString(),
+                                    style = textStyle(
+                                        16,
+                                        if (d == today) FontWeight.SemiBold else FontWeight.Light,
+                                        when {
+                                            has && inMonth -> Color.White
+                                            !inMonth -> p.fg.copy(alpha = 0.3f)
+                                            d == today -> p.accent
+                                            else -> p.fg
+                                        }
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            BasicText(dayName(selected), style = textStyle(20, FontWeight.SemiBold, p.accent))
+            val dayEvents = monthEvents.filter { e ->
+                val a = dayOf(e.startMs)
+                val b = dayOf((e.endMs - 1).coerceAtLeast(e.startMs))
+                !selected.isBefore(a) && !selected.isAfter(b)
+            }
+            if (dayEvents.isEmpty()) Hint("Nothing on this day.")
+            dayEvents.forEach { e -> EventRow(e, is24) { openEvent(e) } }
+        }
+    }
+}
+
+@Composable
+private fun EventRow(e: NextEvent, is24: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val pattern = if (is24) "HH:mm" else "h:mm a"
+    Row(Modifier.fillMaxWidth().plainClick(e.title, onClick)) {
+        Box(Modifier.width(5.dp).height(46.dp).background(if (e.color != 0) Color(e.color) else p.accent))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            BasicText(e.title, style = textStyle(20, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val time = if (e.allDay) "All day" else "${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}"
+            BasicText(listOf(time, e.location).filter { it.isNotBlank() }.joinToString(" · "), style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

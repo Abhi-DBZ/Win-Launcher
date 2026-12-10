@@ -22,7 +22,22 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
-data class DayForecast(val day: String, val code: Int, val maxC: Double, val minC: Double)
+data class DayForecast(
+    val day: String,
+    val code: Int,
+    val maxC: Double,
+    val minC: Double,
+    /** Chance of rain, %. */
+    val rain: Int = 0,
+    /** Local times "2026-12-10T06:58". */
+    val sunrise: String = "",
+    val sunset: String = "",
+    val uv: Double = 0.0,
+    val date: String = ""
+)
+
+/** One hour of the forecast; [time] is local, "2026-12-10T14:00". */
+data class HourForecast(val time: String, val code: Int, val tempC: Double, val rain: Int, val isDay: Boolean)
 
 data class WeatherNow(
     val place: String,
@@ -31,7 +46,15 @@ data class WeatherNow(
     val maxC: Double,
     val minC: Double,
     /** The next three days. */
-    val days: List<DayForecast>
+    val days: List<DayForecast>,
+    val feelsC: Double = tempC,
+    val humidity: Int = -1,
+    val windKmh: Double = -1.0,
+    val isDay: Boolean = true,
+    /** Today and the next six days, for the weather app. */
+    val week: List<DayForecast> = emptyList(),
+    /** The next 24 hours. */
+    val hours: List<HourForecast> = emptyList()
 )
 
 data class City(val name: String, val detail: String, val lat: Double, val lon: Double)
@@ -40,8 +63,10 @@ data class City(val name: String, val detail: String, val lat: Double, val lon: 
 object WeatherParser {
     fun forecastUrl(lat: Double, lon: Double): String =
         "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4"
+            "&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day" +
+            "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max" +
+            "&timezone=auto&forecast_days=7"
 
     fun parseForecast(json: String, place: String, locale: Locale = Locale.getDefault()): WeatherNow? = runCatching {
         val o = JSONObject(json)
@@ -51,19 +76,49 @@ object WeatherParser {
         val codes = daily.getJSONArray("weather_code")
         val max = daily.getJSONArray("temperature_2m_max")
         val min = daily.getJSONArray("temperature_2m_min")
-        val days = (1 until time.length()).map { i ->
+        // Optional columns: an answer cached by an older version lacks them
+        val rain = daily.optJSONArray("precipitation_probability_max")
+        val sunrise = daily.optJSONArray("sunrise")
+        val sunset = daily.optJSONArray("sunset")
+        val uv = daily.optJSONArray("uv_index_max")
+        val week = (0 until time.length()).map { i ->
             val name = runCatching {
                 LocalDate.parse(time.getString(i)).dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
             }.getOrDefault("")
-            DayForecast(name, codes.optInt(i), max.optDouble(i), min.optDouble(i))
+            DayForecast(
+                name, codes.optInt(i), max.optDouble(i), min.optDouble(i),
+                rain = rain?.optInt(i) ?: 0,
+                sunrise = sunrise?.optString(i).orEmpty(),
+                sunset = sunset?.optString(i).orEmpty(),
+                uv = uv?.optDouble(i)?.takeIf { !it.isNaN() } ?: 0.0,
+                date = time.optString(i)
+            )
         }
+        val hours = o.optJSONObject("hourly")?.let { h ->
+            val ht = h.getJSONArray("time")
+            val temps = h.getJSONArray("temperature_2m")
+            val hc = h.getJSONArray("weather_code")
+            val hr = h.optJSONArray("precipitation_probability")
+            val hd = h.optJSONArray("is_day")
+            val now = cur.optString("time").take(13)
+            (0 until ht.length())
+                .map { i -> HourForecast(ht.getString(i), hc.optInt(i), temps.optDouble(i), hr?.optInt(i) ?: 0, (hd?.optInt(i) ?: 1) == 1) }
+                .filter { now.isEmpty() || it.time.take(13) >= now }
+                .take(24)
+        }.orEmpty()
         WeatherNow(
             place = place,
             tempC = cur.getDouble("temperature_2m"),
             code = cur.getInt("weather_code"),
             maxC = max.optDouble(0),
             minC = min.optDouble(0),
-            days = days.take(3)
+            days = week.drop(1).take(3),
+            feelsC = cur.optDouble("apparent_temperature", cur.getDouble("temperature_2m")),
+            humidity = cur.optInt("relative_humidity_2m", -1),
+            windKmh = cur.optDouble("wind_speed_10m", -1.0),
+            isDay = cur.optInt("is_day", 1) == 1,
+            week = week,
+            hours = hours
         )
     }.getOrNull()
 
@@ -123,6 +178,8 @@ class WeatherRepository(private val context: Context) {
         private set
     var loading by mutableStateOf(false)
         private set
+    /** When the forecast was last fetched (ms), 0 if never. */
+    val fetchedAt: Long get() = sp.getLong("fetched_at", 0L)
 
     init {
         val cached = sp.getString("cache_json", null)

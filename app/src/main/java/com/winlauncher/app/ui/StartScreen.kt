@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.SETTINGS_TILE
 import com.winlauncher.app.data.Person
 import com.winlauncher.app.data.isFolderKey
 import androidx.compose.animation.core.Animatable
@@ -97,7 +98,6 @@ import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.data.AppCustom
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.core.LiveInfo
-import com.winlauncher.app.core.STEP_GOAL
 import com.winlauncher.app.core.WeatherParser
 import com.winlauncher.app.core.WeatherRepository
 import com.winlauncher.app.data.PHOTOS_TILE
@@ -189,10 +189,12 @@ fun StartScreen(
     scroll: ScrollState,
     onTileLaunch: (TileModel, outTotalMs: Float) -> Unit,
     onOpenApps: () -> Unit,
-    onOpenPersonalise: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     /** Double-tap on empty space (locks the phone when that is turned on). */
-    onDoubleTapEmpty: () -> Unit
+    onDoubleTapEmpty: () -> Unit,
+    /** A new version is waiting: a dot beside "win settings". */
+    updateReady: Boolean = false
 ) {
     val p = LocalPalette.current
     val context = LocalContext.current
@@ -204,7 +206,7 @@ fun StartScreen(
 
     // Tiles whose app is gone (or not loaded yet) stay saved but are not drawn
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
-        buildModel(t, byKey, repo, live, weather, counts, latest, now, is24, state.liveTiles, state.folders, state.people)
+        buildModel(t, byKey, repo, live, weather, counts, latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal)
             ?.let { withCustom(it, state.customs[t.key]) }
             ?.let { i to it }
     }
@@ -270,7 +272,7 @@ fun StartScreen(
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat()
         val margin = with(density) { 12.dp.toPx() }
-        val gap = with(density) { 8.dp.toPx() }
+        val gap = with(density) { state.tileGap.dp.toPx() }
         val unit = (widthPx - 2 * margin - (cols - 1) * gap) / cols
         val step = unit + gap
         val gridHeight = with(density) { max(0f, packed.rows * step - gap).toDp() }
@@ -309,7 +311,7 @@ fun StartScreen(
                 .verticalScroll(scroll, enabled = state.phase == Phase.Idle)
         ) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(state.topSpace.dp))
             if (!state.isDefaultHome) {
                 DefaultHomeCard(state.rounded, onOpenHomeSettings)
                 Spacer(Modifier.height(16.dp))
@@ -369,12 +371,16 @@ fun StartScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    Modifier.plainClick(onClick = onOpenPersonalise).padding(horizontal = 4.dp, vertical = 10.dp),
+                    Modifier.plainClick(onClick = onOpenSettings).padding(horizontal = 4.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Glyph(Glyphs.palette, p.fg, 24.dp)
+                    Glyph(Glyphs.gear, p.fg, 24.dp)
                     Spacer(Modifier.width(10.dp))
-                    BasicText("personalise", style = textStyle(16, color = p.fg))
+                    BasicText("win settings", style = textStyle(16, color = p.fg))
+                    if (updateReady) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(Modifier.size(8.dp).background(p.accent, CircleShape))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.size(48.dp).plainClick("All apps", onOpenApps), contentAlignment = Alignment.Center) {
@@ -952,7 +958,8 @@ private fun buildModel(
     is24: Boolean,
     liveOn: Boolean,
     folders: Map<String, List<String>>,
-    people: List<Person>
+    people: List<Person>,
+    stepGoal: Int
 ): TileModel? {
     if (isFolderKey(t.key)) {
         val inside = folders[t.key].orEmpty().mapNotNull { byKey[it] }
@@ -984,7 +991,7 @@ private fun buildModel(
             val w = weather.weather
             val f = weather.fahrenheit
             val front = if (w == null) {
-                Face.Text(null, listOf(Line("Weather", true), Line(if (weather.hasPlace) "Loading..." else "Pick a place in personalise")))
+                Face.Text(null, listOf(Line("Weather", true), Line(if (weather.hasPlace) "Loading..." else "Pick a place in Win Settings")))
             } else {
                 val today = listOf(
                     Line(w.place.ifBlank { "Weather" }, true),
@@ -1002,16 +1009,17 @@ private fun buildModel(
         STEPS_TILE -> {
             val steps = live.stepsToday
             val front = if (steps == null) {
-                Face.Text(null, listOf(Line("Steps", true), Line(if (live.hasStepPermission()) "No step counter" else "Allow in personalise")))
+                Face.Text(null, listOf(Line("Steps", true), Line(if (live.hasStepPermission()) "No step counter" else "Tap to allow")))
             } else {
                 Face.Text("%,d".format(steps), listOf(Line("steps today")))
             }
             val back = steps?.takeIf { liveOn }?.let {
-                Face.Text(null, listOf(Line("Goal ${"%,d".format(STEP_GOAL)}", true), Line("${it * 100 / STEP_GOAL}% done")))
+                Face.Text(null, listOf(Line("Goal ${"%,d".format(stepGoal)}", true), Line("${it * 100 / stepGoal.coerceAtLeast(1)}% done")))
             }
             return TileModel(t, null, "Steps", front, back, Glyphs.steps)
         }
         PEOPLE_TILE -> return TileModel(t, null, "People", Face.People(people), null, Glyphs.people)
+        SETTINGS_TILE -> return TileModel(t, null, "Win Settings", Face.Iconic(0), null, Glyphs.gear)
         PHOTOS_TILE -> return TileModel(
             t, null, "Photos",
             front = Face.Text(null, listOf(Line("Photos", true), Line("Tap to pick a few pictures", maxLines = 2))),

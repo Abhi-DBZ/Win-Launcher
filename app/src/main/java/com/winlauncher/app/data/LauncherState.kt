@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 enum class Phase { Idle, Out, In }
 
+/** The launcher's own small apps behind the weather, battery, steps and calendar tiles. */
+enum class InnerApp { Weather, Battery, Steps, Calendar }
+
 /**
  * Everything the screens read. Settings write through to [Prefs] when set;
  * the rest (edit mode, animation phase, open pages) lives only while the launcher runs.
@@ -55,6 +58,38 @@ class LauncherState(private val prefs: Prefs) {
     var photoMotion: Boolean
         get() = _photoMotion.value
         set(v) { _photoMotion.value = v; prefs.photoMotion = v }
+
+    private val _topSpace = mutableIntStateOf(prefs.topSpace)
+    var topSpace: Int
+        get() = _topSpace.intValue
+        set(v) { _topSpace.intValue = v; prefs.topSpace = v }
+
+    private val _tileGap = mutableIntStateOf(prefs.tileGap)
+    var tileGap: Int
+        get() = _tileGap.intValue
+        set(v) { _tileGap.intValue = v; prefs.tileGap = v }
+
+    private val _stepGoal = mutableIntStateOf(prefs.stepGoal)
+    var stepGoal: Int
+        get() = _stepGoal.intValue
+        set(v) { _stepGoal.intValue = v; prefs.stepGoal = v }
+
+    private val _calendarAgenda = mutableStateOf(prefs.calendarAgenda)
+    var calendarAgenda: Boolean
+        get() = _calendarAgenda.value
+        set(v) { _calendarAgenda.value = v; prefs.calendarAgenda = v }
+
+    private val _autoUpdate = mutableStateOf(prefs.autoUpdate)
+    var autoUpdate: Boolean
+        get() = _autoUpdate.value
+        set(v) { _autoUpdate.value = v; prefs.autoUpdate = v }
+
+    /** Puts the Win Settings tile on Start the first time this version runs. */
+    fun offerSettingsTile() {
+        if (prefs.settingsTileAdded) return
+        prefs.settingsTileAdded = true
+        pin(SETTINGS_TILE, TileSize.Small)
+    }
 
     private val _iconPack = mutableStateOf(prefs.iconPack)
     /** Package of the chosen icon pack, "" for none. */
@@ -129,7 +164,11 @@ class LauncherState(private val prefs: Prefs) {
 
     // Screen state, not saved
     var editingId by mutableStateOf<Long?>(null)
-    var personaliseOpen by mutableStateOf(false)
+    var settingsOpen by mutableStateOf(false)
+    /** The small app open over Start (its tile swung away to open it). */
+    var innerApp by mutableStateOf<InnerApp?>(null)
+    /** Win Settings page to open straight away (e.g. "weather" from the weather app), or null. */
+    var settingsPage by mutableStateOf<String?>(null)
     /** Key of the app or tile whose edit page is open. */
     var editKey by mutableStateOf<String?>(null)
     /** Key of the folder whose contents are open. */

@@ -1,7 +1,6 @@
 package com.winlauncher.app
 
 import android.Manifest
-import android.app.SearchManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.graphics.drawable.ColorDrawable
@@ -43,6 +42,9 @@ import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Prefs
 import com.winlauncher.app.data.Backup
 import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.SETTINGS_TILE
+import com.winlauncher.app.data.InnerApp
+import com.winlauncher.app.core.Updater
 import com.winlauncher.app.data.Person
 import com.winlauncher.app.data.isFolderKey
 import com.winlauncher.app.service.LockAdmin
@@ -120,6 +122,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         lifecycleScope.launch {
             repo.apps.first { it.isNotEmpty() }
             if (!state.seeded) state.seed(repo.defaultLayout())
+            state.offerSettingsTile()
         }
         lifecycleScope.launch {
             val bmp = withContext(Dispatchers.IO) {
@@ -148,6 +151,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun onPause() {
+        Updater.foreground = false
         state.leftAfterLaunch = true
         super.onPause()
     }
@@ -158,6 +162,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.notificationAccess = NotificationHub.isGranted(this)
         live.refresh()
         if (state.isPinned(WEATHER_TILE)) lifecycleScope.launch { weather.refresh() }
+        Updater.foreground = true
+        updater.onResumed()
+        updater.dailyCheck(state.autoUpdate)
         state.resumeSignal++
     }
 
@@ -182,11 +189,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override val version: String get() = BuildConfig.VERSION_NAME
 
     override fun tapInPlace(m: TileModel): Boolean = when (m.tile.key) {
-        WEATHER_TILE -> if (!weather.hasPlace) { state.personaliseOpen = true; true } else false
-        STEPS_TILE -> {
-            if (!live.hasStepPermission()) requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
-            true
-        }
+        WEATHER_TILE -> if (!weather.hasPlace) { state.settingsPage = "weather"; state.settingsOpen = true; true } else false
+        STEPS_TILE -> if (!live.hasStepPermission()) { requestPermission(Manifest.permission.ACTIVITY_RECOGNITION); true } else false
+        SETTINGS_TILE -> { state.settingsOpen = true; true }
         PHOTOS_TILE -> if (state.tilePhotos.isEmpty()) { pickTilePhotos(); true } else false
         PEOPLE_TILE -> {
             if (state.people.isEmpty()) pickPerson() else state.peopleOpen = true
@@ -203,19 +208,29 @@ class MainActivity : ComponentActivity(), LauncherActions {
         return when (m.tile.key) {
             CLOCK_TILE -> repo.openIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             // The Battery page of Settings; battery saver settings, then Settings itself, if a phone lacks it
-            BATTERY_TILE -> repo.openIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) ||
-                repo.openIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) ||
-                repo.openIntent(Intent(Settings.ACTION_SETTINGS))
             STORAGE_TILE -> repo.openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
-            WEATHER_TILE -> {
-                val q = "weather " + (weather.weather?.place ?: weather.cityName).orEmpty()
-                repo.openIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q.trim())) ||
-                    repo.openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q.trim()))))
-            }
             PHOTOS_TILE -> repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
             else -> false
         }
     }
+
+    override fun innerAppFor(m: TileModel): InnerApp? = when {
+        m.tile.key == WEATHER_TILE -> InnerApp.Weather
+        m.tile.key == BATTERY_TILE -> InnerApp.Battery
+        m.tile.key == STEPS_TILE -> InnerApp.Steps
+        state.calendarAgenda && m.app != null && m.app.packageName == repo.calendarPackage -> InnerApp.Calendar
+        else -> null
+    }
+
+    override fun startIntent(intent: Intent): Boolean = repo.openIntent(intent)
+
+    override fun openCalendarApp() {
+        val app = repo.apps.value.firstOrNull { it.packageName == repo.calendarPackage && it.isMainUser }
+        if (app != null) openApp(app)
+        else repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
+    }
+
+    override val updater: Updater by lazy { Updater(applicationContext) }
 
     override fun openApp(app: AppItem) {
         state.markOpened(app.packageName)

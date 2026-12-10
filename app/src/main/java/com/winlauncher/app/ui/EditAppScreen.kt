@@ -55,6 +55,7 @@ import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.SETTINGS_TILE
 import com.winlauncher.app.data.isFolderKey
 import com.winlauncher.app.data.PHOTOS_TILE
 import com.winlauncher.app.data.STEPS_TILE
@@ -71,6 +72,7 @@ fun builtInName(key: String): String? = when (key) {
     STORAGE_TILE -> "Storage"
     PHOTOS_TILE -> "Photos"
     PEOPLE_TILE -> "People"
+    SETTINGS_TILE -> "Win Settings"
     else -> if (isFolderKey(key)) "Folder" else null
 }
 

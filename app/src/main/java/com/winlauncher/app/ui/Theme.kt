@@ -105,6 +105,16 @@ object Glyphs {
     val folder = line("M3 6h6l2 2h10v11H3z")
     val people = line("M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7 M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6 M16 4.5a3 3 0 0 1 0 6 M18 14c2.2 0.6 3.5 2.6 3.5 5")
     val lock = line("M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3")
+    val gear = line("M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1 M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0")
+    val refresh = line("M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7", 1.8f)
+    val plus = line("M12 5v14 M5 12h14", 1.8f)
+    val calendar = line("M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4")
+    val open = line("M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6", 1.8f)
+    val download = line("M12 4v11 M7 10l5 5 5-5 M5 20h14", 1.8f)
+    val moon = line("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")
+    val goal = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0")
+    val left = line("M15 5l-7 7 7 7", 1.8f)
+    val right = line("M9 5l7 7-7 7", 1.8f)
 }
 
 @Composable

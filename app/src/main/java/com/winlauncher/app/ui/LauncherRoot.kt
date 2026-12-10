@@ -32,6 +32,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Phase
+import com.winlauncher.app.data.InnerApp
+import com.winlauncher.app.core.Updater
+import com.winlauncher.app.core.UpdateState
 import com.winlauncher.app.data.Background
 import com.winlauncher.app.data.Person
 import androidx.compose.ui.graphics.Color
@@ -63,6 +66,12 @@ interface LauncherActions {
     fun lockScreen()
     /** Shows the phone's wallpaper behind the launcher window, or a solid colour. */
     fun setShowWallpaper(show: Boolean)
+    /** The launcher's own app behind a tile (weather, battery, steps, calendar), or null. */
+    fun innerAppFor(m: TileModel): InnerApp?
+    /** Starts an activity; false when nothing on the phone can handle it. */
+    fun startIntent(intent: android.content.Intent): Boolean
+    fun openCalendarApp()
+    val updater: Updater
     val version: String
 }
 
@@ -74,17 +83,25 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val apps by repo.apps.collectAsState()
+    val updateState by actions.updater.state.collectAsState()
     // Keeps the edit page drawn while it fades out
     val lastEditKey = remember { mutableStateOf<String?>(null) }
     val lastFolder = remember { mutableStateOf<String?>(null) }
 
-    // Registered first, so the screens' own back handlers (jump grid, personalise) win
+    /** Closes the small app; the tiles swing back in. */
+    fun closeInner() {
+        state.innerApp = null
+        scope.launch { swingIn(state) }
+    }
+
+    // Registered first, so the screens' own back handlers (jump grid, settings pages) win
     BackHandler {
         when {
             state.editKey != null -> state.editKey = null
             state.openFolder != null -> state.openFolder = null
             state.peopleOpen -> state.peopleOpen = false
-            state.personaliseOpen -> state.personaliseOpen = false
+            state.settingsOpen -> state.settingsOpen = false
+            state.innerApp != null -> closeInner()
             state.editingId != null -> state.editingId = null
             pager.currentPage == 1 -> scope.launch { pager.animateScrollToPage(0) }
             else -> scope.launch { startScroll.animateScrollTo(0) }
@@ -98,11 +115,12 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     // Home pressed while already home: close everything and go to the top of Start
     LaunchedEffect(state.homeSignal) {
         if (state.homeSignal == 0) return@LaunchedEffect
-        state.personaliseOpen = false
+        state.settingsOpen = false
         state.editKey = null
         state.editingId = null
         state.openFolder = null
         state.peopleOpen = false
+        if (state.innerApp != null) closeInner()
         if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
     }
 
@@ -115,6 +133,22 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
 
     fun launchTile(m: TileModel, outTotal: Float) {
         if (actions.tapInPlace(m)) return
+        // The launcher's own apps: the tiles swing away and stay away while the app is open
+        actions.innerAppFor(m)?.let { app ->
+            scope.launch {
+                try {
+                    if (state.animations) {
+                        state.launchId = m.tile.id
+                        state.phase = Phase.Out
+                        state.turnstile.snapTo(0f)
+                        state.turnstile.animateTo(outTotal, tween(outTotal.toInt(), easing = LinearEasing))
+                    }
+                } finally {
+                    state.innerApp = app
+                }
+            }
+            return
+        }
         scope.launch {
             try {
                 if (state.animations) {
@@ -159,8 +193,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             state = state,
                             // Live tiles and photos move only while Start is really on screen
                             active = state.visible && state.onboarded && pager.currentPage == 0 &&
-                                !state.personaliseOpen && state.editKey == null &&
-                                state.openFolder == null && !state.peopleOpen,
+                                !state.settingsOpen && state.editKey == null &&
+                                state.openFolder == null && !state.peopleOpen && state.innerApp == null,
                             repo = repo,
                             live = live,
                             weather = weather,
@@ -168,9 +202,10 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             scroll = startScroll,
                             onTileLaunch = ::launchTile,
                             onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
-                            onOpenPersonalise = { state.editingId = null; state.personaliseOpen = true },
+                            onOpenSettings = { state.editingId = null; state.settingsOpen = true },
                             onOpenHomeSettings = actions::openHomeSettings,
-                            onDoubleTapEmpty = actions::lockScreen
+                            onDoubleTapEmpty = actions::lockScreen,
+                            updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded }
                         )
                     } else {
                         AppListScreen(
@@ -203,26 +238,16 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         onClose = { state.peopleOpen = false }
                     )
                 }
+                // Weather, battery, steps, calendar: the launcher's own small apps (they swing in themselves)
+                state.innerApp?.let { app ->
+                    key(app) { InnerAppScreen(app, state, live, weather, actions) { closeInner() } }
+                }
                 AnimatedVisibility(
-                    visible = state.personaliseOpen,
+                    visible = state.settingsOpen,
                     enter = slideInVertically { it / 10 } + fadeIn(),
                     exit = fadeOut()
                 ) {
-                    PersonaliseScreen(
-                        state = state,
-                        repo = repo,
-                        live = live,
-                        weather = weather,
-                        version = actions.version,
-                        actions = actions,
-                        onClose = { state.personaliseOpen = false },
-                        onPickPhoto = actions::pickPhoto,
-                        onPickTilePhotos = actions::pickTilePhotos,
-                        onRequestPermission = actions::requestPermission,
-                        onOpenNotificationAccess = actions::openNotificationAccess,
-                        onOpenHomeSettings = actions::openHomeSettings,
-                        onOpenUrl = actions::openUrl
-                    )
+                    WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }
                 }
                 // Edit one tile's name, icon and colours (from edit mode or the app list)
                 val editKey = state.editKey
@@ -253,7 +278,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         onOpenHomeSettings = actions::openHomeSettings,
                         onDone = {
                             state.onboarded = true
-                            state.personaliseOpen = false
+                            state.settingsOpen = false
                             scope.launch {
                                 pager.scrollToPage(0)
                                 startScroll.scrollTo(0)

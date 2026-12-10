@@ -65,6 +65,35 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("photo_motion", false)
         set(v) = sp.edit().putBoolean("photo_motion", v).apply()
 
+    /** Space above the first row of tiles, dp. */
+    var topSpace: Int
+        get() = sp.getInt("top_space", 28)
+        set(v) = sp.edit().putInt("top_space", v).apply()
+
+    /** Gap between tiles, dp. */
+    var tileGap: Int
+        get() = sp.getInt("tile_gap", 8)
+        set(v) = sp.edit().putInt("tile_gap", v).apply()
+
+    var stepGoal: Int
+        get() = sp.getInt("step_goal", 8000)
+        set(v) = sp.edit().putInt("step_goal", v).apply()
+
+    /** The calendar app's tile opens the agenda page instead of the calendar app. */
+    var calendarAgenda: Boolean
+        get() = sp.getBoolean("calendar_agenda", true)
+        set(v) = sp.edit().putBoolean("calendar_agenda", v).apply()
+
+    /** Look for a new version once a day. */
+    var autoUpdate: Boolean
+        get() = sp.getBoolean("auto_update", true)
+        set(v) = sp.edit().putBoolean("auto_update", v).apply()
+
+    /** The Win Settings tile was put on Start once (v0.4.0); after that it is the user's to keep. */
+    var settingsTileAdded: Boolean
+        get() = sp.getBoolean("settings_tile_added", false)
+        set(v) = sp.edit().putBoolean("settings_tile_added", v).apply()
+
     /** Package of the chosen icon pack, "" for none. */
     var iconPack: String
         get() = sp.getString("icon_pack", "") ?: ""

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.0
+
+- **Win Settings**: personalise is now Win Settings, laid out like Windows Phone settings. A "system" list
+  (start+theme, tiles, add a tile, live tiles, gestures+animations, hidden apps, backup, updates, home app, about)
+  and an "applications" list (weather, photos, people, steps, calendar); each item opens its own page.
+- **Win Settings tile** on Start (added once; unpin it like any tile, add it back from add a tile).
+- **Small apps of their own** behind the weather, battery, steps and calendar tiles, full screen in the Windows Phone
+  style with pivots and an app bar. The tiles swing away as they open.
+  - Weather: now (feels like, humidity, wind, UV, rain, sunrise, sunset), hourly, daily for the week.
+  - Battery: level, charging and time to full, temperature, health, voltage, cycles, capacity.
+  - Steps: today against your goal, distance, calories; the last 7 days and every day recorded.
+  - Calendar: the next 30 days as an agenda, and a month view. Tap an event to open it.
+- **Space above the tiles** and **space between tiles** can be changed (tiles page).
+- **Step goal** can be changed (steps app or Win Settings).
+- **Updates** page: check, download and install new versions from GitHub, plus an optional daily check. The
+  repository must be public for this to find releases.
+- New permission: install updates (used only when you tap Install).
+
 ## v0.3.0
 
 - **Folders**: in edit mode drag one app tile onto another to make a folder, drop more apps on it to add them.

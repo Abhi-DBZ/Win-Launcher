@@ -29,10 +29,31 @@ import androidx.core.content.ContextCompat
 import com.winlauncher.app.service.NotificationHub
 import com.winlauncher.app.service.WinNotificationListener
 
-data class BatteryInfo(val level: Int, val charging: Boolean, val tempC: Float)
+data class BatteryInfo(
+    val level: Int,
+    val charging: Boolean,
+    val tempC: Float,
+    val full: Boolean = false,
+    val voltageMv: Int = 0,
+    val health: Int = 0,
+    val technology: String = "",
+    /** BatteryManager.BATTERY_PLUGGED_*, 0 on battery. */
+    val plugged: Int = 0,
+    /** Charge cycles (Android 14+), -1 when unknown. */
+    val cycles: Int = -1
+)
 data class NowPlaying(val packageName: String, val title: String, val artist: String)
 data class StorageInfo(val freeBytes: Long, val totalBytes: Long)
-data class NextEvent(val title: String, val startMs: Long, val allDay: Boolean, val location: String)
+data class NextEvent(
+    val title: String,
+    val startMs: Long,
+    val allDay: Boolean,
+    val location: String,
+    val endMs: Long = startMs,
+    /** The calendar's colour (ARGB), 0 when unknown. */
+    val color: Int = 0,
+    val eventId: Long = 0L
+)
 
 const val STEP_GOAL = 8000
 
@@ -59,6 +80,8 @@ class LiveInfo(private val context: Context) : SensorEventListener {
     private var stepDay = stepPrefs.getString("day", "") ?: ""
     private var stepBase = stepPrefs.getLong("base", 0L)
     private var stepLast = stepPrefs.getLong("last", -1L)
+    /** Steps on earlier days, "2026-12-09" -> count; the last 60 days. */
+    private val stepHistory: MutableMap<String, Int> = parseHistory(stepPrefs.getString("history", null))
     private var sensorOn = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -145,14 +168,57 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         context.getSystemService(SensorManager::class.java)?.unregisterListener(this)
         sensorOn = false
         // Saved here, not on every step (writing prefs per sensor event makes a launcher lag)
-        stepPrefs.edit().putString("day", stepDay).putLong("base", stepBase).putLong("last", stepLast).apply()
+        stepPrefs.edit().putString("day", stepDay).putLong("base", stepBase).putLong("last", stepLast)
+            .putString("history", historyJson(stepHistory)).apply()
+    }
+
+    /** Steps per day for the steps app: earlier days plus today. */
+    fun stepDays(): Map<String, Int> {
+        val today = LocalDate.now().toString()
+        return stepHistory + (today to (stepsToday ?: if (stepDay == today && stepLast >= 0) (stepLast - stepBase).toInt().coerceAtLeast(0) else 0))
+    }
+
+    /** Events from now for [days] days (ended ones left out), soonest first. */
+    fun events(fromMs: Long, toMs: Long): List<NextEvent> {
+        if (!hasCalendarPermission()) return emptyList()
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
+            ContentUris.appendId(it, fromMs)
+            ContentUris.appendId(it, toMs)
+        }.build()
+        val cols = arrayOf(
+            CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.DISPLAY_COLOR,
+            CalendarContract.Instances.EVENT_ID
+        )
+        return runCatching {
+            context.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+                val out = ArrayList<NextEvent>()
+                while (c.moveToNext()) {
+                    val title = c.getString(0)?.trim().orEmpty().ifEmpty { "(no title)" }
+                    val allDay = c.getInt(3) == 1
+                    var begin = c.getLong(1)
+                    var end = c.getLong(2)
+                    if (allDay) {
+                        // All-day events are stored in UTC midnight: move them to local midnight
+                        val tz = java.util.TimeZone.getDefault()
+                        begin -= tz.getOffset(begin); end -= tz.getOffset(end)
+                    }
+                    out += NextEvent(title, begin, allDay, c.getString(4)?.trim().orEmpty(), end, c.getInt(5), c.getLong(6))
+                }
+                out
+            }
+        }.getOrNull().orEmpty()
     }
 
     override fun onSensorChanged(event: SensorEvent) {
         val counter = event.values.firstOrNull()?.toLong() ?: return
         val today = LocalDate.now().toString()
         if (stepDay != today) {
-            // New day: count from the last reading of the day before
+            // New day: the day before goes into the history, then count from its last reading
+            if (stepDay.isNotEmpty() && stepLast >= 0) {
+                stepHistory[stepDay] = (stepLast - stepBase).toInt().coerceAtLeast(0)
+                stepHistory.keys.sorted().dropLast(60).forEach { stepHistory.remove(it) }
+            }
             stepBase = if (stepLast in 0..counter) stepLast else counter
             stepDay = today
         } else if (stepLast >= 0 && counter < stepLast) {
@@ -191,7 +257,38 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         battery = BatteryInfo(
             level = level * 100 / scale,
             charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
-            tempC = temp
+            tempC = temp,
+            full = status == BatteryManager.BATTERY_STATUS_FULL,
+            voltageMv = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0),
+            health = i.getIntExtra(BatteryManager.EXTRA_HEALTH, 0),
+            technology = i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty(),
+            plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
+            cycles = if (Build.VERSION.SDK_INT >= 34) i.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1) else -1
         )
+    }
+
+    /** Time to full charge in ms (Android 9+), or -1 when the phone does not know. */
+    fun chargeTimeLeftMs(): Long = if (Build.VERSION.SDK_INT >= 28) {
+        runCatching { context.getSystemService(BatteryManager::class.java).computeChargeTimeRemaining() }.getOrDefault(-1L)
+    } else -1L
+
+    /** Battery capacity in mAh worked out from the charge counter, or null. */
+    fun capacityMah(): Int? {
+        val level = battery?.level ?: return null
+        if (level < 5) return null
+        val counter = runCatching {
+            context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        }.getOrDefault(0)
+        if (counter <= 0) return null
+        return (counter / 1000f * 100f / level).toInt().takeIf { it in 1000..20000 }
+    }
+
+    companion object {
+        fun parseHistory(json: String?): MutableMap<String, Int> = runCatching {
+            val o = org.json.JSONObject(json ?: return@runCatching mutableMapOf<String, Int>())
+            o.keys().asSequence().associateWith { o.getInt(it) }.toMutableMap()
+        }.getOrDefault(mutableMapOf())
+
+        fun historyJson(map: Map<String, Int>): String = org.json.JSONObject(map).toString()
     }
 }

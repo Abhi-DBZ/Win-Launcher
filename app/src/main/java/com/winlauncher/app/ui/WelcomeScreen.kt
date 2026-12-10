@@ -66,7 +66,7 @@ private const val PAGES = 5
 
 /**
  * The first-run guide: hello, colours, how it works, live tiles, home app. Everything on it can be
- * skipped and changed later in personalise, where the guide can also be opened again.
+ * skipped and changed later in Win Settings, where the guide can also be opened again.
  */
 @Composable
 fun WelcomeScreen(
@@ -154,7 +154,7 @@ private fun HelloPage(pager: PagerState, page: Int, state: LauncherState) {
         "Win Launcher brings back the Start screen: live tiles in your colour, a turnstile when " +
             "apps open, and every app one swipe away."
     )
-    Hint("This takes a minute. Everything here can be changed later in personalise.")
+    Hint("This takes a minute. Everything here can be changed later in Win Settings.")
 }
 
 @Composable
@@ -170,7 +170,7 @@ private fun ColoursPage(pager: PagerState, page: Int, state: LauncherState) {
         ChipRow(listOf("Dark" to Background.Dark, "Light" to Background.Light), state.background, state.rounded) {
             state.background = it
         }
-        Hint("A photo of your own behind the tiles is in personalise.")
+        Hint("A photo of your own behind the tiles is in Win Settings.")
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Tile corners")
@@ -185,7 +185,7 @@ private fun HowPage(pager: PagerState, page: Int, state: LauncherState) {
     GuideRow(Glyphs.pencil, state, "Hold a tile", "Edit mode: drag it to a new place, or use its buttons to resize it, unpin it, or change its name, icon and colours.")
     GuideRow(Glyphs.folder, state, "Drop a tile on another", "In edit mode, drag one app onto another to make a folder.")
     GuideRow(Glyphs.arrowCircle, state, "Swipe left", "Every app from A to Z. Tap a letter to jump, type to search, hold an app to pin it to Start.")
-    GuideRow(Glyphs.palette, state, "personalise", "At the bottom of Start: colours, icon pack, photos, weather and more.")
+    GuideRow(Glyphs.gear, state, "win settings", "At the bottom of Start, or its tile: colours, tiles, live tiles, weather, updates and more.")
     GuideRow(Glyphs.back, state, "Home or Back", "Takes you to the top of Start.")
 }
 
@@ -216,7 +216,7 @@ private fun LivePage(
     ActionRow(
         "Weather" + if (located) "  ✓" else "",
         if (located) "Using your approximate location. A weather tile is on Start."
-        else "Tap to use your approximate location, or pick a city later in personalise."
+        else "Tap to use your approximate location, or pick a city later in Win Settings."
     ) {
         if (!state.isPinned(WEATHER_TILE)) state.pin(WEATHER_TILE, TileSize.Wide)
         weather.useLocation = true
@@ -245,7 +245,7 @@ private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenH
     ) {
         BasicText("go to Start", style = textStyle(20, SemiLight, androidx.compose.ui.graphics.Color.White), modifier = Modifier.padding(start = 16.dp))
     }
-    Hint("You can open this guide again from personalise.")
+    Hint("You can open this guide again from Win Settings.")
 }
 
 @Composable

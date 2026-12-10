@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- "uninstall" in the app list -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Installs updates of Win Launcher itself, only after the user taps Install -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <intent>
@@ -87,5 +89,8 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".core.UpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>

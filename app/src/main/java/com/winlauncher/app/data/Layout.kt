@@ -45,6 +45,29 @@ const val PHOTOS_TILE = "w:photos"
 const val PEOPLE_TILE = "w:people"
 /** Opens Win Settings. */
 const val SETTINGS_TILE = "w:settings"
+
+/**
+ * An app shortcut pinned as a tile (a chat, a new note, a route home...):
+ * "s:" + the app's key + "|" + the shortcut id (URL-encoded, so it holds no "|") + "|" + its name.
+ */
+const val SHORTCUT_PREFIX = "s:"
+
+data class ShortcutRef(val appKey: String, val id: String, val label: String)
+
+fun shortcutKey(appKey: String, id: String, label: String): String =
+    SHORTCUT_PREFIX + appKey + "|" + java.net.URLEncoder.encode(id, "UTF-8") + "|" + label
+
+fun parseShortcut(key: String): ShortcutRef? {
+    if (!key.startsWith(SHORTCUT_PREFIX)) return null
+    val body = key.substring(SHORTCUT_PREFIX.length)
+    val a = body.indexOf('|')
+    if (a <= 0) return null
+    val b = body.indexOf('|', a + 1)
+    if (b < 0) return null
+    val id = runCatching { java.net.URLDecoder.decode(body.substring(a + 1, b), "UTF-8") }.getOrNull() ?: return null
+    if (id.isEmpty()) return null
+    return ShortcutRef(body.substring(0, a), id, body.substring(b + 1))
+}
 /** The song playing, with controls; opens the music page. */
 const val MUSIC_TILE = "w:music"
 /** Notifications grouped by app (the "me" tile). */

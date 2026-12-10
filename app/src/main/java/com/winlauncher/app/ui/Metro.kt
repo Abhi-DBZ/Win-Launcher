@@ -302,6 +302,46 @@ fun MetroBar(fraction: Float, height: androidx.compose.ui.unit.Dp = 8.dp, color:
 }
 
 /** A plain text button with an outline, the Windows Phone way. */
+/** A flat Windows Phone slider: accent fill on a grey track, a thin bar for the thumb. [steps] > 0 snaps. */
+@Composable
+fun MetroSlider(value: Float, steps: Int = 0, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+    val p = LocalPalette.current
+    val now = androidx.compose.runtime.rememberUpdatedState(onChange)
+    fun snap(f: Float): Float {
+        val c = f.coerceIn(0f, 1f)
+        return if (steps > 0) kotlin.math.round(c * steps) / steps else c
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .pointerInput(steps) {
+                detectTapGestures { o -> now.value(snap(o.x / size.width)) }
+            }
+            .pointerInput(steps) {
+                androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    now.value(snap(change.position.x / size.width))
+                }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val f = value.coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().height(12.dp).background(if (p.dark) Color(0xFF3A3A3A) else Color(0xFFCCCCCC)))
+        Box(Modifier.fillMaxWidth(f).height(12.dp).background(p.accent))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val thumb = 10.dp
+            Box(
+                Modifier
+                    .padding(start = (maxWidth - thumb) * f)
+                    .width(thumb)
+                    .height(26.dp)
+                    .background(p.fg)
+            )
+        }
+    }
+}
+
 @Composable
 fun MetroButton(text: String, rounded: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current

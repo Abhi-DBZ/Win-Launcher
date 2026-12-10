@@ -87,6 +87,21 @@ class Updater(private val context: Context) {
         }
     }
 
+    /** Download a new version by itself when one is found and the phone is on Wi-Fi. */
+    private val _autoWifi = MutableStateFlow(prefs.getBoolean(KEY_AUTO_WIFI, false))
+    val autoWifi: StateFlow<Boolean> = _autoWifi
+    fun setAutoWifi(on: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_WIFI, on).apply()
+        _autoWifi.value = on
+        (_state.value as? UpdateState.Available)?.let { if (on && unmetered()) download(it.release) }
+    }
+
+    private fun unmetered(): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    }.getOrDefault(false)
+
     private fun HttpURLConnection.auth() { token?.let { setRequestProperty("Authorization", "Bearer $it") } }
 
     init {
@@ -126,6 +141,7 @@ class Updater(private val context: Context) {
                 },
                 onFailure = { e -> if (silent) before else UpdateState.Error(e.message ?: "No connection") }
             )
+            (_state.value as? UpdateState.Available)?.let { if (_autoWifi.value && unmetered()) download(it.release) }
         }
     }
 
@@ -325,6 +341,7 @@ class Updater(private val context: Context) {
     companion object {
         const val REPO = "Abhi-DBZ/Win-Launcher"
         private const val KEY_TOKEN = "github_token"
+        private const val KEY_AUTO_WIFI = "auto_wifi"
         @Volatile var foreground = false
         @Volatile internal var active: Updater? = null
 

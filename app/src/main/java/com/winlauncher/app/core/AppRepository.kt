@@ -44,6 +44,9 @@ import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
 
+/** One of an app's shortcuts (long-press actions), from the phone. */
+data class AppShortcut(val id: String, val label: String, val app: AppItem)
+
 /** One launchable app. [key] is unique across work profiles. */
 data class AppItem(
     val key: String,
@@ -204,6 +207,66 @@ class AppRepository(private val context: Context) {
             drawable.draw(canvas)
         }
         return bmp
+    }
+
+    /** Only the phone's home app may read and start other apps' shortcuts. */
+    fun canUseShortcuts(): Boolean = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+
+    /** [app]'s shortcuts, the ones from its manifest first, as its long-press menu would list them. */
+    suspend fun shortcuts(app: AppItem): List<AppShortcut> = withContext(Dispatchers.IO) {
+        if (!canUseShortcuts()) return@withContext emptyList()
+        runCatching {
+            val q = LauncherApps.ShortcutQuery()
+                .setPackage(app.packageName)
+                .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+            launcherApps.getShortcuts(q, app.user).orEmpty()
+                .filter { it.isEnabled && (it.activity == null || it.activity?.className == app.className) }
+                .sortedWith(compareBy<android.content.pm.ShortcutInfo>({ if (it.isDeclaredInManifest) 0 else 1 }, { it.rank }))
+                .map { AppShortcut(it.id, (it.shortLabel ?: it.longLabel ?: it.id).toString(), app) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun shortcutInfo(app: AppItem, id: String): android.content.pm.ShortcutInfo? = runCatching {
+        val q = LauncherApps.ShortcutQuery()
+            .setPackage(app.packageName)
+            .setShortcutIds(listOf(id))
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+            )
+        launcherApps.getShortcuts(q, app.user)?.firstOrNull()
+    }.getOrNull()
+
+    /** A shortcut's own icon, or null (not the home app, or the shortcut is gone). */
+    suspend fun shortcutIcon(app: AppItem, id: String, sizePx: Int = 160): ImageBitmap? {
+        val cacheKey = "sc|${app.key}|$id|$sizePx"
+        iconCache[cacheKey]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            if (!canUseShortcuts()) return@withContext null
+            val info = shortcutInfo(app, id) ?: return@withContext null
+            val d = runCatching { launcherApps.getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi) }.getOrNull()
+                ?: return@withContext null
+            runCatching { render(d, false, sizePx) }.getOrNull()?.asImageBitmap()?.also { iconCache[cacheKey] = it }
+        }
+    }
+
+    /** Opens a shortcut; false when it is gone or Win Launcher is not the home app. */
+    fun startShortcut(app: AppItem, id: String): Boolean = runCatching {
+        launcherApps.startShortcut(app.packageName, id, null, launchOptions(), app.user); true
+    }.getOrDefault(false)
+
+    /**
+     * Keeps a shortcut on a tile working after the app drops it from its own list (a chat that is no
+     * longer recent): the phone keeps pinned shortcuts for the home app that pinned them.
+     */
+    fun keepShortcut(app: AppItem, id: String) {
+        scope.launch {
+            runCatching {
+                val q = LauncherApps.ShortcutQuery().setPackage(app.packageName).setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+                val ids = launcherApps.getShortcuts(q, app.user).orEmpty().map { it.id }.toMutableSet()
+                if (ids.add(id)) launcherApps.pinShortcuts(app.packageName, ids.toList(), app.user)
+            }
+        }
     }
 
     fun launch(item: AppItem, opts: android.os.Bundle?) {

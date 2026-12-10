@@ -1,5 +1,6 @@
 package com.winlauncher.app.ui
 
+import kotlin.math.roundToInt
 import android.Manifest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -238,39 +239,30 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
         if (pickerOpen) {
             ColourPicker(state.accent, state.rounded) { state.accent = it; pickerOpen = false }
         }
-        Accents.chunked(5).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (name, colour) ->
-                    val on = colour == state.accent
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .then(if (on) Modifier.border(3.dp, p.fg, shapeOf(state.rounded)) else Modifier)
-                            .padding(if (on) 6.dp else 0.dp)
-                            .background(Color(colour), shapeOf(state.rounded))
-                            .plainClick("Accent $name") { state.accent = colour }
-                    )
-                }
-            }
-        }
+        SwatchGrid(Accents, state.accent, state.rounded) { state.accent = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Background")
         ChipRow(
-            listOf("Dark" to Background.Dark, "Light" to Background.Light, "Photo" to Background.Photo, "Wallpaper" to Background.Wallpaper),
+            listOf("Dark" to Background.Dark, "Light" to Background.Light, "Like phone" to Background.System, "Photo" to Background.Photo, "Wallpaper" to Background.Wallpaper),
             state.background, state.rounded
         ) { b -> if (b == Background.Photo && state.photo == null) actions.pickPhoto() else state.background = b }
         Hint(
             when (state.background) {
                 Background.Dark -> "Black background, tiles in your accent colour. Black saves battery on OLED screens."
                 Background.Light -> "White background, tiles in your accent colour."
+                Background.System -> "Black when the phone's dark theme is on, white when it is off. Changes by itself with the phone (and its schedule)."
                 Background.Photo -> "Your photo shows through the tiles, as one picture across Start."
                 Background.Wallpaper -> "Your phone's wallpaper shows through the tiles. Change it in the phone's own settings."
             }
         )
         if (state.background == Background.Photo) {
             ChipRow(listOf("choose another photo" to 0), -1, state.rounded) { actions.pickPhoto() }
+        }
+        if (state.background == Background.Photo || state.background == Background.Wallpaper) {
+            SectionTitle("Tile colour", if (state.tileTint == 0) "clear" else if (state.tileTint == 100) "solid" else "${state.tileTint}%")
+            MetroSlider(state.tileTint / 100f, steps = 20) { state.tileTint = (it * 100).roundToInt() }
+            Hint("How much of your accent colour covers each tile. Clear shows the whole picture; solid hides it.")
         }
     }
 }
@@ -378,7 +370,7 @@ private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: Launche
             actions.requestPermission(Manifest.permission.READ_CALENDAR)
         }
     }
-    Hint("Each tile can be made still on its own: hold it, tap the pencil and turn off Live tile. Live tiles only move while Start is on screen.")
+    Hint("Each tile can be made still on its own: hold it, tap the pencil and turn off Live tile. Live tiles only move while Start is on screen, and stay still in battery saver or under 15% battery.")
 }
 
 @Composable
@@ -511,7 +503,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
         }
         is UpdateState.Available -> {
             SectionTitle("Version ${st.release.version} is ready")
-            if (st.release.notes.isNotBlank()) Hint(st.release.notes.take(1500))
+            if (st.release.notes.isNotBlank()) FoldText(st.release.notes.take(1500))
             MetroButton("download", state.rounded) { u.download(st.release) }
         }
         is UpdateState.Downloading -> {
@@ -522,6 +514,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
         is UpdateState.Downloaded -> {
             SectionTitle("Version ${st.release.version} downloaded")
             st.note?.let { Hint(it) }
+            if (st.release.notes.isNotBlank()) FoldText(st.release.notes.take(1500))
             MetroButton("install", state.rounded) { u.install(st.release) }
         }
         is UpdateState.Installing -> MetroLoading("Android is installing the update. Win Launcher restarts when it is done.")
@@ -530,8 +523,12 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
             MetroButton("try again", state.rounded) { u.check() }
         }
     }
-    SwitchRow("Check once a day", "Looks for a new version in the background, at most once a day. Nothing is downloaded until you tap download.", state.autoUpdate, state.rounded) {
+    SwitchRow("Check once a day", "Looks for a new version in the background, at most once a day.", state.autoUpdate, state.rounded) {
         state.autoUpdate = it
+    }
+    val autoWifi by u.autoWifi.collectAsState()
+    SwitchRow("Download on Wi-Fi", if (autoWifi) "A new version downloads by itself on Wi-Fi; you still tap install." else "Nothing is downloaded until you tap download.", autoWifi, state.rounded) {
+        u.setAutoWifi(it)
     }
     ActionRow("All releases", "Opens the release page on GitHub.") { actions.openUrl("$SOURCE_URL/releases") }
     AccessKeySection(state, actions)
@@ -550,6 +547,15 @@ private fun AccessKeySection(state: LauncherState, actions: LauncherActions) {
     var focused by remember { mutableStateOf(false) }
     Spacer(Modifier.height(8.dp))
     SectionTitle("GitHub access key", if (hasKey) "saved" else "not set")
+    // With a key saved, the how-to and the box fold away behind "change key"
+    var open by remember { mutableStateOf(false) }
+    if (hasKey && !open) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetroButton("change key", state.rounded) { open = true }
+            MetroButton("remove key", state.rounded) { u.setKey(null); draft = "" }
+        }
+        return
+    }
     Hint(
         "The Win Launcher repository is private, so updates need a key that can read it. On GitHub (as Abhi-DBZ): " +
             "Settings > Developer settings > Fine-grained tokens > Generate new token. Repository access: only " +
@@ -586,7 +592,7 @@ private fun AccessKeySection(state: LauncherState, actions: LauncherActions) {
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MetroButton("save key", state.rounded) {
-            if (draft.isNotBlank()) { u.setKey(draft); draft = "" }
+            if (draft.isNotBlank()) { u.setKey(draft); draft = ""; open = false }
         }
         if (hasKey) MetroButton("remove key", state.rounded) { u.setKey(null); draft = "" }
     }

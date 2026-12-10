@@ -33,6 +33,10 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Tiles in nine sizes**: 1×1, 2×1, 1×2, 2×2, 3×2, 4×2, 3×3, 4×3 and 4×4, on a grid of **4, 5 or 6 tiles per row**.
   In edit mode the resize button opens a size picker with every shape drawn out: tap the one you want.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
+  While you drag, the other tiles make room under your finger, and Start scrolls when you hold a tile near the top
+  or bottom edge.
+- **App shortcuts**: hold an app in the app list to see its shortcuts (a chat, a new note...). Tap one to open it,
+  or pin it to Start as its own tile. Needs Win Launcher to be the home app.
 - Tiles **glide** to their new place after every change.
 - Pin any app from the app list, plus built-in tiles: **Win Settings**, **Clock**, **Weather**, **Photos**, **People**, **Battery**, **Steps** and **Storage**.
 - **Space above the tiles** and **between tiles** to your taste.
@@ -141,19 +145,20 @@ Laid out like Windows Phone settings: open it from **the first row of the app li
 swing in and out with the turnstile.
 
 **system**
-- **start+theme**: 40 accent colours, or any colour of your own from the colour picker; background Dark (pure black, kind to OLED screens), Light, **Photo** (one
-  picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper, live ones too).
+- **start+theme**: 40 accent colours, or any colour of your own from the colour picker; background Dark (pure black, kind to OLED screens), Light, **like phone** (follows the phone's
+  dark theme), **Photo** (one picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper,
+  live ones too); with Photo or Wallpaper a **tile colour** slider goes from clear to solid accent.
 - **tiles**: 4, 5 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
   original-colour icons, any Nova/ADW/Lawnchair **icon pack**.
 - **add a tile**: **new folder**, Win Settings, clock, weather, music, notifications, quick settings, notes,
   calculator, photos, people, battery, steps, storage.
-- **live tiles**: the live tiles switch and notification access.
+- **live tiles**: the live tiles switch and notification access. Live tiles rest in battery saver or under 15%.
 - **gestures+animations**: turnstile and tilt, **refresh rate** (dynamic: fastest while you touch or scroll, then
   the phone's own rate so LTPO screens can drop low; always highest; phone decides), **double-tap to lock**.
 - **permissions**: every permission Win Launcher can use in one place (home app, notification access, location,
   calendar, physical activity, contacts, notifications, install updates, screen lock), what each is for, whether it
   is allowed, and **allow all**. A link opens Win Launcher's page in Android settings to allow or take one back.
-- **hidden apps** (every app listed as in the app list, with a check box to hide it), **backup** (save and restore to a file), **updates**, **home app**, **about**.
+- **hidden apps** (every app listed as in the app list, with a check box to hide it), **backup** (save and restore to a file), **updates** (optional download on Wi-Fi), **home app**, **about**.
 
 **applications**: weather (place and units), photos, people, steps (daily goal), calendar, clock, music,
 notifications, quick settings, storage, notes (each with its on/off switch).
@@ -197,6 +202,7 @@ Every release is signed with the same key, so new versions install over the old 
 | Exact alarms | The timer rings on time even when Win Launcher is closed. |
 | Notifications (optional, asked when you start a timer) | The timer's "time's up" alert, with your alarm sound. |
 | Wi-Fi state | Quick settings shows whether Wi-Fi is on. |
+| Network state | The updater's "download on Wi-Fi" checks that the phone is on Wi-Fi (an unmetered network). |
 | Install apps (used only when you tap Install on the updates page) | Installing a new version of Win Launcher. Android asks you to confirm. |
 | Contacts (optional, asked when you add someone to the people tile) | Only the photos of the people you picked. Names and calling work without it. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |

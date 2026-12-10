@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -148,10 +149,15 @@ fun ActionRow(title: String, sub: String, onClick: () -> Unit) {
 
 /** A grid of colour squares, five to a row; [selected] gets a ring. */
 @Composable
-fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolean, onPick: (Int) -> Unit) {
+fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolean, rows: Int = 2, onPick: (Int) -> Unit) {
     val p = LocalPalette.current
+    // Only the first [rows] rows until "more colours" is tapped; open from the start when the colour
+    // in use is further down, so it is never hidden
+    val fold = rows * 5
+    var more by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(colours.indexOfFirst { it.second == selected } >= fold) }
+    val shown = if (more || colours.size <= fold) colours else colours.take(fold)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        colours.chunked(5).forEach { row ->
+        shown.chunked(5).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (name, colour) ->
                     val on = colour == selected
@@ -169,5 +175,26 @@ fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolea
                 repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        if (colours.size > fold) MoreToggle(more, if (more) "fewer colours" else "${colours.size - fold} more colours") { more = !more }
     }
+}
+
+/** "more" / "fewer" under a list cut short, so long settings stay compact. */
+@Composable
+fun MoreToggle(open: Boolean, text: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.plainClick(text, onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(text, style = textStyle(15, FontWeight.SemiBold, p.accent))
+        BasicText(if (open) "  \u25B4" else "  \u25BE", style = textStyle(15, FontWeight.SemiBold, p.accent))
+    }
+}
+
+/** Long text (release notes) cut to a few lines, with "more" to read the rest. */
+@Composable
+fun FoldText(text: String, lines: Int = 6) {
+    var open by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(false) }
+    val long = text.lines().size > lines || text.length > lines * 60
+    if (!long) { Hint(text); return }
+    Hint(if (open) text else text.lines().take(lines).joinToString("\n").take(lines * 60).trimEnd() + "...")
+    MoreToggle(open, if (open) "less" else "more") { open = !open }
 }

@@ -63,6 +63,7 @@ import com.winlauncher.app.service.NotificationHub
 import com.winlauncher.app.ui.LauncherActions
 import com.winlauncher.app.ui.LauncherRoot
 import com.winlauncher.app.ui.TileModel
+import com.winlauncher.app.ui.resolved
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -137,7 +138,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         repo = AppRepository(this)
         live = LiveInfo(this)
         weather = WeatherRepository(this)
-        setDarkBars(state.background != Background.Light)
+        val nightNow = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        setDarkBars(state.background.resolved(nightNow) != Background.Light)
         setShowWallpaper(state.background == Background.Wallpaper)
         // The screen-lock permission was taken away in the phone's settings
         if (state.doubleTapLock && !isLockAdmin()) state.doubleTapLock = false
@@ -300,6 +303,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun openTile(m: TileModel): Boolean {
+        com.winlauncher.app.data.parseShortcut(m.tile.key)?.let { sc ->
+            val app = m.app ?: return false
+            state.markOpened(app.packageName)
+            // A shortcut the phone no longer has (or Win Launcher is not the home app): open the app
+            return repo.startShortcut(app, sc.id) || runCatching { repo.launch(app, repo.launchOptions()); true }.getOrDefault(false)
+        }
         m.app?.let { app ->
             state.markOpened(app.packageName)
             return runCatching { repo.launch(app, repo.launchOptions()); true }.getOrDefault(false)

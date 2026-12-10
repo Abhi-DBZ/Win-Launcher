@@ -87,7 +87,7 @@ interface LauncherActions {
 
 @Composable
 fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weather: WeatherRepository, actions: LauncherActions) {
-    val palette = paletteOf(state.background, state.accent)
+    val palette = paletteOf(state.background.resolved(androidx.compose.foundation.isSystemInDarkTheme()), state.accent)
     val pager = rememberPagerState { 2 }
     val startScroll = rememberScrollState()
     val listState = rememberLazyListState()

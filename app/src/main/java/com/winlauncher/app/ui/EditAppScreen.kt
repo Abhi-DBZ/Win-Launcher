@@ -79,7 +79,7 @@ fun builtInName(key: String): String? = when (key) {
     com.winlauncher.app.data.QUICK_TILE -> "Quick settings"
     com.winlauncher.app.data.NOTES_TILE -> "Notes"
     com.winlauncher.app.data.CALC_TILE -> "Calculator"
-    else -> if (isFolderKey(key)) "Folder" else null
+    else -> if (isFolderKey(key)) "Folder" else com.winlauncher.app.data.parseShortcut(key)?.label
 }
 
 /** Icon sizes offered on the edit page; 1.0 is stored as "no change". */

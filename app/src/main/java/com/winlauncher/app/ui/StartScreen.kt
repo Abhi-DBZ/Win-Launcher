@@ -10,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -41,6 +43,7 @@ import com.winlauncher.app.data.InnerApp
 import com.winlauncher.app.data.QuickNote
 import com.winlauncher.app.data.Person
 import com.winlauncher.app.data.isFolderKey
+import com.winlauncher.app.data.parseShortcut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -202,6 +205,15 @@ data class TileModel(
 
 /** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
 private const val FLIP_EVERY_MS = 7000L
+
+/** Battery saver is on, or the battery is under 15% and not charging. Cheap: no broadcast is registered. */
+internal fun lowPower(context: android.content.Context): Boolean = runCatching {
+    val pm = context.getSystemService(android.os.PowerManager::class.java)
+    if (pm?.isPowerSaveMode == true) return@runCatching true
+    val bm = context.getSystemService(android.os.BatteryManager::class.java) ?: return@runCatching false
+    val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    level in 0 until 15 && !bm.isCharging
+}.getOrDefault(false)
 /** Time each picture of the photos tile stays. */
 private const val PHOTO_EVERY_MS = 8000L
 
@@ -262,6 +274,8 @@ fun StartScreen(
         while (true) {
             delay(FLIP_EVERY_MS)
             if (state.phase != Phase.Idle || state.editingId != null) continue
+            // Battery saver on, or under 15% and not charging: the tiles stay still
+            if (lowPower(context)) continue
             val ids = flippableNow.value
             if (ids.isEmpty()) continue
             val id = ids.filter { it != last || ids.size == 1 }.random()
@@ -276,6 +290,16 @@ fun StartScreen(
     // Where each tile is, so the wallpaper look can leave the tiles see-through
     val holes = remember { mutableStateMapOf<Long, Hole>() }
     val origin = remember { mutableStateOf(Offset.Zero) }
+
+    // Moving a tile in edit mode: the others make room under the finger while it moves, and Start
+    // scrolls by itself when the finger is held near the top or bottom edge
+    var dragId by remember { mutableStateOf<Long?>(null) }
+    var dragTo by remember { mutableIntStateOf(-1) }
+    val dragCenter0 = remember { mutableStateOf(Offset.Zero) }
+    val dragDelta = remember { mutableStateOf(Offset.Zero) }
+    val dragFingerY0 = remember { floatArrayOf(0f) }
+    val autoScrolled = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(state.editingId == null) { if (state.editingId == null) { dragId = null; dragTo = -1 } }
 
     // A box that swings down under a tile's row: a reply box, or an open folder (one at a time).
     // The tile whose box is (or should be) open, and the one the box is drawn under.
@@ -392,7 +416,49 @@ fun StartScreen(
         }
         val cut: Int? = reflow?.first
         val boxOpen = reflow != null && openId != null && openId == panelTile
-        val layout = if (boxOpen) reflow!!.second else packed
+        // The tile being moved, and where the others would go if it were dropped now. Where the
+        // finger is, is read against the layout before the move, so the target does not jump about.
+        val dragFrom = dragId?.let { id -> models.indexOfFirst { it.second.tile.id == id }.takeIf { it >= 0 } }
+        fun hoverIndex(c: Offset): Int {
+            val t = TileLayout.indexAt(packed, c.y / step, (c.x - margin) / step)
+            return when {
+                t >= 0 -> t
+                c.y >= packed.rows * step -> models.lastIndex
+                else -> -1
+            }
+        }
+        val preview: Packed? = if (dragFrom != null && dragTo in models.indices && dragTo != dragFrom) {
+            val order = models.indices.toMutableList().apply { removeAt(dragFrom); add(dragTo, dragFrom) }
+            val lay = TileLayout.pack(order.map { sizes[it] }, cols)
+            val back = arrayOfNulls<Placed>(models.size)
+            order.forEachIndexed { k, vi -> back[vi] = lay.placed[k] }
+            Packed(back.map { it!! }, lay.rows)
+        } else null
+        val layout = if (boxOpen) reflow!!.second else preview ?: packed
+        val statusTop = WindowInsets.statusBars.getTop(density)
+        val navBottom = navBars.getBottom(density)
+        LaunchedEffect(dragId) {
+            if (dragId == null) return@LaunchedEffect
+            val edge = with(density) { 72.dp.toPx() }
+            val fastest = with(density) { 16.dp.toPx() }
+            while (true) {
+                withFrameNanos { }
+                val fy = dragFingerY0[0] + dragDelta.value.y
+                val top = statusTop + edge
+                val bottom = screen.height - navBottom - edge
+                val v = when {
+                    fy < top -> -fastest * ((top - fy) / edge).coerceIn(0.15f, 1f)
+                    screen.height > 0 && fy > bottom -> fastest * ((fy - bottom) / edge).coerceIn(0.15f, 1f)
+                    else -> 0f
+                }
+                if (v == 0f) continue
+                val used = scroll.dispatchRawDelta(v)
+                if (used == 0f) continue
+                autoScrolled.floatValue += used
+                val c = dragCenter0.value + dragDelta.value + Offset(0f, autoScrolled.floatValue)
+                hoverIndex(c).let { if (it >= 0) dragTo = it }
+            }
+        }
         val panelNote = panelIndex?.let { models[it].second.reply }
         // The tile went away, or its message was cleared elsewhere: close (a sent reply closes itself)
         LaunchedEffect(panelTile != null && panelIndex == null) {
@@ -430,7 +496,7 @@ fun StartScreen(
                 Spacer(Modifier.height(16.dp))
             }
             Box(Modifier.fillMaxWidth().height(gridHeight)) {
-                models.forEachIndexed { vi, (stateIndex, m) ->
+                models.forEachIndexed { vi, (_, m) ->
                     val placed = layout.placed[vi]
                     val x = margin + placed.col * step
                     val y = tileY(placed)
@@ -460,14 +526,26 @@ fun StartScreen(
                             },
                             onLongPress = { if (state.phase == Phase.Idle) state.editingId = m.tile.id },
                             // Dropping on another tile only moves: folders are made in Win Settings
-                            onDrop = { center ->
-                                val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
-                                val to = when {
-                                    target >= 0 -> models[target].first
-                                    center.y >= packed.rows * step -> models.last().first
-                                    else -> -1
-                                }
-                                if (to >= 0) state.move(stateIndex, to)
+                            dragShift = autoScrolled,
+                            onDragStart = { center, fingerY ->
+                                dragCenter0.value = center
+                                dragDelta.value = Offset.Zero
+                                dragFingerY0[0] = fingerY
+                                autoScrolled.floatValue = 0f
+                                dragTo = vi
+                                dragId = m.tile.id
+                            },
+                            onDragMove = { delta ->
+                                dragDelta.value = delta
+                                val c = dragCenter0.value + delta + Offset(0f, autoScrolled.floatValue)
+                                hoverIndex(c).let { if (it >= 0) dragTo = it }
+                            },
+                            onDragEnd = { drop ->
+                                val from = dragFrom
+                                val to = dragTo
+                                dragId = null
+                                dragTo = -1
+                                if (drop && from != null && to in models.indices && to != from) state.move(models[from].first, models[to].first)
                             },
                             onBounds = { r ->
                                 val id = m.tile.id
@@ -663,7 +741,10 @@ private fun TileView(
     onReply: () -> Unit,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
-    onDrop: (Offset) -> Unit,
+    dragShift: MutableFloatState,
+    onDragStart: (center: Offset, fingerRootY: Float) -> Unit,
+    onDragMove: (Offset) -> Unit,
+    onDragEnd: (drop: Boolean) -> Unit,
     onBounds: (Rect?) -> Unit
 ) {
     val density = LocalDensity.current
@@ -676,7 +757,9 @@ private fun TileView(
     // The gesture blocks below outlive recompositions: read the latest values through these
     val tapNow by rememberUpdatedState(onTap)
     val longPressNow by rememberUpdatedState(onLongPress)
-    val dropNow by rememberUpdatedState(onDrop)
+    val dragStartNow by rememberUpdatedState(onDragStart)
+    val dragMoveNow by rememberUpdatedState(onDragMove)
+    val dragEndNow by rememberUpdatedState(onDragEnd)
     val boundsNow by rememberUpdatedState(onBounds)
     DisposableEffect(Unit) { onDispose { boundsNow(null) } }
     val wallpaperNow = state.background == com.winlauncher.app.data.Background.Wallpaper
@@ -690,6 +773,9 @@ private fun TileView(
     val pos = remember { Animatable(target, IntOffset.VectorConverter) }
     var drag by remember { mutableStateOf(Offset.Zero) }
     var dragging by remember { mutableStateOf(false) }
+    // Where the tile was when the drag began: the tile follows the finger from there even while the
+    // others (and its own place) move around it
+    var dragBase by remember { mutableStateOf(IntOffset.Zero) }
     LaunchedEffect(target) { if (!dragging) pos.animateTo(target, spring(stiffness = 500f)) }
 
     val editScale by animateFloatAsState(if (!editing) 1f else if (selected) 1.05f else 0.9f, label = "editScale")
@@ -707,8 +793,10 @@ private fun TileView(
     val rootPos = remember { mutableStateOf(Offset.Zero) }
     val white = state.whiteIcons
     val pack = state.iconPack
-    val icon by produceState<ImageBitmap?>(null, m.app?.key, white, pack, m.iconSpec) {
+    val icon by produceState<ImageBitmap?>(null, m.tile.key, m.app?.key, white, pack, m.iconSpec) {
+        val sc = parseShortcut(m.tile.key)
         value = when {
+            sc != null && m.app != null && m.iconSpec == null -> repo.shortcutIcon(m.app, sc.id) ?: repo.icon(m.app, white, 160, pack)
             m.app != null -> repo.icon(m.app, white, 160, pack, m.iconSpec)
             m.iconSpec != null -> repo.specIcon(m.iconSpec)
             else -> null
@@ -720,7 +808,7 @@ private fun TileView(
 
     Box(
         Modifier
-            .offset { if (dragging) target + drag.round() else pos.value }
+            .offset { if (dragging) dragBase + drag.round() + IntOffset(0, dragShift.floatValue.roundToInt()) else pos.value }
             .size(wDp, hDp)
             .zIndex(if (dragging) 10f else if (selected) 5f else 0f)
             .onGloballyPositioned {
@@ -764,26 +852,35 @@ private fun TileView(
             .pointerInput(m.tile.id, editing) {
                 if (!editing) return@pointerInput
                 detectDragGestures(
-                    onDragStart = { dragging = true; state.editingId = m.tile.id },
+                    onDragStart = { at ->
+                        dragBase = targetNow
+                        drag = Offset.Zero
+                        dragging = true
+                        state.editingId = m.tile.id
+                        dragStartNow(originNow, rootPos.value.y + at.y)
+                    },
                     onDrag = { change, amount ->
                         change.consume()
                         drag += amount
+                        dragMoveNow(drag)
                     },
                     onDragEnd = {
-                        val dropped = targetNow + drag.round()
+                        val dropped = dragBase + drag.round() + IntOffset(0, dragShift.floatValue.roundToInt())
+                        dragEndNow(true)
                         // Glide from where it was let go to its place. Always: when the drop moves
                         // nothing (same spot, or outside the grid) the place does not change, and a
-                        // tile left where it was dropped would sit on top of others.
+                        // tile left where it was dropped would sit on top of others. The other tiles
+                        // have already moved, so its new place is known now.
                         scope.launch {
                             pos.snapTo(dropped)
                             pos.animateTo(targetNow, spring(stiffness = 500f))
                         }
-                        dropNow(originNow + drag)
                         drag = Offset.Zero
                         dragging = false
                     },
                     onDragCancel = {
-                        val dropped = targetNow + drag.round()
+                        val dropped = dragBase + drag.round() + IntOffset(0, dragShift.floatValue.roundToInt())
+                        dragEndNow(false)
                         scope.launch {
                             pos.snapTo(dropped)
                             pos.animateTo(targetNow, spring(stiffness = 500f))
@@ -1259,11 +1356,13 @@ private fun FaceView(
 ) {
     val p = LocalPalette.current
     val ink = m.textColor
+    // Photo and Wallpaper looks: how much of the accent colour lies over the picture (Settings)
+    val tint = state.tileTint / 100f
     val bgModifier = if (m.tileColor != null) {
         Modifier.background(m.tileColor)
     } else if (state.background == com.winlauncher.app.data.Background.Wallpaper) {
         // The wallpaper shows through; a light shade keeps white text readable
-        Modifier.background(Color.Black.copy(alpha = 0.16f))
+        Modifier.background(Color.Black.copy(alpha = 0.16f * (1f - tint))).background(p.accent.copy(alpha = tint))
     } else if (photo != null && screen.width > 0) {
         Modifier.drawBehind {
             // One picture across all of Start: each tile shows its own slice of it
@@ -1276,7 +1375,8 @@ private fun FaceView(
                 dstOffset = IntOffset(((screen.width - dw) / 2f - origin.x).roundToInt(), ((screen.height - dh) / 2f - origin.y).roundToInt()),
                 dstSize = IntSize(dw, dh)
             )
-            drawRect(Color.Black.copy(alpha = 0.18f))
+            drawRect(Color.Black.copy(alpha = 0.18f * (1f - tint)))
+            if (tint > 0f) drawRect(p.accent.copy(alpha = tint))
         }
     } else Modifier.background(p.accent)
 
@@ -1729,6 +1829,11 @@ private fun buildModel(
             }
             return TileModel(t, null, "Storage", front, back, Glyphs.storage)
         }
+    }
+    // An app shortcut: the app's tile look, with the shortcut's name and icon; never live
+    parseShortcut(t.key)?.let { sc ->
+        val owner = byKey[sc.appKey] ?: return null
+        return TileModel(t, owner, sc.label, Face.Iconic(0), null, null)
     }
     val app = byKey[t.key] ?: return null
     val pkg = app.packageName

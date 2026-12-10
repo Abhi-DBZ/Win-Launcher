@@ -44,8 +44,12 @@ data class Palette(
     val dark: Boolean
 )
 
+/** The look actually drawn: System turns into Dark or Light by the phone's setting. */
+fun Background.resolved(systemDark: Boolean): Background =
+    if (this == Background.System) (if (systemDark) Background.Dark else Background.Light) else this
+
 fun paletteOf(background: Background, accent: Int): Palette {
-    val dark = background != Background.Light
+    val dark = background != Background.Light && background != Background.System
     return Palette(
         bg = if (dark) Color.Black else Color.White,
         fg = if (dark) Color.White else Color(0xFF111111),

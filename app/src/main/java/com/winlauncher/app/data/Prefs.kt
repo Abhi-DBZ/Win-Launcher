@@ -5,7 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Wallpaper: the phone's own wallpaper (live ones too) shows through the tiles. */
-enum class Background { Dark, Light, Photo, Wallpaper }
+// System: black or white, following the phone's own dark theme setting
+enum class Background { Dark, Light, Photo, Wallpaper, System }
 
 /**
  * Screen refresh rate while Win Launcher is open. Dynamic: the fastest rate while a finger is on
@@ -88,6 +89,11 @@ class Prefs(context: Context) {
     var topSpace: Int
         get() = sp.getInt("top_space", 28)
         set(v) = sp.edit().putInt("top_space", v).apply()
+
+    /** How much accent colour covers a tile in the Photo and Wallpaper looks, 0 (clear) to 100 (solid). */
+    var tileTint: Int
+        get() = sp.getInt("tile_tint", 0)
+        set(v) = sp.edit().putInt("tile_tint", v).apply()
 
     /** Gap between tiles, dp. */
     var tileGap: Int

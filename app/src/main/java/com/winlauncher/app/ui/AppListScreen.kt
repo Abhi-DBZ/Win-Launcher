@@ -86,6 +86,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.AppItem
+import com.winlauncher.app.core.AppShortcut
+import com.winlauncher.app.data.TileSize
+import com.winlauncher.app.data.shortcutKey
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.data.Background
 import androidx.compose.foundation.shape.CircleShape
@@ -303,7 +306,13 @@ fun AppListScreen(
                             },
                             onHide = { state.setHidden(app.key, app.key !in hidden); menuFor = null },
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
-                            onUninstall = { menuFor = null; repo.uninstall(app) }
+                            onUninstall = { menuFor = null; repo.uninstall(app) },
+                            onShortcut = { sc -> menuFor = null; repo.startShortcut(sc.app, sc.id) },
+                            onPinShortcut = { sc ->
+                                val k = shortcutKey(sc.app.key, sc.id, sc.label)
+                                if (state.isPinned(k)) state.unpinKey(k)
+                                else { state.pin(k, TileSize.Small); repo.keepShortcut(sc.app, sc.id) }
+                            }
                         )
                     }
                 }
@@ -416,7 +425,9 @@ private fun AppRow(
     onFolder: (String) -> Unit,
     onHide: () -> Unit,
     onInfo: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
+    onShortcut: (AppShortcut) -> Unit,
+    onPinShortcut: (AppShortcut) -> Unit
 ) {
     val p = LocalPalette.current
     val white = state.whiteIcons
@@ -480,6 +491,13 @@ private fun AppRow(
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
                 MenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
+                // The app's own shortcuts: tap one to open it, or pin it to Start as its own tile
+                val shortcuts by produceState(emptyList<AppShortcut>(), app.key) { value = repo.shortcuts(app) }
+                if (shortcuts.isNotEmpty()) {
+                    Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
+                        shortcuts.forEach { sc -> ShortcutRow(sc, repo, state, onOpen = { onShortcut(sc) }, onPin = { onPinShortcut(sc) }) }
+                    }
+                }
                 // Put the app in a folder on Start (or take it out): the folders open under this item
                 val folders = state.tiles.map { it.key }.filter { it in state.folders }
                 if (folders.isNotEmpty()) {
@@ -508,6 +526,31 @@ private fun AppRow(
                 if (app.isMainUser) MenuItem("uninstall", onUninstall)
             }
         }
+    }
+}
+
+@Composable
+private fun ShortcutRow(sc: AppShortcut, repo: AppRepository, state: LauncherState, onOpen: () -> Unit, onPin: () -> Unit) {
+    val p = LocalPalette.current
+    val icon by produceState<ImageBitmap?>(null, sc.app.key, sc.id) { value = repo.shortcutIcon(sc.app, sc.id, 96) }
+    val pinned = state.isPinned(shortcutKey(sc.app.key, sc.id, sc.label))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).plainClick(sc.label, onClick = onOpen).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(28.dp)) }
+            }
+            Spacer(Modifier.width(12.dp))
+            BasicText(sc.label.lowercase(Locale.getDefault()), style = textStyle(17, color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BasicText(
+            if (pinned) "unpin" else "pin",
+            style = textStyle(15, FontWeight.SemiBold, p.accent),
+            modifier = Modifier.plainClick(if (pinned) "Unpin ${sc.label} from Start" else "Pin ${sc.label} to Start", onClick = onPin)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        )
     }
 }
 

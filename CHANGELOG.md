@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.8.0
+
+- **App shortcuts**: hold an app in the app list and its shortcuts (a chat, a new note, a route) are listed
+  under pin to Start. Tap one to open it, or tap pin to put it on Start as its own tile. Win Launcher must be
+  the home app for this (Android lets only the home app read shortcuts).
+- **Moving tiles is live**: in edit mode the other tiles make room under your finger while you drag, and Start
+  scrolls by itself when you hold a tile near the top or bottom edge.
+- **Theme can follow the phone**: Win Settings > start+theme > background > like phone. Black when the phone's
+  dark theme is on, white when it is off, and it switches by itself (also on the phone's schedule).
+- **Tile colour over a picture**: with the Photo or Wallpaper background, a slider sets how much of the accent
+  colour covers each tile, from clear to solid.
+- **Live tiles rest on low battery**: no flipping while battery saver is on, or below 15% when not charging.
+- **Updates**: new switch "Download on Wi-Fi" downloads a new version by itself on Wi-Fi (you still tap
+  install). What's new is shown both before downloading and once it is downloaded, cut to a few lines with more.
+- **Shorter settings**: colour grids show two rows with "more colours" (start+theme, and the edit page's tile
+  and name colours); a saved GitHub key folds into change key / remove key.
+- Fixed: the battery app's button now opens the phone's main Battery page (as in Vega), not a different page.
+
 ## v0.7.4
 
 - **Dynamic refresh rate** (new default): the screen runs at its fastest rate (90 or 120 Hz) while you touch,

@@ -69,6 +69,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _topSpace.intValue
         set(v) { _topSpace.intValue = v; prefs.topSpace = v }
 
+    private val _tileTint = mutableIntStateOf(prefs.tileTint)
+    var tileTint: Int
+        get() = _tileTint.intValue
+        set(v) { _tileTint.intValue = v.coerceIn(0, 100); prefs.tileTint = v.coerceIn(0, 100) }
+
     private val _tileGap = mutableIntStateOf(prefs.tileGap)
     var tileGap: Int
         get() = _tileGap.intValue

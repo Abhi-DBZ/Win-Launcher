@@ -162,13 +162,13 @@ fun MetroPage(
                 if (actions.isEmpty()) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
         }
-        if (actions.isNotEmpty()) AppBar(actions)
+        if (actions.isNotEmpty()) MetroAppBar(actions)
     }
 }
 
 /** The app bar: round outlined buttons with their names under them. */
 @Composable
-private fun AppBar(actions: List<BarAction>) {
+fun MetroAppBar(actions: List<BarAction>) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxWidth().background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD))) {
         Row(

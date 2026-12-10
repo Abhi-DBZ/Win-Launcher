@@ -125,7 +125,10 @@ object Glyphs {
     val pause = line("M8 5v14 M16 5v14", 2.4f)
     val next = line("M6 5v14l9-7z M18 5v14", 1.8f)
     val prev = line("M18 5v14l-9-7z M6 5v14", 1.8f)
-    val mic = line("M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3", 1.8f)
+    /** A slim microphone: capsule, cradle and stand. */
+    val mic = line("M9.5 5.5a2.5 2.5 0 0 1 5 0v6a2.5 2.5 0 0 1-5 0z M6 11.5a6 6 0 0 0 12 0 M12 17.5v3.5", 1.5f)
+    /** A ticked box over an empty one: select several. */
+    val select = line("M3.5 3.5h10v10h-10z M6 8.5l2.2 2.2 3.6-4 M13.5 10.5h7v10h-10v-7", 1.5f)
     val right = line("M9 5l7 7-7 7", 1.8f)
     val music = line("M9 18V5l11-2v13 M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M14 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0")
     val bell = line("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0")
@@ -143,6 +146,7 @@ object Glyphs {
     val timer = line("M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9")
     val stopwatch = line("M5 13a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M12 13V9.5 M10 2h4 M12 2v4 M18 6l1.5-1.5")
     val trash = line("M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3")
+    val pin = line("M9 3h6l-1 6 3 3H7l3-3z M12 12v9")
     val check = line("M5 12.5l4.5 4.5L19 7.5", 2.2f)
     val chip = line("M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4")
 }

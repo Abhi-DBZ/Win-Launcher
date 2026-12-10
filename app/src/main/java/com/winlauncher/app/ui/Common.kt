@@ -115,6 +115,21 @@ fun SwitchRow(title: String, sub: String, on: Boolean, rounded: Boolean, onChang
     }
 }
 
+/** The Windows Phone check box: an outlined square, filled with the accent and ticked when on. */
+@Composable
+fun MetroCheckBox(on: Boolean, rounded: Boolean) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .size(26.dp)
+            .border(2.dp, if (on) p.accent else p.fg, shapeOf(rounded, 4))
+            .background(if (on) p.accent else Color.Transparent, shapeOf(rounded, 4)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (on) Glyph(Glyphs.check, Color.White, 18.dp)
+    }
+}
+
 /** A row that opens something: a bold title and a grey line under it. */
 @Composable
 fun ActionRow(title: String, sub: String, onClick: () -> Unit) {

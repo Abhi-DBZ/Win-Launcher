@@ -118,14 +118,15 @@ Wi-Fi, Bluetooth and the other switches can only be changed in Android's own pan
 - Tap a letter box for the **letter grid** and jump straight to any letter.
 - **Search** by name, by any word in the name, or by **initials** (`gm` finds Google Maps). Press Go to open the first match.
 - **Voice search**: tap the mic and say an app or what to look for; **search the web** sits at the end of the results.
-- The **Win Settings** cog is at the top of the list.
+- **Win Settings** is the first row of the list, like an app.
+- **Pin several at once**: the select icon in the search box puts a check box on every app; tick them, then pin.
 - Hold an app for **pin to Start**, **edit**, **hide from app list**, **app info** and **uninstall**. Hidden apps
   still show up in search, and come back from Win Settings.
 - Apps installed in the last week carry a **new** label until you open them.
 - Work profile apps are listed too, marked "work".
 
 ### Win Settings
-Laid out like Windows Phone settings: open it from the **cog at the top of the app list** or from its tile. Pages
+Laid out like Windows Phone settings: open it from **the first row of the app list** or from its tile. Pages
 swing in and out with the turnstile.
 
 **system**

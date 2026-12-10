@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0
+
+- **Win Settings** is now the first row of the app list, like an app (with "update" beside it when a new version
+  is ready). The cog next to the search box is gone.
+- **Pin several apps at once**: tap the select icon in the search box, tick the apps (a Windows Phone check box
+  slides in before each), then pin. "all" ticks every app shown; back or cancel stops.
+- Slimmer microphone icon for voice search.
+
 ## v0.5.0
 
 - **Smoother**: Win Launcher asks the screen for its highest refresh rate (90 or 120 Hz where the phone has it),

@@ -438,15 +438,7 @@ private fun HideRow(app: AppItem, name: String, hidden: Boolean, state: Launcher
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(26.dp)
-                .border(2.dp, if (hidden) p.accent else p.fg, shapeOf(state.rounded, 4))
-                .background(if (hidden) p.accent else Color.Transparent, shapeOf(state.rounded, 4)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (hidden) Glyph(Glyphs.check, Color.White, 18.dp)
-        }
+        MetroCheckBox(hidden, state.rounded)
         Spacer(Modifier.width(16.dp))
         Box(
             Modifier.size(48.dp).background(custom?.tileColor?.let { Color(it) } ?: p.accent, shapeOf(state.rounded)),

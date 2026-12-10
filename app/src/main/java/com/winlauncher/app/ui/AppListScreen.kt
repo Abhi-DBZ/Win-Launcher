@@ -6,6 +6,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -110,7 +114,7 @@ fun AppListScreen(
     onOpenSettings: () -> Unit,
     onVoice: () -> Unit,
     onWebSearch: (String) -> Unit,
-    /** A new version is waiting: a dot on the settings cog. */
+    /** A new version is waiting: "update" beside Win Settings. */
     updateReady: Boolean
 ) {
     val p = LocalPalette.current
@@ -120,11 +124,15 @@ fun AppListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var jumpOpen by remember { mutableStateOf(false) }
+    // Select mode: tick several apps, then pin them all at once
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    fun endSelect() { selecting = false; picked = emptySet() }
 
     // Leaving the list clears it, like Windows Phone did
     LaunchedEffect(active) {
         if (!active) {
-            query = ""; menuFor = null; jumpOpen = false
+            query = ""; menuFor = null; jumpOpen = false; endSelect()
             focus.clearFocus(); keyboard?.hide()
         }
     }
@@ -132,10 +140,11 @@ fun AppListScreen(
     LaunchedEffect(state.voiceQuery) {
         state.voiceQuery?.let { query = it; menuFor = null; state.voiceQuery = null }
     }
-    BackHandler(enabled = active && (jumpOpen || menuFor != null || query.isNotEmpty())) {
+    BackHandler(enabled = active && (jumpOpen || menuFor != null || selecting || query.isNotEmpty())) {
         when {
             jumpOpen -> jumpOpen = false
             menuFor != null -> menuFor = null
+            selecting -> endSelect()
             else -> { query = ""; focus.clearFocus() }
         }
     }
@@ -160,9 +169,11 @@ fun AppListScreen(
         filtered.forEach { map.getOrPut(letterOf(nameOf(it))) { mutableListOf() }.add(it) }
         map.entries.sortedBy { JUMP_LETTERS.indexOf(it.key) }.map { it.key to it.value.toList() }
     }
+    // Win Settings is the list's first row (and turns up when searching for it)
+    val settingsShown = !selecting && (q.isEmpty() || matches("win settings", q))
     // Index of each letter box in the list, for the jump grid
-    val headerIndex = remember(groups) {
-        var i = 0
+    val headerIndex = remember(groups, settingsShown, selecting) {
+        var i = (if (settingsShown) 1 else 0) + (if (selecting) 1 else 0)
         groups.associate { (letter, list) -> (letter to i).also { i += 1 + list.size } }
     }
 
@@ -202,23 +213,38 @@ fun AppListScreen(
                                 if (query.isEmpty()) BasicText("Search apps", style = textStyle(16, color = Color(0xFF8A8A8A)))
                                 inner()
                             }
+                            Box(
+                                Modifier.size(36.dp).plainClick(if (selecting) "Stop selecting" else "Select apps to pin") {
+                                    if (selecting) endSelect() else { selecting = true; menuFor = null; focus.clearFocus(); keyboard?.hide() }
+                                },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Glyph(Glyphs.select, if (selecting) p.accent else p.fg, 22.dp)
+                            }
                             Box(Modifier.size(36.dp).plainClick("Voice search", onVoice), contentAlignment = Alignment.Center) {
                                 Glyph(Glyphs.mic, p.fg, 22.dp)
                             }
                         }
                     }
                 )
-                Spacer(Modifier.width(4.dp))
-                Box(Modifier.size(44.dp).plainClick("Win Settings", onOpenSettings), contentAlignment = Alignment.Center) {
-                    Glyph(Glyphs.gear, p.fg, 28.dp)
-                    if (updateReady) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(8.dp).background(p.accent, CircleShape))
-                }
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
             ) {
+                if (selecting) {
+                    item(key = "selecting") {
+                        BasicText(
+                            if (picked.isEmpty()) "tick the apps to pin to Start" else "${picked.size} selected",
+                            style = textStyle(15, FontWeight.SemiBold, p.accent),
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
+                }
+                if (settingsShown) {
+                    item(key = "settings") { SettingsRow(state.rounded, updateReady, onOpenSettings) }
+                }
                 if (filtered.isEmpty()) {
                     item(key = "empty") {
                         BasicText("No apps match that search.", style = textStyle(16, color = p.muted), modifier = Modifier.padding(vertical = 8.dp))
@@ -236,11 +262,22 @@ fun AppListScreen(
                             name = nameOf(app),
                             repo = repo,
                             state = state,
-                            menuOpen = menuFor == app.key,
+                            menuOpen = menuFor == app.key && !selecting,
+                            selecting = selecting,
+                            checked = app.key in picked,
                             isNew = app.installedAt > 0 && now - app.installedAt < NEW_FOR_MS && app.packageName !in opened,
                             isHidden = app.key in hidden,
-                            onTap = { if (menuFor != null) menuFor = null else onLaunch(app) },
-                            onLongPress = { menuFor = app.key },
+                            onTap = {
+                                when {
+                                    selecting -> picked = if (app.key in picked) picked - app.key else picked + app.key
+                                    menuFor != null -> menuFor = null
+                                    else -> onLaunch(app)
+                                }
+                            },
+                            onLongPress = {
+                                if (selecting) picked = if (app.key in picked) picked - app.key else picked + app.key
+                                else menuFor = app.key
+                            },
                             onPin = {
                                 if (state.isPinned(app.key)) state.unpinKey(app.key) else state.pin(app.key)
                                 menuFor = null
@@ -266,7 +303,22 @@ fun AppListScreen(
                         }
                     }
                 }
-                item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
+                item(key = "end") { if (!selecting) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
+            }
+            // Select mode's app bar: pin everything ticked, or stop
+            AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+                MetroAppBar(
+                    listOf(
+                        BarAction(Glyphs.pin, if (picked.isEmpty()) "pin" else "pin ${picked.size}") {
+                            sorted.filter { it.key in picked }.forEach { state.pin(it.key) }
+                            endSelect()
+                        },
+                        BarAction(Glyphs.check, "all") {
+                            picked = if (picked.size == filtered.size) emptySet() else filtered.map { it.key }.toSet()
+                        },
+                        BarAction(Glyphs.close, "cancel") { endSelect() }
+                    )
+                )
             }
         }
 
@@ -305,6 +357,26 @@ private fun LetterBox(letter: String, rounded: Boolean, modifier: Modifier, onCl
     }
 }
 
+/** Win Settings, at the top of the app list like an app of its own. */
+@Composable
+private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().plainClick("Win Settings", onClick).padding(top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(48.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
+            Glyph(Glyphs.gear, Color.White, 30.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        BasicText("Win Settings", style = textStyle(20, SemiLight, p.fg), maxLines = 1)
+        if (updateReady) {
+            Spacer(Modifier.width(8.dp))
+            BasicText("update", style = textStyle(12, FontWeight.SemiBold, p.accent))
+        }
+    }
+}
+
 @Composable
 private fun AppRow(
     app: AppItem,
@@ -312,6 +384,8 @@ private fun AppRow(
     repo: AppRepository,
     state: LauncherState,
     menuOpen: Boolean,
+    selecting: Boolean,
+    checked: Boolean,
     isNew: Boolean,
     isHidden: Boolean,
     onTap: () -> Unit,
@@ -343,6 +417,13 @@ private fun AppRow(
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Select mode: a check box slides in before the icon, as in Windows Phone lists
+            AnimatedVisibility(selecting, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MetroCheckBox(checked, state.rounded)
+                    Spacer(Modifier.width(14.dp))
+                }
+            }
             Box(
                 Modifier.size(48.dp).background(boxColor, shapeOf(state.rounded)),
                 contentAlignment = Alignment.Center
@@ -368,6 +449,10 @@ private fun AppRow(
             if (isHidden) {
                 Spacer(Modifier.width(8.dp))
                 BasicText("hidden", style = textStyle(12, FontWeight.SemiBold, p.muted))
+            }
+            if (selecting && state.isPinned(app.key)) {
+                Spacer(Modifier.width(8.dp))
+                BasicText("on Start", style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
         }
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {

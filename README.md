@@ -43,6 +43,11 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **People tile**: favourite contacts' photos (or initials). Tap someone for their contact card, to call, message or
   WhatsApp them. Adding people uses Android's contact picker; contacts access is asked only for the photos.
 - **Double-tap to lock** (optional): double-tap empty space on Start to turn the screen off.
+- **Reply from a tile** *: when the newest message on a medium or wide tile can be answered (WhatsApp, Messages,
+  Telegram...), a small reply button sits in its top corner. Tap it and a reply box swings down under the tile's row,
+  with the message, a box for your answer, and send, dismiss and close. The keyboard comes up with it and Start
+  slides up just enough to keep the box above the keys. The answer goes through the app's own notification reply,
+  so the app does not open. On a small tile: hold it and tap the reply button in its free corner.
 
 ### Live tiles
 Live tiles flip now and then to show more:

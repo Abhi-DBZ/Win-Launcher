@@ -1,6 +1,25 @@
 package com.winlauncher.app.ui
 
 import android.text.format.DateFormat
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -171,7 +190,9 @@ data class TileModel(
     /** Icon size, 1 = normal. */
     val iconScale: Float = 1f,
     /** The user turned this tile's live updates off: no flip, no photo cycling. */
-    val still: Boolean = false
+    val still: Boolean = false,
+    /** The newest message, when it can be answered from Start. */
+    val reply: LatestNote? = null
 )
 
 /** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
@@ -249,6 +270,52 @@ fun StartScreen(
     val holes = remember { mutableStateMapOf<Long, Hole>() }
     val origin = remember { mutableStateOf(Offset.Zero) }
 
+    // Reply from a tile: the tile whose box is (or should be) open, and the one the box is drawn under
+    var replyId by remember { mutableStateOf<Long?>(null) }
+    var panelTile by remember { mutableStateOf<Long?>(null) }
+    var panelPx by remember { mutableFloatStateOf(0f) }
+    val panelBottom = remember { mutableFloatStateOf(0f) }
+    val swing = remember { Animatable(0f) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val dens = LocalDensity.current
+    // Opening anything else, editing tiles or leaving Start folds the box away
+    LaunchedEffect(active, state.editingId, state.phase) {
+        if (!active || state.editingId != null || state.phase != Phase.Idle) replyId = null
+    }
+    androidx.activity.compose.BackHandler(enabled = replyId != null) { replyId = null }
+    // The box swings down from its top edge, Windows Phone style, and back up when closed
+    LaunchedEffect(replyId) {
+        val id = replyId
+        if (id != null) {
+            if (panelTile != id) { swing.snapTo(0f); panelPx = 0f; panelBottom.floatValue = 0f; panelTile = id }
+            swing.animateTo(1f, tween(if (state.animations) 320 else 0, easing = CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)))
+        } else if (panelTile != null) {
+            focusManager.clearFocus()
+            keyboard?.hide()
+            swing.animateTo(0f, tween(if (state.animations) 180 else 0))
+            panelTile = null
+            panelBottom.floatValue = 0f
+        }
+    }
+    // Start rides up with the keyboard, frame by frame, only as far as it takes to keep the whole
+    // box above the keys; as the keyboard goes down (or the box closes) it slides back
+    val ime = WindowInsets.ime
+    val lifted = remember { floatArrayOf(0f) }
+    LaunchedEffect(replyId) {
+        if (replyId == null) {
+            if (lifted[0] > 0f) { val back = lifted[0]; lifted[0] = 0f; scroll.animateScrollBy(-back) }
+            return@LaunchedEffect
+        }
+        val gapPx = with(dens) { 12.dp.toPx() }
+        snapshotFlow { ime.getBottom(dens) to panelBottom.floatValue }.collect { (imePx, bottom) ->
+            if (bottom <= 0f || screen.height <= 0) return@collect
+            val over = bottom - (screen.height - imePx - gapPx)
+            if (imePx > 0 && over > 1f) lifted[0] += scroll.dispatchRawDelta(over)
+            else if (over < -1f && lifted[0] > 0f) lifted[0] += scroll.dispatchRawDelta(-min(lifted[0], -over))
+        }
+    }
+
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -280,7 +347,26 @@ fun StartScreen(
         val gap = with(density) { state.tileGap.dp.toPx() }
         val unit = (widthPx - 2 * margin - (cols - 1) * gap) / cols
         val step = unit + gap
-        val gridHeight = with(density) { max(0f, packed.rows * step - gap).toDp() }
+        // The reply box goes under the open tile's row: at the first row line no tile crosses
+        val panelIndex = panelTile?.let { id -> models.indexOfFirst { it.second.tile.id == id }.takeIf { it >= 0 } }
+        val cut: Int? = panelIndex?.let { vi ->
+            val pl = packed.placed[vi]
+            var c = pl.row + pl.h
+            var moved = true
+            while (moved) {
+                moved = false
+                packed.placed.forEach { o -> if (o.row < c && o.row + o.h > c) { c = o.row + o.h; moved = true } }
+            }
+            c
+        }
+        val panelNote = panelIndex?.let { models[it].second.reply }
+        // The tile went away, or its message was cleared elsewhere: close (a sent reply closes itself)
+        LaunchedEffect(panelTile != null && panelIndex == null) { if (panelTile != null && panelIndex == null) replyId = null }
+        val lastNote = remember { arrayOfNulls<LatestNote>(1) }
+        if (panelNote != null) lastNote[0] = panelNote
+        // Tiles under the box slide down to make room for it
+        val shiftPx = if (cut != null && replyId != null && replyId == panelTile && panelPx > 0f) panelPx + gap else 0f
+        val gridHeight = with(density) { max(0f, packed.rows * step - gap + shiftPx).toDp() }
 
         /**
          * The tile a drop at [center] would make a folder with: the dragged tile's middle must be in
@@ -325,7 +411,7 @@ fun StartScreen(
                 models.forEachIndexed { vi, (stateIndex, m) ->
                     val placed = packed.placed[vi]
                     val x = margin + placed.col * step
-                    val y = placed.row * step
+                    val y = placed.row * step + (if (cut != null && placed.row >= cut) shiftPx else 0f)
                     val delayMs = if (m.tile.id == state.launchId) maxDelay + 90f else delays[vi]
                     key(m.tile.id) {
                         TileView(
@@ -342,6 +428,8 @@ fun StartScreen(
                             screen = screen,
                             flipped = flips[m.tile.id] == true && state.liveTiles,
                             active = active,
+                            replyOpen = replyId == m.tile.id,
+                            onReply = { replyId = if (replyId == m.tile.id) null else m.tile.id },
                             onTap = {
                                 if (state.editingId != null) state.editingId = m.tile.id
                                 else if (state.phase == Phase.Idle) onTileLaunch(m, outTotal)
@@ -371,6 +459,38 @@ fun StartScreen(
                         )
                     }
                 }
+                val note = panelNote ?: lastNote[0]
+                val owner = panelIndex?.let { models[it].second }
+                if (cut != null && note != null && owner != null) {
+                    key(panelTile) {
+                        ReplyPanel(
+                            note = note,
+                            appLabel = owner.label,
+                            rounded = state.rounded,
+                            modifier = Modifier
+                                .zIndex(6f)
+                                .offset { IntOffset(margin.roundToInt(), (cut * step).roundToInt()) }
+                                .width(with(density) { (widthPx - 2 * margin).toDp() })
+                                // Its own full height, not squeezed into the grid's (which grows after)
+                                .wrapContentHeight(Alignment.Top, unbounded = true)
+                                .onSizeChanged { panelPx = it.height.toFloat() }
+                                .onGloballyPositioned { panelBottom.floatValue = it.positionInRoot().y + it.size.height }
+                                .graphicsLayer {
+                                    transformOrigin = TransformOrigin(0.5f, 0f)
+                                    rotationX = -88f * (1f - swing.value)
+                                    alpha = swing.value.coerceIn(0f, 1f)
+                                    cameraDistance = 14f * density.density
+                                },
+                            onSend = { text ->
+                                val ok = NotificationHub.reply(context, note.key, text)
+                                if (ok) { focusManager.clearFocus(); keyboard?.hide() }
+                                ok
+                            },
+                            onDismiss = { NotificationHub.dismiss(note.key); replyId = null },
+                            onClose = { replyId = null }
+                        )
+                    }
+                }
             }
             // All apps, bottom right, as on Windows Phone (Win Settings is at the top of the app list)
             Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 22.dp), horizontalArrangement = Arrangement.End) {
@@ -380,6 +500,8 @@ fun StartScreen(
             }
             Spacer(Modifier.height(48.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            // Room to scroll Start up above the keyboard while replying (zero otherwise)
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
         }
     }
 }
@@ -417,6 +539,8 @@ private fun TileView(
     screen: IntSize,
     flipped: Boolean,
     active: Boolean,
+    replyOpen: Boolean,
+    onReply: () -> Unit,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onDragMove: (Offset) -> Unit,
@@ -579,12 +703,24 @@ private fun TileView(
                 }
             }
         }
+        // A message that can be answered: a small reply button in the top corner (medium and wide tiles)
+        val reply = m.reply
+        if (reply != null && !small && !editing && !flipped) {
+            ReplyCircle(m.textColor, replyOpen, "Reply to ${reply.title.ifBlank { m.label }}", Modifier.align(Alignment.TopEnd), onReply)
+        }
         if (state.folderTarget == m.tile.id) {
             // Let go here to make a folder
             Box(Modifier.fillMaxSize().border(3.dp, LocalPalette.current.fg, shape))
         }
         if (selected) {
             val btn = min(36f, min(wDp.value, hDp.value) / 2.3f).dp
+            // Small tiles have no room for the reply button: in edit mode it takes the free corner
+            if (reply != null) {
+                EditButton(Glyphs.reply, "Reply to ${reply.title.ifBlank { m.label }}", btn, Modifier.align(Alignment.BottomStart).padding(3.dp)) {
+                    state.editingId = null
+                    onReply()
+                }
+            }
             EditButton(Glyphs.pencil, "Edit ${m.label}", btn, Modifier.align(Alignment.TopStart).padding(3.dp)) {
                 state.editKey = m.tile.key
             }
@@ -653,6 +789,153 @@ private fun turnstileProgress(state: LauncherState, delayMs: Float): Float {
             val eased = 1f - (1f - local) * (1f - local) * (1f - local)
             1f - eased
         }
+    }
+}
+
+/** The reply button on a tile: a small ring with an arrow; filled while its reply box is open. */
+@Composable
+private fun ReplyCircle(ink: Color, open: Boolean, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.size(44.dp).plainClick(label, onClick), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(if (open) ink else Color.Black.copy(alpha = 0.18f))
+                .border(1.5.dp, ink, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            val onInk = if (ink.luminance() > 0.5f) Color.Black else Color.White
+            Glyph(if (open) Glyphs.up else Glyphs.reply, if (open) onInk else ink, 14.dp)
+        }
+    }
+}
+
+/**
+ * The reply box that swings down under a tile's row: who wrote, the message (three lines, then
+ * "show all"), a box for the answer that grows to four lines, and send, dismiss and close.
+ */
+@Composable
+private fun ReplyPanel(
+    note: LatestNote,
+    appLabel: String,
+    rounded: Boolean,
+    modifier: Modifier,
+    onSend: (String) -> Boolean,
+    onDismiss: () -> Unit,
+    onClose: () -> Unit
+) {
+    val p = LocalPalette.current
+    var draft by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
+    var long by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The keyboard comes up with the box, so typing can start at once
+    LaunchedEffect(Unit) {
+        delay(150)
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+    }
+    LaunchedEffect(sent) { if (sent) { delay(1100); onClose() } }
+    val from = note.title.ifBlank { appLabel }
+    Column(
+        modifier
+            .background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD), shapeOf(rounded))
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        BasicText(
+            "REPLY TO ${from.uppercase()} · ${appLabel.uppercase()}",
+            style = textStyle(12, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        val quote = note.full.ifBlank { note.text }
+        if (quote.isNotBlank()) {
+            val quoteStyle = textStyle(15, FontWeight.Light, p.fg.copy(alpha = 0.85f))
+            if (showAll) {
+                // A very long message scrolls inside the box
+                BasicText("“$quote”", style = quoteStyle, modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()))
+            } else {
+                BasicText(
+                    "“$quote”", style = quoteStyle, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { long = it.hasVisualOverflow }
+                )
+            }
+            if (long) {
+                BasicText(
+                    if (showAll) "show less" else "show all",
+                    style = textStyle(13, FontWeight.SemiBold, p.accent),
+                    modifier = Modifier.plainClick { showAll = !showAll }.padding(vertical = 4.dp)
+                )
+            }
+        }
+        if (sent) {
+            Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(Glyphs.check, p.accent, 20.dp)
+                Spacer(Modifier.width(8.dp))
+                BasicText("sent", style = textStyle(18, FontWeight.Light, p.accent))
+            }
+        } else {
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it; failed = false },
+                textStyle = textStyle(16, color = Color(0xFF111111)),
+                cursorBrush = SolidColor(p.accent),
+                minLines = 1,
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = "Reply to $from" },
+                decorationBox = { inner ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .border(2.dp, if (focused) p.accent else Color.White)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        if (draft.isEmpty()) BasicText("type a reply", style = textStyle(16, color = Color(0xFF767676)))
+                        inner()
+                    }
+                }
+            )
+            if (failed) BasicText("Couldn't send: the message was answered or cleared somewhere else.", style = textStyle(13, color = p.muted))
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            RoundAction(Glyphs.send, "send", "Send", enabled = draft.isNotBlank() && !sent) {
+                if (onSend(draft)) { sent = true; draft = "" } else failed = true
+            }
+            RoundAction(Glyphs.trash, "dismiss", "Dismiss the notification", onClick = onDismiss)
+            RoundAction(Glyphs.up, "close", "Close the reply box", onClick = onClose)
+        }
+    }
+}
+
+/** A round app-bar style button with a word under it, small enough to keep the reply box short. */
+@Composable
+private fun RoundAction(icon: ImageVector, label: String, description: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        Modifier
+            .width(60.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .plainClick(description) { if (enabled) onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.size(36.dp).border(2.dp, p.fg, CircleShape), contentAlignment = Alignment.Center) {
+            Glyph(icon, p.fg, 16.dp)
+        }
+        Spacer(Modifier.height(3.dp))
+        BasicText(label, style = textStyle(11, color = p.fg))
     }
 }
 
@@ -977,6 +1260,7 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
         iconScale = c.iconScale ?: 1f,
         still = liveOff,
         back = if (liveOff) null else m.back,
+        reply = if (liveOff) null else m.reply,
         // A still folder or people tile shows its plain icon instead of the little pictures
         front = when {
             !liveOff -> front
@@ -1137,5 +1421,7 @@ private fun buildModel(
         isCalendar -> Face.Iconic(count)
         else -> null
     }
-    return TileModel(t, app, app.label, front, back, null)
+    // A message the app takes an answer to: the tile gets a reply button
+    val reply = note?.takeIf { it.canReply && it.key.isNotEmpty() && front is Face.Iconic }
+    return TileModel(t, app, app.label, front, back, null, reply = reply)
 }

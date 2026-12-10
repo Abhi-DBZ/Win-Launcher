@@ -7,6 +7,11 @@
 - **Pin several apps at once**: tap the select icon in the search box, tick the apps (a Windows Phone check box
   slides in before each), then pin. "all" ticks every app shown; back or cancel stops.
 - Slimmer microphone icon for voice search.
+- **Reply from a tile**: medium and wide tiles get a small reply button when their newest message can be answered.
+  It swings a reply box down under the tile's row (the tiles below slide down): the message (three lines, then
+  "show all"), a box that grows to four lines, and send, dismiss and close. The keyboard opens with it and Start
+  slides up with the keyboard only as far as needed; hide the keyboard and Start slides back. Small tiles: hold
+  the tile, then tap the reply button in its free corner. Needs notification access.
 
 ## v0.5.0
 

@@ -149,6 +149,9 @@ object Glyphs {
     val pin = line("M9 3h6l-1 6 3 3H7l3-3z M12 12v9")
     val check = line("M5 12.5l4.5 4.5L19 7.5", 2.2f)
     val chip = line("M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4")
+    val reply = line("M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 6 6v3", 2.2f)
+    val send = line("M4 12l16-8-6 16-3-7z M11 13l9-9", 1.8f)
+    val up = line("M6 15l6-6 6 6", 1.8f)
 }
 
 @Composable

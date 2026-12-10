@@ -1,8 +1,12 @@
 package com.winlauncher.app.service
 
 import android.app.Notification
+import android.app.RemoteInput
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Build
+import android.os.Bundle
+import java.util.concurrent.ConcurrentHashMap
 import android.os.Parcelable
 import android.content.Context
 import android.provider.Settings
@@ -11,8 +15,21 @@ import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** The newest notification of one app, for the back of its tile. */
-data class LatestNote(val title: String, val text: String, val postedAt: Long)
+/**
+ * The newest notification of one app, for the back of its tile. [full] is the whole message (a
+ * long one is cut short in [text]); [canReply] says the app takes an answer from the notification.
+ */
+data class LatestNote(
+    val title: String,
+    val text: String,
+    val postedAt: Long,
+    val key: String = "",
+    val full: String = text,
+    val canReply: Boolean = false
+)
+
+/** A notification's own reply action: the answer goes back through it, so the app need not open. */
+private class ReplyAction(val action: Notification.Action, val input: RemoteInput)
 
 /** One notification for the notifications page. Kept in memory only. */
 data class NotifItem(
@@ -45,7 +62,29 @@ object NotificationHub {
     /** Notifications, newest first, for the notifications page. */
     val items: StateFlow<List<NotifItem>> = _items
 
+    /** Reply actions by notification key, refreshed with every change. */
+    private val replies = ConcurrentHashMap<String, ReplyAction>()
+
     fun dismiss(key: String) { runCatching { listener?.get()?.cancelNotification(key) } }
+
+    /**
+     * Sends [text] as the answer to notification [key] through the app's own reply action (as the
+     * notification shade does), then clears the notification. False when it can no longer be answered.
+     */
+    fun reply(context: Context, key: String, text: String): Boolean {
+        val clean = text.trim()
+        if (clean.isEmpty()) return false
+        val target = replies[key] ?: return false
+        return runCatching {
+            val intent = Intent()
+            val results = Bundle().apply { putCharSequence(target.input.resultKey, clean) }
+            RemoteInput.addResultsToIntent(arrayOf(target.input), intent, results)
+            target.action.actionIntent.send(context, 0, intent)
+            replies.remove(key)
+            dismiss(key)
+            true
+        }.getOrDefault(false)
+    }
 
     fun dismissAll() { runCatching { listener?.get()?.cancelAllNotifications() } }
 
@@ -77,6 +116,7 @@ object NotificationHub {
         val counts = HashMap<String, Int>()
         val latest = HashMap<String, LatestNote>()
         val items = ArrayList<NotifItem>()
+        val replyActions = HashMap<String, ReplyAction>()
         // A group's summary sometimes carries the real total ("27 new emails") in its number
         val summaryTotals = HashMap<String, Int>()
         list?.forEach { sbn ->
@@ -95,12 +135,20 @@ object NotificationHub {
                 sbn.key, sbn.packageName, title, text, sbn.postTime, sbn.isClearable,
                 (n.flags and Notification.FLAG_AUTO_CANCEL) != 0, n.contentIntent
             )
+            val reply = n.actions?.firstNotNullOfOrNull { a ->
+                val input = a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
+                if (input != null && a.actionIntent != null) ReplyAction(a, input) else null
+            }
+            reply?.let { replyActions[sbn.key] = it }
             val prev = latest[sbn.packageName]
             if (prev == null || sbn.postTime > prev.postedAt) {
-                latest[sbn.packageName] = LatestNote(title, text, sbn.postTime)
+                val full = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty().ifEmpty { text }
+                latest[sbn.packageName] = LatestNote(title, text, sbn.postTime, sbn.key, full, reply != null)
             }
         }
         summaryTotals.forEach { (pkg, total) -> if (pkg in counts && total > (counts[pkg] ?: 0)) counts[pkg] = total }
+        replies.clear()
+        replies.putAll(replyActions)
         _counts.value = counts
         _latest.value = latest
         _items.value = items.sortedByDescending { it.postedAt }.take(150)

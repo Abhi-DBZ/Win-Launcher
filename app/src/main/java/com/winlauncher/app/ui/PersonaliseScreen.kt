@@ -79,11 +79,12 @@ private fun WeatherSection(state: LauncherState, weather: WeatherRepository, onR
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Weather", place)
-        ChipRow(listOf("°C" to false, "°F" to true), weather.fahrenheit, state.rounded) { weather.setFahrenheit(it) }
+        ChipRow(listOf("°C" to false, "°F" to true), weather.fahrenheit, state.rounded) { weather.fahrenheit = it }
         ChipRow(listOf("Use my location" to true), weather.useLocation, state.rounded) {
-            if (weather.useLocation) weather.setUseLocation(false)
-            else {
-                weather.setUseLocation(true)
+            if (weather.useLocation) {
+                weather.useLocation = false
+            } else {
+                weather.useLocation = true
                 if (!weather.hasLocationPermission()) onRequestPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
                 else scope.launch { weather.refresh(force = true) }
             }

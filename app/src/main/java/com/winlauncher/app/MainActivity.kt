@@ -69,7 +69,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
         pendingPermission = null
         live.refresh()
         if (asked == Manifest.permission.ACCESS_COARSE_LOCATION) {
-            if (granted) lifecycleScope.launch { weather.refresh(force = true) } else weather.setUseLocation(false)
+            if (granted) {
+                lifecycleScope.launch { weather.refresh(force = true) }
+            } else {
+                weather.useLocation = false
+            }
         }
         state.resumeSignal++
     }

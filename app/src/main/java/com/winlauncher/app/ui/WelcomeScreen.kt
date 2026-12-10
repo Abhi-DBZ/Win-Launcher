@@ -218,7 +218,7 @@ private fun LivePage(
         else "Tap to use your approximate location, or pick a city later in personalise."
     ) {
         if (!state.isPinned(WEATHER_TILE)) state.pin(WEATHER_TILE, TileSize.Wide)
-        weather.setUseLocation(true)
+        weather.useLocation = true
         if (weather.hasLocationPermission()) onRefreshWeather() else onRequestPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
     Hint("All optional. Only the place goes out, to Open-Meteo, for the forecast.")

@@ -107,10 +107,16 @@ object WeatherParser {
 class WeatherRepository(private val context: Context) {
     private val sp = context.getSharedPreferences("win_weather", Context.MODE_PRIVATE)
 
-    var fahrenheit by mutableStateOf(sp.getBoolean("fahrenheit", false))
-        private set
-    var useLocation by mutableStateOf(sp.getBoolean("use_location", false))
-        private set
+    private val _fahrenheit = mutableStateOf(sp.getBoolean("fahrenheit", false))
+    var fahrenheit: Boolean
+        get() = _fahrenheit.value
+        set(v) { _fahrenheit.value = v; sp.edit().putBoolean("fahrenheit", v).apply() }
+
+    private val _useLocation = mutableStateOf(sp.getBoolean("use_location", false))
+    /** Weather for the phone's approximate location instead of the picked city. */
+    var useLocation: Boolean
+        get() = _useLocation.value
+        set(v) { _useLocation.value = v; sp.edit().putBoolean("use_location", v).apply() }
     var cityName by mutableStateOf(sp.getString("city", null))
         private set
     var weather by mutableStateOf<WeatherNow?>(null)
@@ -125,10 +131,6 @@ class WeatherRepository(private val context: Context) {
     }
 
     val hasPlace: Boolean get() = (useLocation && hasLocationPermission()) || sp.contains("lat")
-
-    fun setFahrenheit(on: Boolean) { fahrenheit = on; sp.edit().putBoolean("fahrenheit", on).apply() }
-
-    fun setUseLocation(on: Boolean) { useLocation = on; sp.edit().putBoolean("use_location", on).apply() }
 
     fun setCity(city: City) {
         cityName = city.name

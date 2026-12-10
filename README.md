@@ -60,6 +60,10 @@ Live tiles flip now and then to show more:
 | Clock app | App icon | Next alarm |
 | Messages, WhatsApp, mail, any app with notifications * | Icon, unread count (messages, not chats; small tiles too) and a preview of the newest message | The newest message in full |
 | A music app playing or paused * | Album art, song and artist, play/pause and next (previous on wide tiles) | |
+| Music * | The song playing (any player) with its controls; opens the music page | |
+| Notifications * | Unread total and the newest notification | The newest few, by app |
+| Quick settings | Icon; opens the quick settings page | |
+| Notes | The newest note | |
 
 \* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>
 \*\* Only after you allow activity (steps) or calendar access. Both are optional.
@@ -79,7 +83,7 @@ does not change picture. The unread count stays.
 or with the screen off, nothing animates and no timer runs. The step counter is read in batches.
 
 ### Small apps behind the tiles
-The weather, battery, steps and calendar tiles open small apps inside Win Launcher, full screen in the Windows Phone
+The weather, battery, steps, calendar, clock, storage, music, notifications, quick settings and notes tiles open small apps inside Win Launcher, full screen in the Windows Phone
 style: swipe between pivots, with an app bar of round buttons at the bottom. The tiles swing away as one opens and
 swing back when you leave it.
 
@@ -89,8 +93,19 @@ swing back when you leave it.
 | Battery | now (level, charging, time to full), details (temperature, health, voltage, type, cycles, capacity) |
 | Steps | today (against your goal, distance, calories), history (last 7 days and every recorded day) |
 | Calendar | agenda (next 30 days), month; tap an event to open it, or add one |
+| Clock | alarms (the next one; new alarm and the full list open your clock app), world (cities you add), timer (rings even with Win Launcher closed), stopwatch (laps) |
+| Music * | now playing (big art, seek bar, previous/play/next), queue (tap a song to jump to it) |
+| Notifications * | by app, newest; tap to open, dismiss one, or clear all |
+| Quick settings | flashlight (switched directly), Wi-Fi, Bluetooth, mobile data, flight mode, do not disturb, location, battery saver, rotation, brightness, volume |
+| Storage | phone (free and used space, free up space, apps by size, files), memory |
+| Notes | your notes; new, edit, delete; the newest shows on the tile |
 
-The calendar app's own tile opens the agenda; turn that off in Win Settings > applications > calendar.
+Each one can be turned off in Win Settings > applications. Off, the clock, storage and music tiles open the phone's
+own app; the notifications, quick settings and notes tiles are hidden (notes are kept). The calendar app's own tile
+opens the agenda; turn that off in Win Settings > applications > calendar.
+
+Android shares only the next alarm with other apps, so the clock app cannot list or switch your alarms itself.
+Wi-Fi, Bluetooth and the other switches can only be changed in Android's own panels, so those squares open them.
 
 ### Animations
 - **Turnstile**: when you open an app from a tile, the tiles swing away row by row, and swing back in when you return.
@@ -118,12 +133,14 @@ swing in and out with the turnstile.
   picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper, live ones too).
 - **tiles**: 4 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
   original-colour icons, any Nova/ADW/Lawnchair **icon pack**.
-- **add a tile**: Win Settings, clock, weather, photos, people, battery, steps, storage.
+- **add a tile**: Win Settings, clock, weather, music, notifications, quick settings, notes, photos, people, battery,
+  steps, storage.
 - **live tiles**: the live tiles switch and notification access.
 - **gestures+animations**: turnstile and tilt, **double-tap to lock**.
-- **hidden apps**, **backup** (save and restore to a file), **updates**, **home app**, **about**.
+- **hidden apps** (every app listed: hide any, show a hidden one), **backup** (save and restore to a file), **updates**, **home app**, **about**.
 
-**applications**: weather (place and units), photos, people, steps (daily goal), calendar.
+**applications**: weather (place and units), photos, people, steps (daily goal), calendar, clock, music,
+notifications, quick settings, storage, notes (each with its on/off switch).
 
 Per-tile edits (name, icon, icon size, colours, live or still) are on each tile: hold it and tap the pencil.
 
@@ -160,6 +177,10 @@ Every release is signed with the same key, so new versions install over the old 
 | Calendar (optional, asked only if you choose it) | The next event on the calendar tile. |
 | Physical activity (optional, asked only if you pin the steps tile) | Reading the phone's step counter. |
 | Notification access (optional, off until you allow it) | Unread counts, message previews and the song playing on tiles. |
+| Set an alarm | The clock app's "new alarm" button hands the alarm to your clock app. |
+| Exact alarms | The timer rings on time even when Win Launcher is closed. |
+| Notifications (optional, asked when you start a timer) | The timer's "time's up" alert, with your alarm sound. |
+| Wi-Fi state | Quick settings shows whether Wi-Fi is on. |
 | Install apps (used only when you tap Install on the updates page) | Installing a new version of Win Launcher. Android asks you to confirm. |
 | Contacts (optional, asked when you add someone to the people tile) | Only the photos of the people you picked. Names and calling work without it. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
@@ -201,6 +222,9 @@ with that version's notes from `CHANGELOG.md`.
 | `.../ui/SettingsScreen.kt` | Win Settings: system and applications lists, each page |
 | `.../ui/Metro.kt` | The Windows Phone page: app name, pivots, app bar, list items |
 | `.../ui/MiniApps.kt` | Weather, battery, steps and calendar apps |
+| `.../ui/MoreApps.kt` | Clock, storage, music, notifications, quick settings and notes apps |
+| `.../core/Clock.kt` | Stopwatch and timer (saved times), the timer alarm and its "time's up" alert |
+| `.../core/QuickControls.kt` | Flashlight and the states quick settings shows |
 | `.../core/Updater.kt` | Update check, download and install from GitHub releases |
 | `.../ui/EditAppScreen.kt` | Per-app name, icon, tile colour and name colour; icon pack picker |
 | `.../ui/WelcomeScreen.kt` | The first-run guide |

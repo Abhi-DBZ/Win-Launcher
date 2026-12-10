@@ -127,6 +127,23 @@ object Glyphs {
     val prev = line("M18 5v14l-9-7z M6 5v14", 1.8f)
     val mic = line("M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3", 1.8f)
     val right = line("M9 5l7 7-7 7", 1.8f)
+    val music = line("M9 18V5l11-2v13 M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M14 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0")
+    val bell = line("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0")
+    val note = line("M5 3h10l4 4v14H5z M15 3v4h4 M8 11h8 M8 15h8 M8 19h5")
+    val toggles = line("M4 7h4 M12 7h8 M4 17h10 M18 17h2 M8 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M14 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+    val torch = line("M7 3h10v4l-2 4v10H9V11L7 7z M7 7h10 M12 13v3")
+    val wifi = line("M2 9a15 15 0 0 1 20 0 M5 12.5a10 10 0 0 1 14 0 M8.5 16a5 5 0 0 1 7 0 M12 19.5h.01", 1.8f)
+    val bluetooth = line("M7 7l10 10-5 4V3l5 4L7 17")
+    val plane = line("M12 2c1 0 1.5 1 1.5 2v5l8 5v2l-8-2.5V18l2.5 2v1.5L12 20.5l-3.5 1V20l2.5-2v-4.5L3 16v-2l8-5V4c0-1 .5-2 1-2z")
+    val location = line("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z M9.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0")
+    val rotate = line("M4 12a8 8 0 0 1 14-5.3 M18 3v4h-4 M20 12a8 8 0 0 1-14 5.3 M6 21v-4h4")
+    val volume = line("M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11")
+    val signal = line("M5 19v-3 M10 19v-7 M15 19V9 M20 19V5", 2f)
+    val globe = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9 M12 3c-2.5 2.5-3.8 5.5-3.8 9s1.3 6.5 3.8 9")
+    val timer = line("M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9")
+    val stopwatch = line("M5 13a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M12 13V9.5 M10 2h4 M12 2v4 M18 6l1.5-1.5")
+    val trash = line("M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3")
+    val chip = line("M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4")
 }
 
 @Composable

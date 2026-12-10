@@ -45,6 +45,12 @@ import com.winlauncher.app.data.Prefs
 import com.winlauncher.app.data.Backup
 import com.winlauncher.app.data.PEOPLE_TILE
 import com.winlauncher.app.data.SETTINGS_TILE
+import com.winlauncher.app.data.MUSIC_TILE
+import com.winlauncher.app.data.ME_TILE
+import com.winlauncher.app.data.QUICK_TILE
+import com.winlauncher.app.data.NOTES_TILE
+import com.winlauncher.app.service.NotifItem
+import android.app.ActivityOptions
 import com.winlauncher.app.data.InnerApp
 import com.winlauncher.app.core.Updater
 import com.winlauncher.app.data.Person
@@ -241,6 +247,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // The Battery page of Settings; battery saver settings, then Settings itself, if a phone lacks it
             STORAGE_TILE -> repo.openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
             PHOTOS_TILE -> repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
+            // Music page turned off: the player itself, else the phone's music app
+            MUSIC_TILE -> live.openPlayer() || repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
             else -> false
         }
     }
@@ -249,6 +257,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
         m.tile.key == WEATHER_TILE -> InnerApp.Weather
         m.tile.key == BATTERY_TILE -> InnerApp.Battery
         m.tile.key == STEPS_TILE -> InnerApp.Steps
+        m.tile.key == CLOCK_TILE && state.isOn(InnerApp.Clock) -> InnerApp.Clock
+        m.tile.key == STORAGE_TILE && state.isOn(InnerApp.Storage) -> InnerApp.Storage
+        m.tile.key == MUSIC_TILE && state.isOn(InnerApp.Music) -> InnerApp.Music
+        m.tile.key == ME_TILE -> InnerApp.Notifications
+        m.tile.key == QUICK_TILE -> InnerApp.Quick
+        m.tile.key == NOTES_TILE -> InnerApp.Notes
         state.calendarAgenda && m.app != null && m.app.packageName == repo.calendarPackage -> InnerApp.Calendar
         else -> null
     }
@@ -283,6 +297,25 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun mediaPlayPause() = live.playPause()
     override fun mediaNext() = live.skip(next = true)
     override fun mediaPrevious() = live.skip(next = false)
+
+    override fun openNotification(item: NotifItem) {
+        val sent = item.intent?.let { pi ->
+            runCatching {
+                // Android 14+: the launcher is in front, so it may let the notification's app start
+                val opts = if (Build.VERSION.SDK_INT >= 34) {
+                    @Suppress("DEPRECATION") val mode = ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+                } else null
+                pi.send(this, 0, null, null, null, null, opts)
+                true
+            }.getOrDefault(false)
+        } ?: false
+        if (!sent) {
+            val app = repo.apps.value.firstOrNull { it.packageName == item.packageName && it.isMainUser }
+            if (app != null) openApp(app) else toast("Could not open it")
+        }
+        if (item.autoCancel) NotificationHub.dismiss(item.key)
+    }
 
     override fun openApp(app: AppItem) {
         state.markOpened(app.packageName)

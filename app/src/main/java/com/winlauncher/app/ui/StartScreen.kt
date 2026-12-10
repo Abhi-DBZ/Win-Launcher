@@ -10,6 +10,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import com.winlauncher.app.data.PEOPLE_TILE
 import com.winlauncher.app.data.SETTINGS_TILE
+import com.winlauncher.app.data.MUSIC_TILE
+import com.winlauncher.app.data.ME_TILE
+import com.winlauncher.app.data.QUICK_TILE
+import com.winlauncher.app.data.NOTES_TILE
+import com.winlauncher.app.data.InnerApp
+import com.winlauncher.app.data.QuickNote
 import com.winlauncher.app.data.Person
 import com.winlauncher.app.data.isFolderKey
 import androidx.compose.animation.core.Animatable
@@ -205,7 +211,7 @@ fun StartScreen(
 
     // Tiles whose app is gone (or not loaded yet) stay saved but are not drawn
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
-        buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal)
+        buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes)
             ?.let { withCustom(it, state.customs[t.key]) }
             ?.let { i to it }
     }
@@ -996,7 +1002,9 @@ private fun buildModel(
     liveOn: Boolean,
     folders: Map<String, List<String>>,
     people: List<Person>,
-    stepGoal: Int
+    stepGoal: Int,
+    off: Set<InnerApp>,
+    notes: List<QuickNote>
 ): TileModel? {
     if (isFolderKey(t.key)) {
         val inside = folders[t.key].orEmpty().mapNotNull { byKey[it] }
@@ -1063,6 +1071,37 @@ private fun buildModel(
             back = null,
             glyph = Glyphs.photo
         )
+        MUSIC_TILE -> {
+            val playing = live.nowPlaying?.takeIf { liveOn }
+            val front: Face = playing?.let { Face.Music(it.title, it.artist, it.playing, it.art) } ?: Face.Iconic(0)
+            return TileModel(t, null, "Music", front, null, Glyphs.music)
+        }
+        // Turned off in Win Settings: the tile stays saved but is not drawn
+        ME_TILE -> {
+            if (InnerApp.Notifications in off) return null
+            fun appName(pkg: String) = byKey.values.firstOrNull { it.packageName == pkg && it.isMainUser }?.label ?: ""
+            val newest = if (liveOn) latest.entries.sortedByDescending { it.value.postedAt } else emptyList()
+            val top = newest.firstOrNull()
+            val front = Face.Iconic(counts.values.sum(), top?.let { it.value.title.ifBlank { appName(it.key) } }, top?.value?.text)
+            val back = newest.take(4).takeIf { it.size > 1 }?.let { list ->
+                Face.Text(null, list.map { (pkg, n) -> Line(listOf(appName(pkg), n.title).filter { it.isNotBlank() }.joinToString(": ")) })
+            }
+            return TileModel(t, null, "Notifications", front, back, Glyphs.bell)
+        }
+        QUICK_TILE -> {
+            if (InnerApp.Quick in off) return null
+            return TileModel(t, null, "Quick settings", Face.Iconic(0), null, Glyphs.toggles)
+        }
+        NOTES_TILE -> {
+            if (InnerApp.Notes in off) return null
+            val n = notes.firstOrNull()
+            val front: Face = if (n == null) Face.Iconic(0) else {
+                val first = n.text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
+                val rest = n.text.trim().removePrefix(first).trim()
+                Face.Text(null, listOf(Line(first, true), Line(rest, maxLines = if (t.size == TileSize.Large) 12 else 4)).filter { it.text.isNotBlank() })
+            }
+            return TileModel(t, null, "Notes", front, null, Glyphs.note)
+        }
         STORAGE_TILE -> {
             val st = live.storage
             val front = Face.Text(st?.let { gb(it.freeBytes) } ?: "", listOf(Line("free")))

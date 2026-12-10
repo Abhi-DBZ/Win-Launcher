@@ -38,6 +38,14 @@ class PrefsJsonTest {
     }
 
     @Test
+    fun notesAreSavedAndBlankOnesDropped() {
+        val notes = listOf(QuickNote(2, "Milk\nEggs", 1700000000000), QuickNote(1, "Call Sam", 1690000000000))
+        assertEquals(notes, Prefs.parseNotes(Prefs.notesJson(notes)))
+        assertEquals(emptyList<QuickNote>(), Prefs.parseNotes("""[{"id":3,"text":"  ","updated":1}]"""))
+        assertEquals(emptyList<QuickNote>(), Prefs.parseNotes("not json"))
+    }
+
+    @Test
     fun folderKeysAreRecognised() {
         assertTrue(isFolderKey(FOLDER_PREFIX + 123))
         assertEquals(false, isFolderKey("w:people"))

@@ -77,6 +77,8 @@ interface LauncherActions {
     fun mediaPlayPause()
     fun mediaNext()
     fun mediaPrevious()
+    /** Opens what a notification leads to (or its app), from the notifications page. */
+    fun openNotification(item: com.winlauncher.app.service.NotifItem)
     val updater: Updater
     val version: String
 }
@@ -251,7 +253,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 }
                 // Weather, battery, steps, calendar: the launcher's own small apps (they swing in themselves)
                 state.innerApp?.let { app ->
-                    key(app) { InnerAppScreen(app, state, live, weather, actions) { closeInner() } }
+                    key(app) { InnerAppScreen(app, state, repo, live, weather, actions) { closeInner() } }
                 }
                 // Win Settings turnstiles in and out by itself
                 if (state.settingsOpen) WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }

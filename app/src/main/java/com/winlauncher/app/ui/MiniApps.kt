@@ -61,12 +61,18 @@ import kotlin.math.roundToInt
 
 /** Opens one of the launcher's own small apps. */
 @Composable
-fun InnerAppScreen(app: InnerApp, state: LauncherState, live: LiveInfo, weather: WeatherRepository, actions: LauncherActions, onClose: () -> Unit) {
+fun InnerAppScreen(app: InnerApp, state: LauncherState, repo: com.winlauncher.app.core.AppRepository, live: LiveInfo, weather: WeatherRepository, actions: LauncherActions, onClose: () -> Unit) {
     when (app) {
         InnerApp.Weather -> WeatherApp(state, weather, actions, onClose)
         InnerApp.Battery -> BatteryApp(state, live, actions, onClose)
         InnerApp.Steps -> StepsApp(state, live, actions, onClose)
         InnerApp.Calendar -> CalendarApp(state, live, actions, onClose)
+        InnerApp.Clock -> ClockApp(state, live, actions, onClose)
+        InnerApp.Storage -> StorageApp(state, live, actions, onClose)
+        InnerApp.Music -> MusicApp(state, live, actions, onClose)
+        InnerApp.Notifications -> NotificationsApp(state, repo, actions, onClose)
+        InnerApp.Quick -> QuickApp(state, actions, onClose)
+        InnerApp.Notes -> NotesApp(state, onClose)
     }
 }
 

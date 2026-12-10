@@ -14,6 +14,18 @@ import kotlinx.coroutines.flow.StateFlow
 /** The newest notification of one app, for the back of its tile. */
 data class LatestNote(val title: String, val text: String, val postedAt: Long)
 
+/** One notification for the notifications page. Kept in memory only. */
+data class NotifItem(
+    val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val postedAt: Long,
+    val clearable: Boolean,
+    val autoCancel: Boolean,
+    val intent: android.app.PendingIntent?
+)
+
 /**
  * What live tiles read from notifications: unread counts and the newest message per app.
  * Filled only while the user has given notification access; nothing leaves the phone.
@@ -22,11 +34,20 @@ object NotificationHub {
     private val _counts = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val _latest = MutableStateFlow<Map<String, LatestNote>>(emptyMap())
     private val _changes = MutableStateFlow(0)
+    private val _items = MutableStateFlow<List<NotifItem>>(emptyList())
+    /** The listener while it is connected, to dismiss notifications. */
+    @Volatile internal var listener: java.lang.ref.WeakReference<WinNotificationListener>? = null
 
     val counts: StateFlow<Map<String, Int>> = _counts
     val latest: StateFlow<Map<String, LatestNote>> = _latest
     /** Bumped on every change, so the now-playing check can run again. */
     val changes: StateFlow<Int> = _changes
+    /** Notifications, newest first, for the notifications page. */
+    val items: StateFlow<List<NotifItem>> = _items
+
+    fun dismiss(key: String) { runCatching { listener?.get()?.cancelNotification(key) } }
+
+    fun dismissAll() { runCatching { listener?.get()?.cancelAllNotifications() } }
 
     fun isGranted(context: Context): Boolean {
         val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
@@ -55,6 +76,7 @@ object NotificationHub {
     internal fun update(list: Array<StatusBarNotification>?, ownPackage: String) {
         val counts = HashMap<String, Int>()
         val latest = HashMap<String, LatestNote>()
+        val items = ArrayList<NotifItem>()
         // A group's summary sometimes carries the real total ("27 new emails") in its number
         val summaryTotals = HashMap<String, Int>()
         list?.forEach { sbn ->
@@ -69,6 +91,10 @@ object NotificationHub {
             val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
             if (title.isEmpty() && text.isEmpty()) return@forEach
             counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + unreadIn(n)
+            items += NotifItem(
+                sbn.key, sbn.packageName, title, text, sbn.postTime, sbn.isClearable,
+                (n.flags and Notification.FLAG_AUTO_CANCEL) != 0, n.contentIntent
+            )
             val prev = latest[sbn.packageName]
             if (prev == null || sbn.postTime > prev.postedAt) {
                 latest[sbn.packageName] = LatestNote(title, text, sbn.postTime)
@@ -77,6 +103,7 @@ object NotificationHub {
         summaryTotals.forEach { (pkg, total) -> if (pkg in counts && total > (counts[pkg] ?: 0)) counts[pkg] = total }
         _counts.value = counts
         _latest.value = latest
+        _items.value = items.sortedByDescending { it.postedAt }.take(150)
         _changes.value = _changes.value + 1
     }
 }
@@ -84,6 +111,7 @@ object NotificationHub {
 class WinNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
+        NotificationHub.listener = java.lang.ref.WeakReference(this)
         sync()
     }
 
@@ -93,6 +121,7 @@ class WinNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        NotificationHub.listener = null
         NotificationHub.update(null, packageName)
     }
 

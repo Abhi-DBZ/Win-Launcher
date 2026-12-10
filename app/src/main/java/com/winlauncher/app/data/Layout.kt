@@ -28,6 +28,14 @@ const val PHOTOS_TILE = "w:photos"
 const val PEOPLE_TILE = "w:people"
 /** Opens Win Settings. */
 const val SETTINGS_TILE = "w:settings"
+/** The song playing, with controls; opens the music page. */
+const val MUSIC_TILE = "w:music"
+/** Notifications grouped by app (the "me" tile). */
+const val ME_TILE = "w:me"
+/** Flashlight, Wi-Fi, Bluetooth, do not disturb and more. */
+const val QUICK_TILE = "w:quick"
+/** Quick notes; the newest shows on the tile. */
+const val NOTES_TILE = "w:notes"
 
 /** Folder tiles have keys "f:<number>"; what is inside is saved separately (Prefs.folders). */
 const val FOLDER_PREFIX = "f:"

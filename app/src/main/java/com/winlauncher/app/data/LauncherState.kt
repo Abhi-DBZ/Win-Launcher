@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 enum class Phase { Idle, Out, In }
 
-/** The launcher's own small apps behind the weather, battery, steps and calendar tiles. */
-enum class InnerApp { Weather, Battery, Steps, Calendar }
+/** The launcher's own small apps behind its tiles. */
+enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes }
 
 /**
  * Everything the screens read. Settings write through to [Prefs] when set;
@@ -88,6 +88,48 @@ class LauncherState(private val prefs: Prefs) {
     var autoUpdate: Boolean
         get() = _autoUpdate.value
         set(v) { _autoUpdate.value = v; prefs.autoUpdate = v }
+
+    /** Small apps the user turned off in Win Settings. */
+    var offApps by mutableStateOf(prefs.offApps.mapNotNull { n -> InnerApp.entries.firstOrNull { it.name == n } }.toSet())
+        private set
+
+    fun isOn(app: InnerApp) = app !in offApps
+
+    fun setOn(app: InnerApp, on: Boolean) {
+        offApps = if (on) offApps - app else offApps + app
+        prefs.offApps = offApps.map { it.name }.toSet()
+    }
+
+    /** Time zones on the clock app's world page. */
+    val worldClocks = mutableStateListOf<String>().apply { addAll(prefs.worldClocks) }
+
+    fun addWorldClock(zone: String) {
+        if (zone in worldClocks) return
+        worldClocks.add(zone); prefs.worldClocks = worldClocks.toList()
+    }
+
+    fun removeWorldClock(zone: String) {
+        if (worldClocks.remove(zone)) prefs.worldClocks = worldClocks.toList()
+    }
+
+    /** Notes, newest first. */
+    val notes = mutableStateListOf<QuickNote>().apply { addAll(prefs.notes.sortedByDescending { it.updated }) }
+
+    /** Saves [text] as note [id] (0 = a new note) and moves it to the top; blank text deletes it. */
+    fun saveNote(id: Long, text: String) {
+        val old = notes.firstOrNull { it.id == id }
+        if (old != null && old.text == text) return
+        notes.removeAll { it.id == id }
+        if (text.isNotBlank()) {
+            val now = System.currentTimeMillis()
+            notes.add(0, QuickNote(if (id == 0L) maxOf(now, (notes.maxOfOrNull { it.id } ?: 0L) + 1L) else id, text, now))
+        }
+        prefs.notes = notes.toList()
+    }
+
+    fun deleteNote(id: Long) {
+        if (notes.removeAll { it.id == id }) prefs.notes = notes.toList()
+    }
 
     /** Puts the Win Settings tile on Start the first time this version runs. */
     fun offerSettingsTile() {

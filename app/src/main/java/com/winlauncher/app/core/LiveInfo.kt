@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import android.media.session.PlaybackState
 import android.os.BatteryManager
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -52,6 +53,8 @@ data class NowPlaying(
     val art: androidx.compose.ui.graphics.ImageBitmap? = null
 )
 data class StorageInfo(val freeBytes: Long, val totalBytes: Long)
+/** One song in the player's queue. */
+data class QueueEntry(val id: Long, val title: String, val subtitle: String)
 data class NextEvent(
     val title: String,
     val startMs: Long,
@@ -249,7 +252,53 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         override fun onPlaybackStateChanged(state: PlaybackState?) = refreshMedia()
         override fun onMetadataChanged(metadata: MediaMetadata?) = refreshMedia()
         override fun onSessionDestroyed() = refreshMedia()
+        override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) = refreshMedia()
     }
+
+    /** Bumped on every player change, so the music page reads the queue and position again. */
+    var mediaVersion by mutableIntStateOf(0)
+        private set
+
+    /** Where the song is and how long it is, in ms (length 0 when the player does not say). */
+    fun mediaPosition(): Pair<Long, Long>? {
+        val c = controller ?: return null
+        val st = c.playbackState ?: return null
+        val length = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
+        var pos = st.position
+        if (st.state == PlaybackState.STATE_PLAYING && st.lastPositionUpdateTime > 0L) {
+            pos += ((android.os.SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+        }
+        pos = pos.coerceAtLeast(0L)
+        return (if (length > 0L) pos.coerceAtMost(length) else pos) to length
+    }
+
+    fun seekTo(ms: Long) { runCatching { controller?.transportControls?.seekTo(ms.coerceAtLeast(0L)) } }
+
+    /** The player's queue, if it shares one. */
+    fun mediaQueue(): List<QueueEntry> = runCatching {
+        controller?.queue.orEmpty().map { q ->
+            QueueEntry(q.queueId, q.description.title?.toString().orEmpty(), q.description.subtitle?.toString().orEmpty())
+        }
+    }.getOrDefault(emptyList())
+
+    fun activeQueueId(): Long = controller?.playbackState?.activeQueueItemId ?: -1L
+
+    fun skipToQueueItem(id: Long) { runCatching { controller?.transportControls?.skipToQueueItem(id) } }
+
+    /** Opens the player's own screen: the page it offers, else the app. False when neither works. */
+    fun openPlayer(): Boolean {
+        val c = controller ?: return false
+        c.sessionActivity?.let { pi -> if (runCatching { pi.send(); true }.getOrDefault(false)) return true }
+        val launch = context.packageManager.getLaunchIntentForPackage(c.packageName) ?: return false
+        return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    }
+
+    /** Memory in use and in total, bytes. */
+    fun memory(): Pair<Long, Long>? = runCatching {
+        val info = android.app.ActivityManager.MemoryInfo()
+        context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+        (info.totalMem - info.availMem) to info.totalMem
+    }.getOrNull()
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { refreshMedia() }
     private var sessionsWatched = false
 
@@ -289,6 +338,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
         if (chosen == null || title.isBlank()) { nowPlaying = null; return }
         val s = stateOf(chosen)
+        mediaVersion++
         nowPlaying = NowPlaying(
             packageName = chosen.packageName,
             title = title,

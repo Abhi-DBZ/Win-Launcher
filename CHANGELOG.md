@@ -16,6 +16,23 @@
 - **Unread counts** count messages, not notifications: WhatsApp with 2 chats and 9 messages shows 9. Small tiles
   show the number beside the icon too, Windows Phone style. Turn counts off for all tiles (Win Settings > live
   tiles) or for one tile (its edit page).
+- **Six more small apps**, each with an off switch in Win Settings > applications:
+  - **Clock**: next alarm, world clocks (search a city), a timer that rings with the alarm sound even when Win
+    Launcher is closed, and a stopwatch with laps. Off: the clock tile opens your clock app.
+  - **Music**: a new music tile (song, art, controls) opening a player page with big art, a seek bar and the
+    player's queue. Off: the tile opens the app playing.
+  - **Notifications** ("me" tile): unread total and the newest notification on the tile; the page lists them by app
+    or newest first, tap to open, dismiss one, or clear all. Off: the tile is hidden.
+  - **Quick settings**: the flashlight switches right there; Wi-Fi, Bluetooth, mobile data, flight mode, do not
+    disturb, location, battery saver, rotation, brightness and volume show their state and open Android's panels.
+    Off: the tile is hidden.
+  - **Storage**: free space, memory in use, and shortcuts to free up space, apps by size and your files app. Off:
+    the storage tile opens Android's storage settings.
+  - **Notes**: quick notes; the newest shows on the notes tile. Off: the tile is hidden, notes are kept.
+- **Hidden apps** page lists every app: tap "hide" on any of them, or "show" on a hidden one. Search included.
+- New permissions for the clock app: set an alarm (hands "new alarm" to your clock app), exact alarms and
+  notifications (the timer's "time's up", asked only when you start a timer). Quick settings reads whether Wi-Fi
+  is on.
 - Fix: the home gesture (swipe up) now closes Win Settings and the small apps.
 
 ## v0.4.0

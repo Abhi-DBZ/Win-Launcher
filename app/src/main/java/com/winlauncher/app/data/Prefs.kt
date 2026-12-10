@@ -30,6 +30,9 @@ data class AppCustom(
 /** A favourite contact on the people tile. [lookup] is the contact's lookup URI. */
 data class Person(val lookup: String, val name: String)
 
+/** One note of the notes tile. */
+data class QuickNote(val id: Long, val text: String, val updated: Long)
+
 /** Saved settings and the Start layout. Written only when something changes. */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("win_launcher", Context.MODE_PRIVATE)
@@ -90,6 +93,20 @@ class Prefs(context: Context) {
     var unreadCounts: Boolean
         get() = sp.getBoolean("unread_counts", true)
         set(v) = sp.edit().putBoolean("unread_counts", v).apply()
+
+    /** The launcher's own small apps the user turned off (InnerApp names). */
+    var offApps: Set<String>
+        get() = sp.getStringSet("off_apps", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("off_apps", v.toSet()).apply()
+
+    /** Time zones on the clock app's world page, in the user's order. */
+    var worldClocks: List<String>
+        get() = (sp.getString("world_clocks", "") ?: "").split(',').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("world_clocks", v.joinToString(",")).apply()
+
+    var notes: List<QuickNote>
+        get() = parseNotes(sp.getString("notes", null))
+        set(v) = sp.edit().putString("notes", notesJson(v)).apply()
 
     /** Look for a new version once a day. */
     var autoUpdate: Boolean
@@ -223,6 +240,24 @@ class Prefs(context: Context) {
                     val o = arr.optJSONObject(i) ?: return@mapNotNull null
                     val lookup = o.optString("lookup")
                     if (lookup.isBlank()) null else Person(lookup, o.optString("name"))
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        fun notesJson(list: List<QuickNote>): String {
+            val arr = JSONArray()
+            list.forEach { arr.put(JSONObject().put("id", it.id).put("text", it.text).put("updated", it.updated)) }
+            return arr.toString()
+        }
+
+        fun parseNotes(json: String?): List<QuickNote> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(json)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val text = o.optString("text")
+                    if (text.isBlank()) null else QuickNote(o.optLong("id", i.toLong() + 1), text, o.optLong("updated"))
                 }
             }.getOrDefault(emptyList())
         }

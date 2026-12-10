@@ -51,6 +51,13 @@ import com.winlauncher.app.data.STEPS_TILE
 import com.winlauncher.app.data.STORAGE_TILE
 import com.winlauncher.app.data.TileSize
 import com.winlauncher.app.data.WEATHER_TILE
+import com.winlauncher.app.data.InnerApp
+import com.winlauncher.app.data.MUSIC_TILE
+import com.winlauncher.app.data.ME_TILE
+import com.winlauncher.app.data.QUICK_TILE
+import com.winlauncher.app.data.NOTES_TILE
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,6 +115,12 @@ fun WinSettingsScreen(
                 MetroItem("people", if (state.people.isEmpty()) "nobody yet" else "${state.people.size} people") { page = "people" }
                 MetroItem("steps", "goal ${"%,d".format(state.stepGoal)}") { page = "steps" }
                 MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
+                MetroItem("clock", if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") { page = "clock" }
+                MetroItem("music", if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") { page = "music" }
+                MetroItem("notifications", if (state.isOn(InnerApp.Notifications)) "notifications by app" + (if (state.notificationAccess) "" else " · no access yet") else "off · tile hidden") { page = "notifications" }
+                MetroItem("quick settings", if (state.isOn(InnerApp.Quick)) "flashlight, wi-fi, bluetooth, do not disturb" else "off · tile hidden") { page = "quick settings" }
+                MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
+                MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
             }
         }
         page?.let { name ->
@@ -153,6 +166,42 @@ private fun SettingsPage(
             "people" -> PeoplePage(state, actions)
             "steps" -> StepsPage(state, live, actions)
             "calendar" -> CalendarPage(state, live, actions)
+            "clock" -> SmallAppPage(
+                state, InnerApp.Clock, CLOCK_TILE, TileSize.Wide, "Clock app",
+                "The clock tile opens alarms, world clocks, a timer and a stopwatch, here in Win Launcher.",
+                "The clock tile opens your clock app."
+            )
+            "music" -> {
+                SmallAppPage(
+                    state, InnerApp.Music, MUSIC_TILE, TileSize.Wide, "Music page",
+                    "The music tile shows the song playing with its controls; tapping it opens a player page with big art, a seek bar and the queue.",
+                    "The music tile still shows the song and its controls; tapping it opens the app that is playing."
+                )
+                if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to see and control the music playing.", actions::openNotificationAccess)
+            }
+            "notifications" -> {
+                SmallAppPage(
+                    state, InnerApp.Notifications, ME_TILE, TileSize.Medium, "Notifications app",
+                    "A tile with your unread total and the newest notification. Tapping it lists them by app: tap one to open it, or dismiss it.",
+                    "The notifications tile is hidden from Start."
+                )
+                if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to list your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
+            }
+            "quick settings" -> SmallAppPage(
+                state, InnerApp.Quick, QUICK_TILE, TileSize.Medium, "Quick settings",
+                "A tile with the flashlight (switched right there), Wi-Fi, Bluetooth, mobile data, do not disturb and more.",
+                "The quick settings tile is hidden from Start."
+            )
+            "storage" -> SmallAppPage(
+                state, InnerApp.Storage, STORAGE_TILE, TileSize.Medium, "Storage app",
+                "The storage tile opens free space, memory and clean-up shortcuts, here in Win Launcher.",
+                "The storage tile opens Android's storage settings."
+            )
+            "notes" -> SmallAppPage(
+                state, InnerApp.Notes, NOTES_TILE, TileSize.Medium, "Notes",
+                "Quick notes kept in Win Launcher. The newest one shows on the notes tile.",
+                "The notes tile is hidden from Start. Your notes are kept for when you turn it back on."
+            )
         }
     }
     if (licenceOpen) LicencePage(state.animations) { licenceOpen = false }
@@ -243,10 +292,27 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
     }
 }
 
+/** One small app's page: its on/off switch, and its tile on or off Start. */
+@Composable
+private fun SmallAppPage(state: LauncherState, app: InnerApp, tileKey: String, size: TileSize, title: String, onText: String, offText: String) {
+    val on = state.isOn(app)
+    SwitchRow(title, if (on) onText else offText, on, state.rounded) { state.setOn(app, it) }
+    if (on || app in TILE_STAYS_WHEN_OFF) {
+        if (state.isPinned(tileKey)) ActionRow("Tile is on Start", "Tap to take it off Start.") { state.unpinKey(tileKey) }
+        else ActionRow("Add the tile to Start", "It goes at the end of Start. Hold it to move or resize it.") { state.pin(tileKey, size) }
+    }
+}
+
+/** Tiles that still work with their small app off (they open the phone's own app instead). */
+private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerApp.Music)
+
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE).map { key ->
+        val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Quick, NOTES_TILE to InnerApp.Notes)
+        val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
+            .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
+            .map { key ->
             val name = builtInName(key).orEmpty().lowercase()
             (if (state.isPinned(key)) "$name (on Start)" else name) to key
         }
@@ -256,7 +322,7 @@ private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherA
                 state.pin(
                     key,
                     when (key) {
-                        CLOCK_TILE, WEATHER_TILE -> TileSize.Wide
+                        CLOCK_TILE, WEATHER_TILE, MUSIC_TILE -> TileSize.Wide
                         SETTINGS_TILE -> TileSize.Small
                         else -> TileSize.Medium
                     }
@@ -309,11 +375,40 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
 @Composable
 private fun HiddenAppsPage(state: LauncherState, repo: AppRepository) {
     val apps by repo.apps.collectAsState()
-    if (state.hidden.isEmpty()) Hint("No hidden apps. Hold an app in the app list and pick \"hide from app list\".")
-    state.hidden.sorted().forEach { key ->
-        val app = apps.firstOrNull { it.key == key }
-        val name = state.customs[key]?.label?.takeIf { it.isNotBlank() } ?: app?.label ?: "Uninstalled app"
-        ActionRow(name, "Tap to show it in the app list again.") { state.setHidden(key, false) }
+    var query by remember { mutableStateOf("") }
+    fun nameOf(key: String, label: String?) = state.customs[key]?.label?.takeIf { it.isNotBlank() } ?: label ?: "Uninstalled app"
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Hidden from the app list", if (state.hidden.isEmpty()) "none" else "${state.hidden.size}")
+        if (state.hidden.isEmpty()) Hint("No hidden apps. Pick one below to hide it.")
+        state.hidden.sortedBy { k -> nameOf(k, apps.firstOrNull { it.key == k }?.label).lowercase() }.forEach { key ->
+            val app = apps.firstOrNull { it.key == key }
+            HiddenRow(nameOf(key, app?.label) + if (app?.isMainUser == false) " (work)" else "", "show", true) { state.setHidden(key, false) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Hide an app")
+        SearchBox(query, "Search apps", state.rounded) { query = it }
+        val q = query.trim()
+        val shown = apps.filter { it.key !in state.hidden }
+            .map { it to nameOf(it.key, it.label) }
+            .filter { (_, name) -> q.isEmpty() || name.contains(q, ignoreCase = true) }
+            .sortedBy { it.second.lowercase() }
+        if (shown.isEmpty()) Hint(if (q.isEmpty()) "Every app is hidden." else "No app matches.")
+        shown.forEach { (app, name) ->
+            HiddenRow(name + if (!app.isMainUser) " (work)" else "", "hide", false) { state.setHidden(app.key, true) }
+        }
+        Hint("Hidden apps stay installed and keep their tiles. Search in the app list still finds them.")
+    }
+}
+
+/** An app name with "hide" or "show" at the end. */
+@Composable
+private fun HiddenRow(name: String, action: String, hidden: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().plainClick("$action $name", onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(name, style = textStyle(20, FontWeight.Light, if (hidden) p.muted else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
+        BasicText(action, style = textStyle(15, FontWeight.SemiBold, p.accent))
     }
 }
 

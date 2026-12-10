@@ -1,0 +1,214 @@
+package com.winlauncher.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.winlauncher.app.data.BATTERY_TILE
+import com.winlauncher.app.data.Background
+import com.winlauncher.app.data.CLOCK_TILE
+import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.data.TileSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+const val SOURCE_URL = "https://github.com/Abhi-DBZ/Win-Launcher"
+
+@Composable
+fun PersonaliseScreen(
+    state: LauncherState,
+    version: String,
+    onClose: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    val p = LocalPalette.current
+    var licenceOpen by remember { mutableStateOf(false) }
+    BackHandler { if (licenceOpen) licenceOpen = false else onClose() }
+
+    Box(Modifier.fillMaxSize().background(p.bg)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
+        ) {
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Box(
+                    Modifier.offset(x = (-10).dp).size(44.dp).plainClick("Back to Start", onClose),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) { Glyph(Glyphs.back, p.fg, 24.dp) }
+                BasicText(
+                    "WIN LAUNCHER",
+                    style = textStyle(13, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp)
+                )
+            }
+            BasicText("personalise", style = textStyle(44, FontWeight.Light, p.fg), modifier = Modifier.offset(y = (-14).dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle("Accent colour", Accents.firstOrNull { it.second == state.accent }?.first ?: "Custom")
+                Accents.chunked(5).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { (name, colour) ->
+                            val on = colour == state.accent
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .then(if (on) Modifier.border(3.dp, p.fg, shapeOf(state.rounded)) else Modifier)
+                                    .padding(if (on) 6.dp else 0.dp)
+                                    .background(Color(colour), shapeOf(state.rounded))
+                                    .plainClick("Accent $name") { state.accent = colour }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Background")
+                ChipRow(
+                    listOf("Dark" to Background.Dark, "Light" to Background.Light, "Photo" to Background.Photo),
+                    state.background, state.rounded
+                ) { b ->
+                    if (b == Background.Photo && state.photo == null) onPickPhoto() else state.background = b
+                }
+                Hint(
+                    when (state.background) {
+                        Background.Dark -> "Black background, tiles in your accent colour. Black saves battery on OLED screens."
+                        Background.Light -> "White background, tiles in your accent colour."
+                        Background.Photo -> "Your photo shows through the tiles, as one picture across Start."
+                    }
+                )
+                if (state.background == Background.Photo) {
+                    ChipRow(listOf("choose another photo" to 0), -1, state.rounded) { onPickPhoto() }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Tiles per row")
+                ChipRow(listOf("4 per row" to 4, "6 per row" to 6), state.columns, state.rounded) { state.columns = it }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Tile corners")
+                ChipRow(listOf("Square" to false, "Rounded" to true), state.rounded, state.rounded) { state.rounded = it }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Tile icons")
+                ChipRow(listOf("White" to true, "Original colours" to false), state.whiteIcons, state.rounded) { state.whiteIcons = it }
+                Hint("White uses the app's themed icon. Apps without one keep their colours.")
+            }
+
+            SwitchRow("Live tiles", "Tiles flip to show the time, battery, messages and music", state.liveTiles, state.rounded) {
+                state.liveTiles = it
+            }
+            SwitchRow("Animations", "Turnstile when apps open, tilt when you press a tile", state.animations, state.rounded) {
+                state.animations = it
+            }
+            ActionRow(
+                "Live tiles from your apps",
+                if (state.notificationAccess) "Allowed. Tiles show unread counts, the newest message and the song playing."
+                else "Not allowed yet. Tap to let tiles show unread counts, messages and music. Nothing leaves your phone.",
+                onOpenNotificationAccess
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Add a tile")
+                val extra = listOf(
+                    (if (state.isPinned(CLOCK_TILE)) "clock (on Start)" else "clock") to CLOCK_TILE,
+                    (if (state.isPinned(BATTERY_TILE)) "battery (on Start)" else "battery") to BATTERY_TILE
+                )
+                ChipRow(extra, "", state.rounded) { key ->
+                    if (state.isPinned(key)) state.unpinKey(key)
+                    else state.pin(key, if (key == CLOCK_TILE) TileSize.Wide else TileSize.Medium)
+                }
+                Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app.")
+            }
+
+            ActionRow(
+                "Home app",
+                if (state.isDefaultHome) "Win Launcher is your home app." else "Tap to make Win Launcher your home app.",
+                onOpenHomeSettings
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionTitle("About")
+                Hint("Win Launcher $version")
+                ActionRow("Font: Selawik", "By Microsoft, under the SIL Open Font License 1.1. Tap to read it.") { licenceOpen = true }
+                ActionRow("Source code", SOURCE_URL.removePrefix("https://")) { onOpenUrl(SOURCE_URL) }
+                Hint("Inspired by the Windows Phone Start screen. Not made by or connected with Microsoft.")
+            }
+            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+        if (licenceOpen) LicencePage { licenceOpen = false }
+    }
+}
+
+@Composable
+private fun LicencePage(onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val text by produceState("") {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.assets.open("licenses/Selawik-OFL.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(p.bg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Row(Modifier.padding(vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(
+                Modifier.offset(x = (-10).dp).size(44.dp).plainClick("Close", onClose),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { Glyph(Glyphs.back, p.fg, 24.dp) }
+            BasicText("font licence", style = textStyle(28, FontWeight.Light, p.fg))
+        }
+        BasicText(text, style = textStyle(13, color = p.muted).copy(lineHeight = 19.sp))
+        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.width(1.dp).windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}

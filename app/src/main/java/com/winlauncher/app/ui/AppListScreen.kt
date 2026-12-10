@@ -1,0 +1,349 @@
+package com.winlauncher.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.winlauncher.app.core.AppItem
+import com.winlauncher.app.core.AppRepository
+import com.winlauncher.app.data.LauncherState
+import kotlinx.coroutines.launch
+import java.text.Normalizer
+import java.util.Locale
+
+private const val JUMP_LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+private fun letterOf(label: String): String {
+    val first = label.firstOrNull { !it.isWhitespace() } ?: return "#"
+    val plain = Normalizer.normalize(first.toString(), Normalizer.Form.NFD).firstOrNull() ?: first
+    val up = plain.uppercaseChar()
+    return if (up in 'A'..'Z') up.toString() else "#"
+}
+
+/** Matches by name, by any word in it, or by initials ("gm" finds Google Maps). */
+private fun matches(label: String, q: String): Boolean {
+    val l = label.lowercase(Locale.getDefault())
+    if (l.contains(q)) return true
+    val initials = l.split(' ', '-', '.', '_').filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
+    return q.length >= 2 && initials.startsWith(q)
+}
+
+@Composable
+fun AppListScreen(
+    state: LauncherState,
+    repo: AppRepository,
+    apps: List<AppItem>,
+    listState: LazyListState,
+    active: Boolean,
+    onBackToStart: () -> Unit,
+    onLaunch: (AppItem) -> Unit
+) {
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var query by rememberSaveable { mutableStateOf("") }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var jumpOpen by remember { mutableStateOf(false) }
+
+    // Leaving the list clears it, like Windows Phone did
+    LaunchedEffect(active) {
+        if (!active) {
+            query = ""; menuFor = null; jumpOpen = false
+            focus.clearFocus(); keyboard?.hide()
+        }
+    }
+    BackHandler(enabled = active && (jumpOpen || menuFor != null || query.isNotEmpty())) {
+        when {
+            jumpOpen -> jumpOpen = false
+            menuFor != null -> menuFor = null
+            else -> { query = ""; focus.clearFocus() }
+        }
+    }
+
+    val q = query.trim().lowercase(Locale.getDefault())
+    val filtered = remember(apps, q) { if (q.isEmpty()) apps else apps.filter { matches(it.label, q) } }
+    val groups = remember(filtered) {
+        val map = LinkedHashMap<String, MutableList<AppItem>>()
+        filtered.forEach { map.getOrPut(letterOf(it.label)) { mutableListOf() }.add(it) }
+        map.entries.sortedBy { JUMP_LETTERS.indexOf(it.key) }.map { it.key to it.value.toList() }
+    }
+    // Index of each letter box in the list, for the jump grid
+    val headerIndex = remember(groups) {
+        var i = 0
+        groups.associate { (letter, list) -> (letter to i).also { i += 1 + list.size } }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 16.dp, bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(44.dp).plainClick("Back to Start", onBackToStart), contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.back, p.fg, 24.dp)
+                }
+                Spacer(Modifier.width(6.dp))
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it; menuFor = null },
+                    singleLine = true,
+                    textStyle = textStyle(16, color = p.fg),
+                    cursorBrush = SolidColor(p.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { filtered.firstOrNull()?.let(onLaunch) }),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Search apps" },
+                    decorationBox = { inner ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .border(2.dp, p.outline, shapeOf(state.rounded))
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Glyph(Glyphs.search, p.fg, 20.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Box(Modifier.weight(1f)) {
+                                if (query.isEmpty()) BasicText("Search apps", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                                inner()
+                            }
+                        }
+                    }
+                )
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            ) {
+                if (filtered.isEmpty()) {
+                    item(key = "empty") {
+                        BasicText("No apps match that search.", style = textStyle(16, color = p.muted), modifier = Modifier.padding(vertical = 8.dp))
+                    }
+                }
+                groups.forEach { (letter, list) ->
+                    item(key = "h:$letter") {
+                        LetterBox(letter, state.rounded, Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+                            focus.clearFocus(); keyboard?.hide(); jumpOpen = true
+                        }
+                    }
+                    items(list, key = { it.key }) { app ->
+                        AppRow(
+                            app = app,
+                            repo = repo,
+                            state = state,
+                            menuOpen = menuFor == app.key,
+                            onTap = { if (menuFor != null) menuFor = null else onLaunch(app) },
+                            onLongPress = { menuFor = app.key },
+                            onPin = {
+                                if (state.isPinned(app.key)) state.unpinKey(app.key) else state.pin(app.key)
+                                menuFor = null
+                            },
+                            onInfo = { menuFor = null; repo.openAppInfo(app) },
+                            onUninstall = { menuFor = null; repo.uninstall(app) }
+                        )
+                    }
+                }
+                item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
+            }
+        }
+
+        AnimatedVisibility(jumpOpen, enter = fadeIn(), exit = fadeOut()) {
+            JumpGrid(
+                present = headerIndex.keys,
+                rounded = state.rounded,
+                onPick = { letter ->
+                    jumpOpen = false
+                    headerIndex[letter]?.let { idx -> scope.launch { listState.scrollToItem(idx) } }
+                },
+                onDismiss = { jumpOpen = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LetterBox(letter: String, rounded: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        modifier
+            .size(48.dp)
+            .border(2.dp, p.accent, shapeOf(rounded))
+            .plainClick("Letter $letter, open the letter grid", onClick)
+            .padding(start = 8.dp, bottom = 2.dp),
+        contentAlignment = Alignment.BottomStart
+    ) {
+        BasicText(letter.lowercase(), style = textStyle(26, FontWeight.Light, p.fg))
+    }
+}
+
+@Composable
+private fun AppRow(
+    app: AppItem,
+    repo: AppRepository,
+    state: LauncherState,
+    menuOpen: Boolean,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    onPin: () -> Unit,
+    onInfo: () -> Unit,
+    onUninstall: () -> Unit
+) {
+    val p = LocalPalette.current
+    val white = state.whiteIcons
+    val icon by produceState<ImageBitmap?>(null, app.key, white) { value = repo.icon(app, white, 128) }
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = app.label
+                    role = Role.Button
+                    onClick { onTap(); true }
+                    onLongClick(label = "Options") { onLongPress(); true }
+                }
+                .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress() }) }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(48.dp).background(p.accent, shapeOf(state.rounded)),
+                contentAlignment = Alignment.Center
+            ) {
+                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(32.dp)) }
+            }
+            Spacer(Modifier.width(14.dp))
+            BasicText(
+                app.label,
+                style = textStyle(20, SemiLight, p.fg),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (!app.isMainUser) {
+                Spacer(Modifier.width(8.dp))
+                BasicText("work", style = textStyle(12, FontWeight.SemiBold, p.muted))
+            }
+        }
+        AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
+                MenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
+                MenuItem("app info", onInfo)
+                if (app.isMainUser) MenuItem("uninstall", onUninstall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(text: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    BasicText(
+        text,
+        style = textStyle(17, color = p.fg),
+        modifier = Modifier.fillMaxWidth().plainClick(onClick = onClick).padding(vertical = 10.dp)
+    )
+}
+
+@Composable
+private fun JumpGrid(present: Set<String>, rounded: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = shapeOf(rounded)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(if (p.dark) Color.Black.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f))
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.height(36.dp))
+        JUMP_LETTERS.map { it.toString() }.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { letter ->
+                    val has = letter in present
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .then(
+                                if (has) Modifier.background(p.accent, shape)
+                                else Modifier.border(2.dp, if (p.dark) Color(0xFF2E2E2E) else Color(0xFFDDDDDD), shape)
+                            )
+                            .then(if (has) Modifier.plainClick("Jump to $letter") { onPick(letter) } else Modifier)
+                            .padding(start = 10.dp, bottom = 4.dp),
+                        contentAlignment = Alignment.BottomStart
+                    ) {
+                        BasicText(
+                            letter.lowercase(),
+                            style = textStyle(30, FontWeight.Light, if (has) Color.White else if (p.dark) Color(0xFF4D4D4D) else Color(0xFFB3B3B3))
+                        )
+                    }
+                }
+                // Keep the last row's boxes the same size as the others
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}

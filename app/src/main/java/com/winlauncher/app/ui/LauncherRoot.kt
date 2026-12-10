@@ -1,0 +1,160 @@
+package com.winlauncher.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntSize
+import com.winlauncher.app.core.AppItem
+import com.winlauncher.app.core.AppRepository
+import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.data.Phase
+import kotlinx.coroutines.launch
+
+/** What the screens ask the activity to do. */
+interface LauncherActions {
+    /** Opens what a tile stands for; false when nothing could be opened. */
+    fun openTile(m: TileModel): Boolean
+    fun openApp(app: AppItem)
+    fun pickPhoto()
+    fun openNotificationAccess()
+    fun openHomeSettings()
+    fun openUrl(url: String)
+    fun setDarkBars(dark: Boolean)
+    val version: String
+}
+
+@Composable
+fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, actions: LauncherActions) {
+    val palette = paletteOf(state.background, state.accent)
+    val pager = rememberPagerState { 2 }
+    val startScroll = rememberScrollState()
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val apps by repo.apps.collectAsState()
+
+    // Registered first, so the screens' own back handlers (jump grid, personalise) win
+    BackHandler {
+        when {
+            state.personaliseOpen -> state.personaliseOpen = false
+            state.editingId != null -> state.editingId = null
+            pager.currentPage == 1 -> scope.launch { pager.animateScrollToPage(0) }
+            else -> scope.launch { startScroll.animateScrollTo(0) }
+        }
+    }
+
+    LaunchedEffect(palette.dark) { actions.setDarkBars(palette.dark) }
+
+    // Home pressed while already home: close everything and go to the top of Start
+    LaunchedEffect(state.homeSignal) {
+        if (state.homeSignal == 0) return@LaunchedEffect
+        state.personaliseOpen = false
+        state.editingId = null
+        if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
+    }
+
+    // Back from an app opened by a tile: the tiles swing back in
+    LaunchedEffect(state.resumeSignal) {
+        if (!state.returnPending) return@LaunchedEffect
+        state.returnPending = false
+        if (state.animations) {
+            state.phase = Phase.In
+            state.turnstile.snapTo(0f)
+            state.turnstile.animateTo(state.inTotalMs, tween(state.inTotalMs.toInt(), easing = LinearEasing))
+        }
+        state.phase = Phase.Idle
+        state.launchId = null
+        state.turnstile.snapTo(0f)
+    }
+
+    fun launchTile(m: TileModel, outTotal: Float) {
+        scope.launch {
+            if (state.animations) {
+                state.launchId = m.tile.id
+                state.phase = Phase.Out
+                state.turnstile.snapTo(0f)
+                state.turnstile.animateTo(outTotal, tween(outTotal.toInt(), easing = LinearEasing))
+            }
+            val opened = actions.openTile(m)
+            if (opened && state.animations) {
+                state.returnPending = true
+            } else {
+                state.phase = Phase.Idle
+                state.launchId = null
+                state.turnstile.snapTo(0f)
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalPalette provides palette) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
+            val screen = IntSize(constraints.maxWidth, constraints.maxHeight)
+            CompositionLocalProvider(LocalScreenSize provides screen) {
+                HorizontalPager(
+                    state = pager,
+                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle,
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    if (page == 0) {
+                        StartScreen(
+                            state = state,
+                            repo = repo,
+                            live = live,
+                            apps = apps,
+                            scroll = startScroll,
+                            onTileLaunch = ::launchTile,
+                            onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
+                            onOpenPersonalise = { state.editingId = null; state.personaliseOpen = true },
+                            onOpenHomeSettings = actions::openHomeSettings
+                        )
+                    } else {
+                        AppListScreen(
+                            state = state,
+                            repo = repo,
+                            apps = apps,
+                            listState = listState,
+                            active = pager.currentPage == 1,
+                            onBackToStart = { scope.launch { pager.animateScrollToPage(0) } },
+                            onLaunch = actions::openApp
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = state.personaliseOpen,
+                    enter = slideInVertically { it / 10 } + fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    PersonaliseScreen(
+                        state = state,
+                        version = actions.version,
+                        onClose = { state.personaliseOpen = false },
+                        onPickPhoto = actions::pickPhoto,
+                        onOpenNotificationAccess = actions::openNotificationAccess,
+                        onOpenHomeSettings = actions::openHomeSettings,
+                        onOpenUrl = actions::openUrl
+                    )
+                }
+            }
+        }
+    }
+}

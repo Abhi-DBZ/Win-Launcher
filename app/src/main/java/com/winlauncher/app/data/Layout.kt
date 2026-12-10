@@ -1,0 +1,70 @@
+package com.winlauncher.app.data
+
+/** Tile sizes in grid blocks (columns x rows). */
+enum class TileSize(val w: Int, val h: Int) {
+    Small(1, 1), Medium(2, 2), Wide(4, 2), Large(4, 4);
+
+    /** Order the resize button walks through. */
+    fun next(): TileSize = when (this) {
+        Small -> Medium
+        Medium -> Wide
+        Wide -> Large
+        Large -> Small
+    }
+}
+
+/**
+ * One tile on Start. [key] is an app key (see AppItem.key) or a built-in tile:
+ * [CLOCK_TILE], [BATTERY_TILE].
+ */
+data class Tile(val id: Long, val key: String, val size: TileSize)
+
+const val CLOCK_TILE = "w:clock"
+const val BATTERY_TILE = "w:battery"
+
+/** Where a tile landed on the grid, in blocks. */
+data class Placed(val row: Int, val col: Int, val w: Int, val h: Int)
+
+data class Packed(val placed: List<Placed>, val rows: Int)
+
+object TileLayout {
+    /**
+     * Puts tiles on a grid of [cols] columns in list order. Each tile goes to the first free spot
+     * (row by row, left to right), so small tiles fill the gaps that bigger ones leave.
+     * A tile wider than the grid is narrowed to fit.
+     */
+    fun pack(sizes: List<TileSize>, cols: Int): Packed {
+        require(cols > 0)
+        val occ = ArrayList<BooleanArray>()
+        fun cell(r: Int, c: Int): Boolean = r < occ.size && occ[r][c]
+        fun fits(r: Int, c: Int, w: Int, h: Int): Boolean {
+            if (c + w > cols) return false
+            for (y in r until r + h) for (x in c until c + w) if (cell(y, x)) return false
+            return true
+        }
+
+        val out = ArrayList<Placed>(sizes.size)
+        var rows = 0
+        for (size in sizes) {
+            val w = size.w.coerceAtMost(cols)
+            val h = if (size.w > cols) size.h.coerceAtMost(cols) else size.h
+            var r = 0
+            var c = -1
+            while (c < 0) {
+                for (x in 0..cols - w) if (fits(r, x, w, h)) { c = x; break }
+                if (c < 0) r++
+            }
+            while (occ.size < r + h) occ.add(BooleanArray(cols))
+            for (y in r until r + h) for (x in c until c + w) occ[y][x] = true
+            rows = maxOf(rows, r + h)
+            out.add(Placed(r, c, w, h))
+        }
+        return Packed(out, rows)
+    }
+
+    /** Index of the tile whose block area contains block point ([row], [col]), or -1. */
+    fun indexAt(packed: Packed, row: Float, col: Float): Int =
+        packed.placed.indexOfFirst { p ->
+            row >= p.row && row < p.row + p.h && col >= p.col && col < p.col + p.w
+        }
+}

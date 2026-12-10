@@ -1,0 +1,108 @@
+package com.winlauncher.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.winlauncher.app.R
+import com.winlauncher.app.data.Background
+
+/** Selawik: Microsoft's open-licensed (OFL 1.1) stand-in for Segoe UI. */
+val Selawik = FontFamily(
+    Font(R.font.selawik_light, FontWeight.Light),
+    Font(R.font.selawik_semilight, FontWeight(350)),
+    Font(R.font.selawik_regular, FontWeight.Normal),
+    Font(R.font.selawik_semibold, FontWeight.SemiBold)
+)
+val SemiLight = FontWeight(350)
+
+@Immutable
+data class Palette(
+    val bg: Color,
+    val fg: Color,
+    val muted: Color,
+    val outline: Color,
+    val accent: Color,
+    val dark: Boolean
+)
+
+fun paletteOf(background: Background, accent: Int): Palette {
+    val dark = background != Background.Light
+    return Palette(
+        bg = if (dark) Color.Black else Color.White,
+        fg = if (dark) Color.White else Color(0xFF111111),
+        muted = if (dark) Color(0xFFA6A6A6) else Color(0xFF595959),
+        outline = if (dark) Color(0xFF5A5A5A) else Color(0xFFC4C4C4),
+        accent = Color(accent),
+        dark = dark
+    )
+}
+
+val LocalPalette = staticCompositionLocalOf { paletteOf(Background.Dark, 0xFF0050EF.toInt()) }
+
+/** Size of the whole window in px, for the Photo background. */
+val LocalScreenSize = compositionLocalOf { IntSize.Zero }
+
+fun textStyle(size: Int, weight: FontWeight = FontWeight.Normal, color: Color) =
+    TextStyle(fontFamily = Selawik, fontSize = size.sp, fontWeight = weight, color = color)
+
+/** The 20 accent colours of the classic tile palette. */
+val Accents: List<Pair<String, Int>> = listOf(
+    "Lime" to 0xFFA4C400, "Green" to 0xFF60A917, "Emerald" to 0xFF008A00, "Teal" to 0xFF00ABA9,
+    "Cyan" to 0xFF1BA1E2, "Cobalt" to 0xFF0050EF, "Indigo" to 0xFF6A00FF, "Violet" to 0xFFAA00FF,
+    "Pink" to 0xFFF472D0, "Magenta" to 0xFFD80073, "Crimson" to 0xFFA20025, "Red" to 0xFFE51400,
+    "Orange" to 0xFFFA6800, "Amber" to 0xFFF0A30A, "Yellow" to 0xFFE3C800, "Brown" to 0xFF825A2C,
+    "Olive" to 0xFF6D8764, "Steel" to 0xFF647687, "Mauve" to 0xFF76608A, "Taupe" to 0xFF87794E
+).map { it.first to it.second.toInt() }
+
+/** Thin line icons drawn from SVG path data, so the look stays the same on every phone. */
+object Glyphs {
+    private fun line(d: String, stroke: Float = 1.6f) = ImageVector.Builder(
+        defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+    ).addPath(
+        pathData = addPathNodes(d),
+        fill = null,
+        stroke = SolidColor(Color.White),
+        strokeLineWidth = stroke,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round
+    ).build()
+
+    val arrowCircle = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M8 12h8 M13 8l4 4-4 4", 1.3f)
+    val back = line("M15 5l-7 7 7 7", 1.8f)
+    val search = line("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M16 16l5 5", 1.8f)
+    val palette = line("M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-1.2-1-1.8 0-3h3a4 4 0 0 0 4-4c0-5-4-9-9-9z M7.5 11h.01 M10 7h.01 M14.5 7h.01")
+    val close = line("M6 6l12 12 M18 6 6 18", 2.2f)
+    val resize = line("M4 14v6h6 M20 10V4h-6 M4 20l7-7 M20 4l-7 7", 2.2f)
+    val clock = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l3 2")
+    val battery = line("M3 8h15v8H3z M21 11v2 M6 11v2 M9 11v2")
+    val bolt = line("M13 3 5 14h6l-1 7 8-11h-6z")
+}
+
+@Composable
+fun Glyph(icon: ImageVector, color: Color, size: Dp, modifier: Modifier = Modifier) {
+    Image(
+        imageVector = icon,
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(color),
+        modifier = modifier.size(size)
+    )
+}

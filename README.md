@@ -144,10 +144,13 @@ swing in and out with the turnstile.
   picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper, live ones too).
 - **tiles**: 4 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
   original-colour icons, any Nova/ADW/Lawnchair **icon pack**.
-- **add a tile**: Win Settings, clock, weather, music, notifications, quick settings, notes, photos, people, battery,
-  steps, storage.
+- **add a tile**: **new folder**, Win Settings, clock, weather, music, notifications, quick settings, notes,
+  calculator, photos, people, battery, steps, storage.
 - **live tiles**: the live tiles switch and notification access.
 - **gestures+animations**: turnstile and tilt, **double-tap to lock**.
+- **permissions**: every permission Win Launcher can use in one place (home app, notification access, location,
+  calendar, physical activity, contacts, notifications, install updates, screen lock), what each is for, whether it
+  is allowed, and **allow all**. A link opens Win Launcher's page in Android settings to allow or take one back.
 - **hidden apps** (every app listed as in the app list, with a check box to hide it), **backup** (save and restore to a file), **updates**, **home app**, **about**.
 
 **applications**: weather (place and units), photos, people, steps (daily goal), calendar, clock, music,

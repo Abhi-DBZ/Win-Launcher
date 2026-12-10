@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.1
+
+- **Permissions** in Win Settings > system: every permission Win Launcher can use, in one place. Each row says
+  what it is for and whether it is allowed; tap one to allow it. **allow all** asks every missing pop-up permission
+  in a row; home app, notification access, install updates and screen lock open their own screens. A link opens
+  Win Launcher's page in Android settings, for a permission whose pop-up no longer shows.
+
 ## v0.7.0
 
 - **Calculator**, a new small app with three pivots: standard, scientific (degrees/radians, sin, cos, tan, ln, log,

@@ -52,6 +52,8 @@ interface LauncherActions {
     fun pickPhoto()
     fun pickTilePhotos()
     fun requestPermission(permission: String)
+    /** Asks for several permissions in a row (Win Settings > permissions > allow all). */
+    fun requestPermissions(permissions: List<String>)
     fun openNotificationAccess()
     fun openHomeSettings()
     fun openUrl(url: String)

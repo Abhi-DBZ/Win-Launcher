@@ -100,6 +100,15 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.resumeSignal++
     }
 
+    private val permissionsAsk = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        live.refresh()
+        if (results[Manifest.permission.READ_CONTACTS] == true) repo.clearPhotoCache()
+        if (results[Manifest.permission.ACCESS_COARSE_LOCATION] == true && weather.useLocation) {
+            lifecycleScope.launch { weather.refresh(force = true) }
+        }
+        state.resumeSignal++
+    }
+
     private val contactPicker = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         if (uri != null) addPicked(uri)
     }
@@ -438,6 +447,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun requestPermission(permission: String) {
         pendingPermission = permission
         permissionAsk.launch(permission)
+    }
+
+    override fun requestPermissions(permissions: List<String>) {
+        if (permissions.isNotEmpty()) runCatching { permissionsAsk.launch(permissions.toTypedArray()) }
     }
 
     override fun pickPhoto() {

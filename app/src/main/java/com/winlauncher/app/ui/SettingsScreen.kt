@@ -103,6 +103,11 @@ fun WinSettingsScreen(
                 MetroItem("add a tile", "new folder, clock, weather, photos, people...") { page = "add a tile" }
                 MetroItem("live tiles", if (state.liveTiles) "on" + if (state.notificationAccess) " · notifications allowed" else "" else "off") { page = "live tiles" }
                 MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
+                run {
+                    val perms = permissionsOf(LocalContext.current, state, repo, live, weather, actions)
+                    val off = perms.count { !it.allowed }
+                    MetroItem("permissions", if (off == 0) "everything allowed" else "${perms.size - off} of ${perms.size} allowed · tap to check") { page = "permissions" }
+                }
                 MetroItem("hidden apps", if (state.hidden.isEmpty()) "none" else "${state.hidden.size} hidden") { page = "hidden apps" }
                 MetroItem("backup", "save or restore your layout and settings") { page = "backup" }
                 MetroItem(
@@ -166,6 +171,7 @@ private fun SettingsPage(
             "live tiles" -> LiveTilesPage(state, live, actions)
             "gestures+animations" -> GesturesPage(state, actions)
             "hidden apps" -> HiddenAppsPage(state, repo)
+            "permissions" -> PermissionsPage(state, repo, live, weather, actions)
             "backup" -> BackupPage(actions)
             "updates" -> UpdatesPage(state, actions)
             "about" -> AboutPage(state, actions) { licenceOpen = true }

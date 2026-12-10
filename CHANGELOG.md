@@ -5,8 +5,8 @@
 - **Smoother**: Win Launcher asks the screen for its highest refresh rate (90 or 120 Hz where the phone has it),
   installs Compose's speed-up profiles on first run, and no longer tracks every tile's position on each scroll
   frame unless the Wallpaper look needs it.
-- **Page turnstile**: Win Settings, its pages and the weather, battery, steps and calendar apps swing in, and swing
-  away on back, like Windows Phone pages.
+- **Page turnstile**: Win Settings, its pages and all the small apps swing in, and swing away on back, like Windows
+  Phone pages.
 - **Music tiles**: while a music app plays (YouTube Music, Spotify...), its tile shows the album art, the song and
   play/pause and next buttons (previous too on wide tiles). Needs notification access.
 - **Voice search** in the app list: say an app or a search; "search the web" at the end of the results.
@@ -24,8 +24,9 @@
   - **Notifications** ("me" tile): unread total and the newest notification on the tile; the page lists them by app
     or newest first, tap to open, dismiss one, or clear all. Off: the tile is hidden.
   - **Quick settings**: the flashlight switches right there; Wi-Fi, Bluetooth, mobile data, flight mode, do not
-    disturb, location, battery saver, rotation, brightness and volume show their state and open Android's panels.
-    Off: the tile is hidden.
+    disturb, location, battery saver, rotation, brightness and volume open Android's panels (Wi-Fi, flight mode,
+    do not disturb, location, battery saver, rotation and brightness also show their state). Off: the tile is
+    hidden.
   - **Storage**: free space, memory in use, and shortcuts to free up space, apps by size and your files app. Off:
     the storage tile opens Android's storage settings.
   - **Notes**: quick notes; the newest shows on the notes tile. Off: the tile is hidden, notes are kept.

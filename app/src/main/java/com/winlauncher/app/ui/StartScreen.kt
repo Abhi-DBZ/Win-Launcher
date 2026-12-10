@@ -684,9 +684,10 @@ private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick:
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Canvas(Modifier.size(44.dp)) {
-                        val gapPx = 2.dp.toPx()
-                        val cell = (this.size.width - 3 * gapPx) / 4f
-                        for (r in 0 until 4) for (c in 0 until 4) {
+                        val n = maxOf(4, cols)
+                        val gapPx = (if (n > 4) 1.5f else 2f).dp.toPx()
+                        val cell = (this.size.width - (n - 1) * gapPx) / n
+                        for (r in 0 until n) for (c in 0 until n) {
                             drawRect(
                                 if (c < size.w && r < size.h) fill else faint,
                                 topLeft = Offset(c * (cell + gapPx), r * (cell + gapPx)),

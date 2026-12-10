@@ -90,4 +90,14 @@ class TileLayoutTest {
         assertEquals("2\u00D71", TileSize.Bar.label)
         assertEquals(TileSize.entries.toSet(), TileSize.picker.toSet())
     }
+
+    @Test
+    fun sixWideSizesShrinkToFitFourColumns() {
+        val p = TileLayout.pack(listOf(TileSize.W6x6, TileSize.W5x2, TileSize.Small), 4)
+        assertEquals(Placed(0, 0, 4, 4), p.placed[0])
+        assertEquals(Placed(4, 0, 4, 2), p.placed[1])
+        assertEquals(Placed(6, 0, 1, 1), p.placed[2])
+        // On six columns they keep their real width
+        assertEquals(6, TileLayout.pack(listOf(TileSize.W6x3), 6).placed[0].w)
+    }
 }

@@ -4,7 +4,11 @@ package com.winlauncher.app.data
 enum class TileSize(val w: Int, val h: Int) {
     Small(1, 1), Medium(2, 2), Wide(4, 2), Large(4, 4),
     // More shapes. Saved by name, so the names above must never change.
-    Bar(2, 1), Tall(1, 2), Wide3(3, 2), Big(3, 3), Wide43(4, 3);
+    Bar(2, 1), Tall(1, 2), Wide3(3, 2), Big(3, 3), Wide43(4, 3),
+    // Long bars, a tall 2x3, and the shapes only 5 or 6 tiles per row can hold (narrower grids clamp them)
+    Bar3(3, 1), Bar4(4, 1), Tall23(2, 3),
+    W5x2(5, 2), W5x3(5, 3), W5x4(5, 4), W5x5(5, 5),
+    W6x2(6, 2), W6x3(6, 3), W6x4(6, 4), W6x6(6, 6);
 
     /** "2×1": columns by rows, as the size picker shows it. */
     val label: String get() = "$w\u00D7$h"
@@ -26,7 +30,10 @@ enum class TileSize(val w: Int, val h: Int) {
 
     companion object {
         /** Every size, smallest first: the order of the size picker in edit mode. */
-        val picker: List<TileSize> = listOf(Small, Bar, Tall, Medium, Wide3, Wide, Big, Wide43, Large)
+        val picker: List<TileSize> = listOf(
+            Small, Tall, Bar, Bar3, Bar4, Medium, Wide3, Tall23, Wide, Big, Wide43, Large,
+            W5x2, W5x3, W5x4, W5x5, W6x2, W6x3, W6x4, W6x6
+        )
     }
 }
 

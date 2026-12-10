@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.8.1
+
+- **Tile settings on the edit page**: hold a tile, tap the pencil, and its own options are right there under tile
+  settings (pictures for photos, people, the weather place, the step goal, the clock, music, notes and other app
+  switches, the calendar), with no trip to Win Settings. A folder's edit page has apps in this folder.
+- **Photos tile: add pictures, up to 10**. Add pictures puts new ones after those already there (one or several
+  at a time), a row of thumbnails shows what is on the tile (tap one to take it off), and pick all again replaces them.
+- **More tile sizes**: 3×1, 4×1 and 2×3 on any grid, and with 5 or 6 tiles per row also 5×2, 5×3, 5×4, 5×5,
+  6×2, 6×3, 6×4 and 6×6. The size picker shows only the sizes that fit, drawn on a grid as wide as Start. Going
+  back to fewer per row shrinks a too-wide tile to fit.
+- **Add a tile is a list of switches**: each built-in tile has an on/off switch (on = on Start) with a line on what
+  it shows, and the count of tiles on. New folder is its own row at the top.
+- **Colour grids always start folded** (two rows, with more colours), also when the colour in use is further down:
+  it is shown in the last place.
+
 ## v0.8.0
 
 - **App shortcuts**: hold an app in the app list and its shortcuts (a chat, a new note, a route) are listed

@@ -151,11 +151,14 @@ fun ActionRow(title: String, sub: String, onClick: () -> Unit) {
 @Composable
 fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolean, rows: Int = 2, onPick: (Int) -> Unit) {
     val p = LocalPalette.current
-    // Only the first [rows] rows until "more colours" is tapped; open from the start when the colour
-    // in use is further down, so it is never hidden
+    // Only the first [rows] rows until "more colours" is tapped
     val fold = rows * 5
-    var more by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(colours.indexOfFirst { it.second == selected } >= fold) }
-    val shown = if (more || colours.size <= fold) colours else colours.take(fold)
+    var more by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val shown = if (more || colours.size <= fold) colours else {
+        val first = colours.take(fold)
+        val inUse = colours.firstOrNull { it.second == selected }
+        if (inUse != null && inUse !in first) first.dropLast(1) + inUse else first
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         shown.chunked(5).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

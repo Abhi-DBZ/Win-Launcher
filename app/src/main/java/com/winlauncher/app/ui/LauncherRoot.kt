@@ -51,6 +51,10 @@ interface LauncherActions {
     fun openApp(app: AppItem)
     fun pickPhoto()
     fun pickTilePhotos()
+    /** Adds pictures to the photos tile's (up to 10 in all) instead of replacing them. */
+    fun addTilePhotos()
+    /** Takes one picture (by its place on the tile) off the photos tile. */
+    fun removeTilePhoto(index: Int)
     fun requestPermission(permission: String)
     /** Asks for several permissions in a row (Win Settings > permissions > allow all). */
     fun requestPermissions(permissions: List<String>)
@@ -275,7 +279,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         // key(): a fresh page (and text field) for each tile, so text the keyboard is
                         // still sending for one tile can never land on the next one
                         key(key) {
-                            EditAppScreen(state, repo, key, apps.firstOrNull { it.key == key }) { state.editKey = null }
+                            EditAppScreen(state, repo, live, weather, actions, key, apps.firstOrNull { it.key == key }) { state.editKey = null }
                         }
                     }
                 }

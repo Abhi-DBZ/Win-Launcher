@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -167,66 +168,96 @@ private fun SettingsPage(
 ) {
     var licenceOpen by remember { mutableStateOf(false) }
     MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack, turnstile = state.animations) {
-        when (name) {
-            "start+theme" -> ThemePage(state, actions)
-            "tiles" -> TilesPage(state, repo)
-            "add a tile" -> AddTilePage(state, live, actions)
-            "live tiles" -> LiveTilesPage(state, live, actions)
-            "gestures+animations" -> GesturesPage(state, actions)
-            "hidden apps" -> HiddenAppsPage(state, repo)
-            "permissions" -> PermissionsPage(state, repo, live, weather, actions)
-            "backup" -> BackupPage(actions)
-            "updates" -> UpdatesPage(state, actions)
-            "about" -> AboutPage(state, actions) { licenceOpen = true }
-            "weather" -> WeatherSection(state, weather, actions::requestPermission)
-            "photos" -> PhotosPage(state, actions)
-            "people" -> PeoplePage(state, actions)
-            "steps" -> StepsPage(state, live, actions)
-            "calendar" -> CalendarPage(state, live, actions)
-            "clock" -> SmallAppPage(
-                state, InnerApp.Clock, CLOCK_TILE, TileSize.Wide, "Clock app",
-                "The clock tile opens alarms, world clocks, a timer and a stopwatch, here in Win Launcher.",
-                "The clock tile opens your clock app."
-            )
-            "music" -> {
-                SmallAppPage(
-                    state, InnerApp.Music, MUSIC_TILE, TileSize.Wide, "Music page",
-                    "The music tile shows the song playing with its controls; tapping it opens a player page with big art, a seek bar and the queue.",
-                    "The music tile still shows the song and its controls; tapping it opens the app that is playing."
-                )
-                if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to see and control the music playing.", actions::openNotificationAccess)
-            }
-            "notifications" -> {
-                SmallAppPage(
-                    state, InnerApp.Notifications, ME_TILE, TileSize.Medium, "Notifications app",
-                    "A tile with your unread total and the newest notification. Tapping it lists them by app: tap one to open it, or dismiss it.",
-                    "The notifications tile is hidden from Start."
-                )
-                if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to list your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
-            }
-            "quick settings" -> SmallAppPage(
-                state, InnerApp.Quick, QUICK_TILE, TileSize.Medium, "Quick settings",
-                "A tile with the flashlight (switched right there), Wi-Fi, Bluetooth, mobile data, do not disturb and more.",
-                "The quick settings tile is hidden from Start."
-            )
-            "storage" -> SmallAppPage(
-                state, InnerApp.Storage, STORAGE_TILE, TileSize.Medium, "Storage app",
-                "The storage tile opens free space, memory and clean-up shortcuts, here in Win Launcher.",
-                "The storage tile opens Android's storage settings."
-            )
-            "notes" -> SmallAppPage(
-                state, InnerApp.Notes, NOTES_TILE, TileSize.Medium, "Notes",
-                "Quick notes kept in Win Launcher. The newest one shows on the notes tile.",
-                "The notes tile is hidden from Start. Your notes are kept for when you turn it back on."
-            )
-            "calculator" -> SmallAppPage(
-                state, InnerApp.Calc, CALC_TILE, TileSize.Small, "Calculator",
-                "The calculator tile opens a calculator here in Win Launcher: standard, scientific, and a converter for length, weight, temperature and more.",
-                "The calculator tile opens your phone's calculator app."
-            )
-        }
+        SettingsPageContent(name, state, repo, live, weather, actions) { licenceOpen = true }
     }
     if (licenceOpen) LicencePage(state.animations) { licenceOpen = false }
+}
+
+/** What one Win Settings page holds; also shown under "tile settings" on a tile's edit page. */
+@Composable
+internal fun SettingsPageContent(
+    name: String,
+    state: LauncherState,
+    repo: AppRepository,
+    live: LiveInfo,
+    weather: WeatherRepository,
+    actions: LauncherActions,
+    onLicence: () -> Unit = {}
+) {
+    when (name) {
+        "start+theme" -> ThemePage(state, actions)
+        "tiles" -> TilesPage(state, repo)
+        "add a tile" -> AddTilePage(state, live, actions)
+        "live tiles" -> LiveTilesPage(state, live, actions)
+        "gestures+animations" -> GesturesPage(state, actions)
+        "hidden apps" -> HiddenAppsPage(state, repo)
+        "permissions" -> PermissionsPage(state, repo, live, weather, actions)
+        "backup" -> BackupPage(actions)
+        "updates" -> UpdatesPage(state, actions)
+        "about" -> AboutPage(state, actions, onLicence)
+        "weather" -> WeatherSection(state, weather, actions::requestPermission)
+        "photos" -> PhotosPage(state, actions)
+        "people" -> PeoplePage(state, actions)
+        "steps" -> StepsPage(state, live, actions)
+        "calendar" -> CalendarPage(state, live, actions)
+        "clock" -> SmallAppPage(
+            state, InnerApp.Clock, CLOCK_TILE, TileSize.Wide, "Clock app",
+            "The clock tile opens alarms, world clocks, a timer and a stopwatch, here in Win Launcher.",
+            "The clock tile opens your clock app."
+        )
+        "music" -> {
+            SmallAppPage(
+                state, InnerApp.Music, MUSIC_TILE, TileSize.Wide, "Music page",
+                "The music tile shows the song playing with its controls; tapping it opens a player page with big art, a seek bar and the queue.",
+                "The music tile still shows the song and its controls; tapping it opens the app that is playing."
+            )
+            if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to see and control the music playing.", actions::openNotificationAccess)
+        }
+        "notifications" -> {
+            SmallAppPage(
+                state, InnerApp.Notifications, ME_TILE, TileSize.Medium, "Notifications app",
+                "A tile with your unread total and the newest notification. Tapping it lists them by app: tap one to open it, or dismiss it.",
+                "The notifications tile is hidden from Start."
+            )
+            if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to list your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
+        }
+        "quick settings" -> SmallAppPage(
+            state, InnerApp.Quick, QUICK_TILE, TileSize.Medium, "Quick settings",
+            "A tile with the flashlight (switched right there), Wi-Fi, Bluetooth, mobile data, do not disturb and more.",
+            "The quick settings tile is hidden from Start."
+        )
+        "storage" -> SmallAppPage(
+            state, InnerApp.Storage, STORAGE_TILE, TileSize.Medium, "Storage app",
+            "The storage tile opens free space, memory and clean-up shortcuts, here in Win Launcher.",
+            "The storage tile opens Android's storage settings."
+        )
+        "notes" -> SmallAppPage(
+            state, InnerApp.Notes, NOTES_TILE, TileSize.Medium, "Notes",
+            "Quick notes kept in Win Launcher. The newest one shows on the notes tile.",
+            "The notes tile is hidden from Start. Your notes are kept for when you turn it back on."
+        )
+        "calculator" -> SmallAppPage(
+            state, InnerApp.Calc, CALC_TILE, TileSize.Small, "Calculator",
+            "The calculator tile opens a calculator here in Win Launcher: standard, scientific, and a converter for length, weight, temperature and more.",
+            "The calculator tile opens your phone's calculator app."
+        )
+    }
+}
+
+/** The Win Settings page with a tile's own options (photos, people, place...), or null. */
+internal fun tileSettingsPage(key: String, repo: AppRepository): String? = when (key) {
+    PHOTOS_TILE -> "photos"
+    PEOPLE_TILE -> "people"
+    WEATHER_TILE -> "weather"
+    STEPS_TILE -> "steps"
+    CLOCK_TILE -> "clock"
+    MUSIC_TILE -> "music"
+    ME_TILE -> "notifications"
+    QUICK_TILE -> "quick settings"
+    STORAGE_TILE -> "storage"
+    NOTES_TILE -> "notes"
+    CALC_TILE -> "calculator"
+    else -> if (repo.calendarPackage != null && key.substringBefore('/') == repo.calendarPackage) "calendar" else null
 }
 
 @Composable
@@ -321,34 +352,50 @@ private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerA
 
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Quick, NOTES_TILE to InnerApp.Notes)
-        val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
-            .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
-            .map { key ->
-            val name = builtInName(key).orEmpty().lowercase()
-            (if (state.isPinned(key)) "$name (on Start)" else name) to key
-        }
-        // A new folder: name, size and apps on a page of its own (folders are not made by dragging)
-        ChipRow(listOf("new folder" to NEW_FOLDER) + extra, NEW_FOLDER, state.rounded) { key ->
-            if (key == NEW_FOLDER) state.pickFolder = NEW_FOLDER
-            else if (state.isPinned(key)) state.unpinKey(key)
-            else {
-                state.pin(
-                    key,
-                    when (key) {
-                        CLOCK_TILE, WEATHER_TILE, MUSIC_TILE -> TileSize.Wide
-                        SETTINGS_TILE, CALC_TILE -> TileSize.Small
-                        else -> TileSize.Medium
-                    }
-                )
-                if (key == STEPS_TILE && !live.hasStepPermission()) actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
-                if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) actions.pickTilePhotos()
-                if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
+    val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Quick, NOTES_TILE to InnerApp.Notes)
+    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
+        .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
+    fun pinTile(key: String, on: Boolean) {
+        if (!on) { state.unpinKey(key); return }
+        state.pin(
+            key,
+            when (key) {
+                CLOCK_TILE, WEATHER_TILE, MUSIC_TILE -> TileSize.Wide
+                SETTINGS_TILE, CALC_TILE -> TileSize.Small
+                else -> TileSize.Medium
             }
-        }
-        Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app. New folder makes a folder tile: give it a name, pick its apps, and it goes at the end of Start.")
+        )
+        if (key == STEPS_TILE && !live.hasStepPermission()) actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+        if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) actions.pickTilePhotos()
+        if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
     }
+    // A new folder: name, size and apps on a page of its own (folders are not made by dragging)
+    ActionRow("New folder", "Give it a name, a size and its apps. It goes at the end of Start.") { state.pickFolder = NEW_FOLDER }
+    SectionTitle("Tiles on Start", "${extra.count { state.isPinned(it) }} of ${extra.size} on")
+    // A switch per tile: on means it is on Start, so it is plain to see what is already there
+    extra.forEach { key ->
+        val on = state.isPinned(key)
+        SwitchRow(builtInName(key).orEmpty(), (if (on) "On Start. " else "") + tileBlurb(key), on, state.rounded) { pinTile(key, it) }
+    }
+    Hint("Apps are pinned from the app list: hold an app. A tile's own options (photos, people, place) are also on its edit page: hold the tile and tap the pencil.")
+}
+
+/** One line on what each built-in tile shows, for the add a tile page. */
+private fun tileBlurb(key: String): String = when (key) {
+    SETTINGS_TILE -> "Opens Win Settings."
+    CLOCK_TILE -> "Time and date, the next alarm on the back."
+    WEATHER_TILE -> "Temperature, conditions and the next days."
+    MUSIC_TILE -> "The song playing, with its controls."
+    ME_TILE -> "Unread total and the newest notification."
+    QUICK_TILE -> "Flashlight, Wi-Fi, Bluetooth and more."
+    NOTES_TILE -> "Your newest quick note."
+    CALC_TILE -> "A calculator and unit converter."
+    PHOTOS_TILE -> "Your pictures, fading one to the next."
+    PEOPLE_TILE -> "Your favourite contacts' photos."
+    BATTERY_TILE -> "Battery level and charging."
+    STEPS_TILE -> "Today's steps against your goal."
+    STORAGE_TILE -> "Free space on the phone."
+    else -> ""
 }
 
 @Composable
@@ -610,14 +657,37 @@ private fun AboutPage(state: LauncherState, actions: LauncherActions, onLicence:
     Hint("Inspired by the Windows Phone Start screen. Not made by or connected with Microsoft.")
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PhotosPage(state: LauncherState, actions: LauncherActions) {
-    ActionRow(
-        "Photos tile",
-        if (state.tilePhotos.isEmpty()) "Pick up to 10 pictures. The tile fades from one to the next."
-        else "${state.tilePhotos.size} pictures. Tap to pick again.",
-        actions::pickTilePhotos
-    )
+    val n = state.tilePhotos.size
+    // The pictures on the tile now: tap one to take it off
+    if (n > 0) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.tilePhotos.forEachIndexed { i, bmp ->
+                Box(Modifier.size(60.dp).plainClick("Remove picture ${i + 1}") { actions.removeTilePhoto(i) }) {
+                    androidx.compose.foundation.Image(
+                        bmp, contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().then(Modifier.clip(shapeOf(state.rounded)))
+                    )
+                    Box(
+                        Modifier.align(Alignment.TopEnd).size(20.dp).background(Color.Black.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center
+                    ) { BasicText("\u00D7", style = textStyle(14, androidx.compose.ui.text.font.FontWeight.SemiBold, Color.White)) }
+                }
+            }
+        }
+        Hint("Tap a picture to take it off the tile.")
+    }
+    if (n < 10) {
+        ActionRow(
+            if (n == 0) "Pick pictures" else "Add pictures",
+            "$n of 10. Pick one or several at once (in some galleries: hold a picture to select more). The tile fades from one to the next.",
+            actions::addTilePhotos
+        )
+    }
+    if (n > 0) ActionRow("Pick all again", "Replaces every picture on the tile.", actions::pickTilePhotos)
     SwitchRow("Moving photos", "Each picture zooms in slowly. Uses a little more battery.", state.photoMotion, state.rounded) {
         state.photoMotion = it
     }

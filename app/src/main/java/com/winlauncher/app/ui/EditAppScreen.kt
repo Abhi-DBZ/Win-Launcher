@@ -93,7 +93,16 @@ private val LabelColours: List<Pair<String, Int>> =
  * on Start and in the app list.
  */
 @Composable
-fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: AppItem?, onClose: () -> Unit) {
+fun EditAppScreen(
+    state: LauncherState,
+    repo: AppRepository,
+    live: com.winlauncher.app.core.LiveInfo,
+    weather: com.winlauncher.app.core.WeatherRepository,
+    actions: LauncherActions,
+    key: String,
+    app: AppItem?,
+    onClose: () -> Unit
+) {
     val p = LocalPalette.current
     val original = app?.label ?: builtInName(key) ?: key
     val custom = state.customs[key]
@@ -152,6 +161,16 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            // The tile's own options, as on its Win Settings page, so they need no trip to Settings
+            val ownPage = tileSettingsPage(key, repo)
+            if (ownPage != null || folder) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle("Tile settings")
+                    if (folder) ActionRow("Apps in this folder", "Tick the apps to keep in it.") { state.pickFolder = key }
+                    else SettingsPageContent(ownPage!!, state, repo, live, weather, actions)
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

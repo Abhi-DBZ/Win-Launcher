@@ -30,8 +30,12 @@ walks through the colours, the gestures and the optional live-tile permissions.
 ## Features
 
 ### Start screen
-- **Tiles in nine sizes**: 1×1, 2×1, 1×2, 2×2, 3×2, 4×2, 3×3, 4×3 and 4×4, on a grid of **4, 5 or 6 tiles per row**.
-  In edit mode the resize button opens a size picker with every shape drawn out: tap the one you want.
+- **Tiles in many sizes**: 1×1, 2×1, 3×1, 4×1, 1×2, 2×2, 2×3, 3×2, 4×2, 3×3, 4×3 and 4×4, on a grid of
+  **4, 5 or 6 tiles per row**; with 5 or 6 per row also 5×2, 5×3, 5×4, 5×5, 6×2, 6×3, 6×4 and 6×6. In edit mode the
+  resize button opens a size picker with every shape that fits drawn out: tap the one you want.
+- **Tile settings on the edit page**: the pencil on a tile shows its own options too (pictures, people, place,
+  step goal...), the same as its Win Settings page.
+- **Photos tile**: up to 10 pictures; add more at any time, tap a thumbnail to take one off.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
   While you drag, the other tiles make room under your finger, and Start scrolls when you hold a tile near the top
   or bottom edge.
@@ -150,8 +154,8 @@ swing in and out with the turnstile.
   live ones too); with Photo or Wallpaper a **tile colour** slider goes from clear to solid accent.
 - **tiles**: 4, 5 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
   original-colour icons, any Nova/ADW/Lawnchair **icon pack**.
-- **add a tile**: **new folder**, Win Settings, clock, weather, music, notifications, quick settings, notes,
-  calculator, photos, people, battery, steps, storage.
+- **add a tile**: **new folder**, then an on/off switch for each built-in tile: Win Settings, clock, weather,
+  music, notifications, quick settings, notes, calculator, photos, people, battery, steps, storage.
 - **live tiles**: the live tiles switch and notification access. Live tiles rest in battery saver or under 15%.
 - **gestures+animations**: turnstile and tilt, **refresh rate** (dynamic: fastest while you touch or scroll, then
   the phone's own rate so LTPO screens can drop low; always highest; phone decides), **double-tap to lock**.

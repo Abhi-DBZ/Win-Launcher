@@ -88,6 +88,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private val tilePhotoPicker = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_TILE_PHOTOS)) { uris ->
         if (uris.isNotEmpty()) saveTilePhotos(uris)
     }
+    // Adding: the picked ones go after those already there (several at once, or one when one place is left)
+    private val tilePhotoAdder = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_TILE_PHOTOS)) { uris ->
+        if (uris.isNotEmpty()) saveTilePhotos(uris, append = true)
+    }
+    private val tilePhotoAdderOne = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) saveTilePhotos(listOf(uri), append = true)
+    }
     private var pendingPermission: String? = null
     private val permissionAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val asked = pendingPermission
@@ -505,6 +512,23 @@ class MainActivity : ComponentActivity(), LauncherActions {
         tilePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
+    override fun addTilePhotos() {
+        val left = MAX_TILE_PHOTOS - photoFiles().size
+        if (left <= 0) return
+        val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        if (left == 1) tilePhotoAdderOne.launch(req) else tilePhotoAdder.launch(req)
+    }
+
+    override fun removeTilePhoto(index: Int) {
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                photoFiles().getOrNull(index)?.delete()
+                loadTilePhotos()
+            }
+            state.tilePhotos = saved
+        }
+    }
+
     override fun requestPermission(permission: String) {
         pendingPermission = permission
         permissionAsk.launch(permission)
@@ -561,16 +585,26 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
     }
 
-    /** Replaces the photos tile's pictures with the picked ones, each scaled to about 720 px. */
-    private fun saveTilePhotos(uris: List<Uri>) {
+    /** The photos tile's picture files, in the order the tile shows them. */
+    private fun photoFiles(): List<File> = tilePhotoDir.listFiles()?.filter { it.extension == "jpg" }
+        ?.sortedBy { it.nameWithoutExtension.substringAfter("photo_").toIntOrNull() ?: 0 }.orEmpty()
+
+    /**
+     * Replaces the photos tile's pictures with the picked ones (or, with [append], adds them after the
+     * others, 10 at most in all), each scaled to about 720 px.
+     */
+    private fun saveTilePhotos(uris: List<Uri>, append: Boolean = false) {
         lifecycleScope.launch {
             val saved = withContext(Dispatchers.IO) {
                 tilePhotoDir.mkdirs()
-                tilePhotoDir.listFiles()?.forEach { it.delete() }
-                uris.take(MAX_TILE_PHOTOS).forEachIndexed { i, uri ->
+                if (!append) tilePhotoDir.listFiles()?.forEach { it.delete() }
+                val have = photoFiles()
+                // New names sort after every file already there
+                var next = (have.mapNotNull { it.nameWithoutExtension.substringAfter("photo_").toIntOrNull() }.maxOrNull() ?: -1) + 1
+                uris.take((MAX_TILE_PHOTOS - have.size).coerceAtLeast(0)).forEach { uri ->
                     runCatching {
                         val bmp = decode(uri, 720) ?: return@runCatching
-                        File(tilePhotoDir, "photo_%02d.jpg".format(i)).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                        File(tilePhotoDir, "photo_%03d.jpg".format(next++)).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                     }
                 }
                 loadTilePhotos()
@@ -580,10 +614,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
     }
 
-    private fun loadTilePhotos() = tilePhotoDir.listFiles()
-        ?.filter { it.extension == "jpg" }
-        ?.sortedBy { it.name }
-        ?.mapNotNull { f -> runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() }
+    private fun loadTilePhotos() = photoFiles()
+        .mapNotNull { f -> runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() }
         .orEmpty()
 
     private fun decode(uri: Uri, target: Int): Bitmap? {

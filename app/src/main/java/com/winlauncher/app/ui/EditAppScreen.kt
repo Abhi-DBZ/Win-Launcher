@@ -202,6 +202,12 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
                 state.rounded
             ) { on -> state.editCustom(key) { it.copy(live = if (on) null else false) } }
 
+            if (app != null || folder) {
+                SwitchRow("Unread count", "The number of unread messages beside the icon.", custom?.badge != false, state.rounded) { on ->
+                    state.editCustom(key) { it.copy(badge = if (on) null else false) }
+                }
+            }
+
             if (app != null) {
                 val isHidden = key in state.hidden
                 SwitchRow("Hide from the app list", "It stays on Start if pinned, and search still finds it.", isHidden, state.rounded) { hide ->

@@ -19,10 +19,12 @@ data class AppCustom(
     /** Icon size on the tile, 1 = normal. */
     val iconScale: Float? = null,
     /** False: this tile never flips and shows no message preview. Null = live. */
-    val live: Boolean? = null
+    val live: Boolean? = null,
+    /** False: no unread count on this tile. Null = shown. */
+    val badge: Boolean? = null
 ) {
     val isEmpty: Boolean
-        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null
+        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null && badge == null
 }
 
 /** A favourite contact on the people tile. [lookup] is the contact's lookup URI. */
@@ -83,6 +85,11 @@ class Prefs(context: Context) {
     var calendarAgenda: Boolean
         get() = sp.getBoolean("calendar_agenda", true)
         set(v) = sp.edit().putBoolean("calendar_agenda", v).apply()
+
+    /** Unread counts beside the icons on tiles. */
+    var unreadCounts: Boolean
+        get() = sp.getBoolean("unread_counts", true)
+        set(v) = sp.edit().putBoolean("unread_counts", v).apply()
 
     /** Look for a new version once a day. */
     var autoUpdate: Boolean
@@ -160,6 +167,7 @@ class Prefs(context: Context) {
                 c.labelColor?.let { j.put("labelColor", it) }
                 c.iconScale?.let { j.put("iconScale", it.toDouble()) }
                 c.live?.let { j.put("live", it) }
+                c.badge?.let { j.put("badge", it) }
                 o.put(key, j)
             }
             return o.toString()
@@ -177,7 +185,8 @@ class Prefs(context: Context) {
                         tileColor = if (j.has("tileColor")) j.getInt("tileColor") else null,
                         labelColor = if (j.has("labelColor")) j.getInt("labelColor") else null,
                         iconScale = if (j.has("iconScale")) j.getDouble("iconScale").toFloat() else null,
-                        live = if (j.has("live")) j.getBoolean("live") else null
+                        live = if (j.has("live")) j.getBoolean("live") else null,
+                        badge = if (j.has("badge")) j.getBoolean("badge") else null
                     )
                 }
             }.getOrDefault(emptyMap())

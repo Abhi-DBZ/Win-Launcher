@@ -13,6 +13,9 @@
 - **Win Settings** moved to a cog at the top of the app list (the link at the bottom of Start is gone; the tile
   stays). New settings icon, closer to the Windows Phone cog.
 - **40 accent colours** and **your own colour**: a colour picker with a hex code, for the accent and for any tile.
+- **Unread counts** count messages, not notifications: WhatsApp with 2 chats and 9 messages shows 9. Small tiles
+  show the number beside the icon too, Windows Phone style. Turn counts off for all tiles (Win Settings > live
+  tiles) or for one tile (its edit page).
 - Fix: the home gesture (swipe up) now closes Win Settings and the small apps.
 
 ## v0.4.0

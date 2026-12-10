@@ -275,6 +275,9 @@ private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: Launche
     SwitchRow("Live tiles", "Tiles flip to show the next alarm, events, messages and music", state.liveTiles, state.rounded) {
         state.liveTiles = it
     }
+    SwitchRow("Unread counts", "The number of unread messages beside the icon on Messages, WhatsApp, mail and other tiles", state.unreadCounts, state.rounded) {
+        state.unreadCounts = it
+    }
     ActionRow(
         "Live tiles from your apps",
         if (state.notificationAccess) "Allowed. Tiles show unread counts, the newest message and the song playing."

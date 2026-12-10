@@ -79,6 +79,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _calendarAgenda.value
         set(v) { _calendarAgenda.value = v; prefs.calendarAgenda = v }
 
+    private val _unreadCounts = mutableStateOf(prefs.unreadCounts)
+    var unreadCounts: Boolean
+        get() = _unreadCounts.value
+        set(v) { _unreadCounts.value = v; prefs.unreadCounts = v }
+
     private val _autoUpdate = mutableStateOf(prefs.autoUpdate)
     var autoUpdate: Boolean
         get() = _autoUpdate.value

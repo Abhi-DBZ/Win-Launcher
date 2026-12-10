@@ -205,7 +205,7 @@ fun StartScreen(
 
     // Tiles whose app is gone (or not loaded yet) stay saved but are not drawn
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
-        buildModel(t, byKey, repo, live, weather, counts, latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal)
+        buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal)
             ?.let { withCustom(it, state.customs[t.key]) }
             ?.let { i to it }
     }
@@ -709,7 +709,8 @@ private fun FaceView(
             is Face.Iconic -> {
                 val hasPreview = !small && face.from != null
                 val wide = wDp > hDp * 1.5f
-                val iconDp = ((if (small) wDp * 0.46f else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
+                // A small tile with a count makes room for the number beside the icon, as on Windows Phone
+                val iconDp = ((if (small) wDp * (if (face.count > 0) 0.38f else 0.46f) else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
                     .coerceAtMost(min(wDp, hDp) * 0.8f)
                 val iconAlign = when {
                     hasPreview && wide -> Alignment.CenterStart
@@ -749,7 +750,7 @@ private fun FaceView(
                         Spacer(Modifier.width(6.dp))
                         BasicText(
                             if (face.count > 99) "99+" else face.count.toString(),
-                            style = textStyle((iconDp * 0.62f).roundToInt().coerceAtLeast(11), FontWeight.Light, ink)
+                            style = textStyle((iconDp * (if (small) 0.8f else 0.62f)).roundToInt().coerceAtLeast(11), if (small) FontWeight.Normal else FontWeight.Light, ink)
                         )
                     }
                 }
@@ -955,7 +956,13 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
     if (c == null) return m
     // Live tile off: no flip, and no message preview (the unread count stays)
     val liveOff = c.live == false
-    val front = m.front
+    // Unread count turned off for this tile
+    val noBadge = c.badge == false
+    val front = when (val f = m.front) {
+        is Face.Iconic -> if (noBadge) f.copy(count = 0) else f
+        is Face.Folder -> if (noBadge) f.copy(count = 0) else f
+        else -> f
+    }
     return m.copy(
         label = c.label?.takeIf { it.isNotBlank() } ?: m.label,
         iconSpec = c.icon,

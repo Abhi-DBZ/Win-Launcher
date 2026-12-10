@@ -58,7 +58,7 @@ Live tiles flip now and then to show more:
 | Storage | Free space | Used and total |
 | Calendar app | Today's date | Next event ** |
 | Clock app | App icon | Next alarm |
-| Messages, WhatsApp, mail, any app with notifications * | Icon, unread count and a preview of the newest message | The newest message in full |
+| Messages, WhatsApp, mail, any app with notifications * | Icon, unread count (messages, not chats; small tiles too) and a preview of the newest message | The newest message in full |
 | A music app playing or paused * | Album art, song and artist, play/pause and next (previous on wide tiles) | |
 
 \* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>

@@ -2,6 +2,8 @@ package com.winlauncher.app.service
 
 import android.app.Notification
 import android.content.ComponentName
+import android.os.Build
+import android.os.Parcelable
 import android.content.Context
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -32,23 +34,47 @@ object NotificationHub {
         return enabled.split(':').any { it.equals(me, ignoreCase = true) }
     }
 
+    /**
+     * Unread messages in one notification: a chat notification (WhatsApp, Messages, Telegram...)
+     * holds each unread message; others may carry the app's own badge number; else it counts one.
+     */
+    internal fun unreadIn(n: Notification): Int {
+        val messages = runCatching {
+            @Suppress("DEPRECATION")
+            val arr = if (Build.VERSION.SDK_INT >= 33) n.extras?.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable::class.java)
+            else n.extras?.getParcelableArray(Notification.EXTRA_MESSAGES)
+            arr?.size ?: 0
+        }.getOrDefault(0)
+        return when {
+            messages > 0 -> messages
+            n.number > 0 -> n.number
+            else -> 1
+        }
+    }
+
     internal fun update(list: Array<StatusBarNotification>?, ownPackage: String) {
         val counts = HashMap<String, Int>()
         val latest = HashMap<String, LatestNote>()
+        // A group's summary sometimes carries the real total ("27 new emails") in its number
+        val summaryTotals = HashMap<String, Int>()
         list?.forEach { sbn ->
             if (sbn.packageName == ownPackage || sbn.isOngoing) return@forEach
             val n = sbn.notification ?: return@forEach
-            if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return@forEach
+            if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) {
+                if (n.number > 0) summaryTotals[sbn.packageName] = (summaryTotals[sbn.packageName] ?: 0) + n.number
+                return@forEach
+            }
             val extras = n.extras
             val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
             val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
             if (title.isEmpty() && text.isEmpty()) return@forEach
-            counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + 1
+            counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + unreadIn(n)
             val prev = latest[sbn.packageName]
             if (prev == null || sbn.postTime > prev.postedAt) {
                 latest[sbn.packageName] = LatestNote(title, text, sbn.postTime)
             }
         }
+        summaryTotals.forEach { (pkg, total) -> if (pkg in counts && total > (counts[pkg] ?: 0)) counts[pkg] = total }
         _counts.value = counts
         _latest.value = latest
         _changes.value = _changes.value + 1

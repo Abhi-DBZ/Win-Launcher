@@ -6,6 +6,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -264,8 +270,14 @@ fun AppListScreen(
             }
         }
 
-        AnimatedVisibility(jumpOpen, enter = fadeIn(), exit = fadeOut()) {
+        // The grid's tiles flip in by themselves; leaving, it zooms a little and fades
+        AnimatedVisibility(
+            jumpOpen,
+            enter = fadeIn(tween(if (state.animations) 90 else 0)),
+            exit = if (state.animations) fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 1.06f) else fadeOut(tween(0))
+        ) {
             JumpGrid(
+                animate = state.animations,
                 present = headerIndex.keys,
                 rounded = state.rounded,
                 onPick = { letter ->
@@ -380,10 +392,17 @@ private fun MenuItem(text: String, onClick: () -> Unit) {
     )
 }
 
+private const val JUMP_STEP_MS = 14f
+private const val JUMP_FLIP_MS = 220f
+
 @Composable
-private fun JumpGrid(present: Set<String>, rounded: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+private fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val shape = shapeOf(rounded)
+    // One clock for all tiles; each starts a little after the one before (row by row, left to right)
+    val totalMs = JUMP_STEP_MS * (JUMP_LETTERS.length - 1) + JUMP_FLIP_MS
+    val clock = remember { Animatable(if (animate) 0f else totalMs) }
+    LaunchedEffect(Unit) { if (animate) clock.animateTo(totalMs, tween(totalMs.toInt(), easing = LinearEasing)) }
     Column(
         Modifier
             .fillMaxSize()
@@ -394,14 +413,26 @@ private fun JumpGrid(present: Set<String>, rounded: Boolean, onPick: (String) ->
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Spacer(Modifier.height(36.dp))
-        JUMP_LETTERS.map { it.toString() }.chunked(4).forEach { row ->
+        JUMP_LETTERS.map { it.toString() }.chunked(4).forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { letter ->
+                row.forEachIndexed { c, letter ->
                     val has = letter in present
+                    val delay = (r * 4 + c) * JUMP_STEP_MS
                     Box(
                         Modifier
                             .weight(1f)
                             .aspectRatio(1f)
+                            .graphicsLayer {
+                                // Flips down from its top edge, as the Windows Phone letter tiles did
+                                val local = ((clock.value - delay) / JUMP_FLIP_MS).coerceIn(0f, 1f)
+                                val eased = 1f - (1f - local) * (1f - local) * (1f - local)
+                                if (eased < 1f) {
+                                    transformOrigin = TransformOrigin(0.5f, 0f)
+                                    rotationX = -80f * (1f - eased)
+                                    cameraDistance = 12f * density
+                                    alpha = local
+                                }
+                            }
                             .then(
                                 if (has) Modifier.background(p.accent, shape)
                                 else Modifier.border(2.dp, if (p.dark) Color(0xFF2E2E2E) else Color(0xFFDDDDDD), shape)

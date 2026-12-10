@@ -290,7 +290,7 @@ private fun IconPicker(
             BasicText("choose an icon", style = textStyle(28, FontWeight.Light, p.fg))
         }
         when {
-            packs == null -> Hint("Looking for icon packs...")
+            packs == null -> MetroLoading("Looking for icon packs...")
             packs!!.isEmpty() -> Hint(
                 "No icon pack is installed. Install one from the Play Store: any icon pack made for Nova, ADW or Lawnchair works."
             )
@@ -321,7 +321,7 @@ private fun IconPicker(
                     }
                 )
                 Spacer(Modifier.height(8.dp))
-                if (names == null) Hint("Reading the icon pack...")
+                if (names == null) MetroLoading("Reading the icon pack...")
                 else Hint("${shown.size} icons" + if (app != null && query.isEmpty()) ". The pack's own icon for this app comes first." else "")
                 Spacer(Modifier.height(8.dp))
                 LazyVerticalGrid(

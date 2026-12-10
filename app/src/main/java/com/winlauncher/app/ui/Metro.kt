@@ -55,6 +55,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 
 /** A round button on a page's app bar. */
 data class BarAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
@@ -230,6 +237,49 @@ fun StatSquares(items: List<Pair<String, String>>, rounded: Boolean) {
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+    }
+}
+
+private const val DOT_TRAVEL_MS = 2300f
+private const val DOT_GAP_MS = 160f
+private const val DOTS_CYCLE_MS = 3600f
+
+/**
+ * Loading dots in the Windows Phone way: five small accent squares rush in from the left, drift
+ * slowly through the middle together, then rush out to the right, again and again. Only the
+ * canvas redraws each frame; nothing around it recomposes.
+ */
+@Composable
+fun MetroDots(modifier: Modifier = Modifier, color: Color = LocalPalette.current.accent) {
+    val transition = rememberInfiniteTransition(label = "dots")
+    val t by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = DOTS_CYCLE_MS,
+        animationSpec = infiniteRepeatable(tween(DOTS_CYCLE_MS.toInt(), easing = LinearEasing)),
+        label = "dots"
+    )
+    Canvas(modifier.fillMaxWidth().height(14.dp)) {
+        val side = 4.dp.toPx()
+        val gap = 10.dp.toPx()
+        for (i in 0 until 5) {
+            val u = (t - i * DOT_GAP_MS) / DOT_TRAVEL_MS
+            if (u <= 0f || u >= 1f) continue
+            // Fast at the edges, slow in the middle: a cubic blended with a little straight line
+            val c = u - 0.5f
+            val f = 0.5f + 2.6f * c * c * c + 0.35f * c
+            // Starts just off the left edge and ends just off the right one
+            val x = f * (size.width + 4 * gap) - 2 * gap
+            drawRect(color, topLeft = Offset(x - side / 2, (size.height - side) / 2), size = Size(side, side))
+        }
+    }
+}
+
+/** Dots with a line under them, for a page that is still loading. */
+@Composable
+fun MetroLoading(text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MetroDots()
+        Hint(text)
     }
 }
 

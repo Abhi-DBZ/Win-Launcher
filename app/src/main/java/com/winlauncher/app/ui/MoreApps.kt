@@ -346,7 +346,7 @@ fun StorageApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, o
         )
     ) { page ->
         if (page == 0) {
-            if (st == null || st.totalBytes <= 0) { Hint("Reading storage..."); return@MetroPage }
+            if (st == null || st.totalBytes <= 0) { MetroLoading("Reading storage..."); return@MetroPage }
             val used = st.totalBytes - st.freeBytes
             Row(verticalAlignment = Alignment.Bottom) {
                 Big(gbText(st.freeBytes), 72)

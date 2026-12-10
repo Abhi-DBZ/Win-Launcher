@@ -29,7 +29,11 @@
   - **Storage**: free space, memory in use, and shortcuts to free up space, apps by size and your files app. Off:
     the storage tile opens Android's storage settings.
   - **Notes**: quick notes; the newest shows on the notes tile. Off: the tile is hidden, notes are kept.
-- **Hidden apps** page lists every app: tap "hide" on any of them, or "show" on a hidden one. Search included.
+- **Hidden apps** page lists every app the way the app list does (icon on its square, letter headers), each with
+  a Windows Phone check box: tick to hide, untick to show. The hidden ones are listed first. Search included.
+- **Loading dots**: the Windows Phone dots run across while something loads (forecast, battery, storage, icon
+  packs, update check, the hidden apps list).
+- **Letter grid** in the app list flips in tile by tile, and zooms away as it closes.
 - New permissions for the clock app: set an alarm (hands "new alarm" to your clock app), exact alarms and
   notifications (the timer's "time's up", asked only when you start a timer). Quick settings reads whether Wi-Fi
   is on.

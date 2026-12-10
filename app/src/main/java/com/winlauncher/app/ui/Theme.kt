@@ -143,6 +143,7 @@ object Glyphs {
     val timer = line("M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9")
     val stopwatch = line("M5 13a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M12 13V9.5 M10 2h4 M12 2v4 M18 6l1.5-1.5")
     val trash = line("M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3")
+    val check = line("M5 12.5l4.5 4.5L19 7.5", 2.2f)
     val chip = line("M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4")
 }
 

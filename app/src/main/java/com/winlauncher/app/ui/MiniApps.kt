@@ -148,12 +148,14 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
             }
         )
     ) { page ->
+        // Refreshing a forecast already on screen: the dots run along the top
+        if (weather.loading && w != null) MetroDots()
         when {
             !weather.hasPlace -> {
                 Hint("Choose a city, or allow your approximate location, to see the forecast here.")
                 MetroButton("choose a place", state.rounded) { openSettings() }
             }
-            w == null -> Hint(if (weather.loading) "Getting the forecast..." else "No forecast yet. Tap refresh.")
+            w == null -> if (weather.loading) MetroLoading("Getting the forecast...") else Hint("No forecast yet. Tap refresh.")
             page == 0 -> {
                 BasicText(w.place.ifBlank { "weather" }.lowercase(), style = textStyle(30, FontWeight.Light, p.fg))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +190,10 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                 )
             }
             page == 1 -> {
-                if (w.hours.isEmpty()) Hint("Hourly forecast is loading. Tap refresh if it does not appear.")
+                if (w.hours.isEmpty()) {
+                    if (weather.loading) MetroLoading("Getting the hourly forecast...")
+                    else Hint("No hourly forecast yet. Tap refresh.")
+                }
                 w.hours.forEachIndexed { i, h ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BasicText(if (i == 0) "now" else isoTime(h.time, is24), style = textStyle(20, FontWeight.Light, p.fg), modifier = Modifier.width(78.dp))
@@ -245,7 +250,7 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
         )
     ) { page ->
         if (b == null) {
-            Hint("Reading the battery...")
+            MetroLoading("Reading the battery...")
             return@MetroPage
         }
         if (page == 0) {

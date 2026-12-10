@@ -137,7 +137,7 @@ swing in and out with the turnstile.
   steps, storage.
 - **live tiles**: the live tiles switch and notification access.
 - **gestures+animations**: turnstile and tilt, **double-tap to lock**.
-- **hidden apps** (every app listed: hide any, show a hidden one), **backup** (save and restore to a file), **updates**, **home app**, **about**.
+- **hidden apps** (every app listed as in the app list, with a check box to hide it), **backup** (save and restore to a file), **updates**, **home app**, **about**.
 
 **applications**: weather (place and units), photos, people, steps (daily goal), calendar, clock, music,
 notifications, quick settings, storage, notes (each with its on/off switch).

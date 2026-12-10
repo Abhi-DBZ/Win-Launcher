@@ -35,6 +35,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.winlauncher.app.core.AppRepository
+import com.winlauncher.app.core.AppItem
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.Role
 import com.winlauncher.app.core.City
 import com.winlauncher.app.core.IconPackInfo
 import com.winlauncher.app.core.LiveInfo
@@ -282,7 +288,7 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
         val packs by produceState<List<IconPackInfo>?>(null) { value = repo.installedPacks() }
         SectionTitle("Icon pack", packs?.firstOrNull { it.packageName == state.iconPack }?.label ?: "none")
         when {
-            packs == null -> Hint("Looking for icon packs...")
+            packs == null -> MetroLoading("Looking for icon packs...")
             packs!!.isEmpty() -> Hint("No icon pack installed. Any pack made for Nova, ADW or Lawnchair works.")
             else -> ChipRow(listOf("None" to "") + packs!!.map { it.label to it.packageName }, state.iconPack, state.rounded) {
                 state.iconPack = it
@@ -376,39 +382,84 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
 private fun HiddenAppsPage(state: LauncherState, repo: AppRepository) {
     val apps by repo.apps.collectAsState()
     var query by remember { mutableStateOf("") }
-    fun nameOf(key: String, label: String?) = state.customs[key]?.label?.takeIf { it.isNotBlank() } ?: label ?: "Uninstalled app"
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Hidden from the app list", if (state.hidden.isEmpty()) "none" else "${state.hidden.size}")
-        if (state.hidden.isEmpty()) Hint("No hidden apps. Pick one below to hide it.")
-        state.hidden.sortedBy { k -> nameOf(k, apps.firstOrNull { it.key == k }?.label).lowercase() }.forEach { key ->
-            val app = apps.firstOrNull { it.key == key }
-            HiddenRow(nameOf(key, app?.label) + if (app?.isMainUser == false) " (work)" else "", "show", true) { state.setHidden(key, false) }
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Hide an app")
-        SearchBox(query, "Search apps", state.rounded) { query = it }
-        val q = query.trim()
-        val shown = apps.filter { it.key !in state.hidden }
-            .map { it to nameOf(it.key, it.label) }
+    fun nameOf(app: AppItem) = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label
+    fun letterOf(name: String) = name.trim().firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' }?.toString() ?: "#"
+    Hint("Tick an app to hide it from the app list. It stays installed, keeps its tile on Start, and search still finds it.")
+    SearchBox(query, "Search apps", state.rounded) { query = it }
+    // Every app with its icon is a long page: drawn once the page has swung in, so the turnstile stays smooth
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(if (state.animations) 330L else 0L); ready = true }
+    if (!ready) { MetroLoading("Reading your apps..."); return }
+    val q = query.trim()
+    val list = remember(apps, q, state.customs.toMap()) {
+        apps.map { it to nameOf(it) }
             .filter { (_, name) -> q.isEmpty() || name.contains(q, ignoreCase = true) }
             .sortedBy { it.second.lowercase() }
-        if (shown.isEmpty()) Hint(if (q.isEmpty()) "Every app is hidden." else "No app matches.")
-        shown.forEach { (app, name) ->
-            HiddenRow(name + if (!app.isMainUser) " (work)" else "", "hide", false) { state.setHidden(app.key, true) }
+    }
+    // The hidden ones first, so they are easy to find again
+    val hidden = list.filter { it.first.key in state.hidden }
+    if (q.isEmpty()) {
+        GroupLabel(if (hidden.isEmpty()) "nothing hidden" else "hidden · ${hidden.size}")
+        if (hidden.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            hidden.forEach { (app, name) -> HideRow(app, name, true, state, repo) }
         }
-        Hint("Hidden apps stay installed and keep their tiles. Search in the app list still finds them.")
+        // Hidden apps since uninstalled: only their key is left
+        state.hidden.filter { k -> apps.none { it.key == k } }.forEach { key ->
+            ActionRow("Uninstalled app", "Hidden, but no longer on the phone. Tap to forget it.") { state.setHidden(key, false) }
+        }
+    }
+    if (list.isEmpty()) Hint("No app matches.")
+    list.groupBy { letterOf(it.second) }.forEach { (letter, group) ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(
+                Modifier.padding(top = 4.dp, bottom = 4.dp).size(48.dp).border(2.dp, LocalPalette.current.accent, shapeOf(state.rounded))
+                    .padding(start = 8.dp, bottom = 2.dp),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                BasicText(letter.lowercase(), style = textStyle(26, FontWeight.Light, LocalPalette.current.fg))
+            }
+            group.forEach { (app, name) -> HideRow(app, name, app.key in state.hidden, state, repo) }
+        }
     }
 }
 
-/** An app name with "hide" or "show" at the end. */
+/** An app as in the app list (icon on its accent square, name), with a Windows Phone check box in front. */
 @Composable
-private fun HiddenRow(name: String, action: String, hidden: Boolean, onClick: () -> Unit) {
+private fun HideRow(app: AppItem, name: String, hidden: Boolean, state: LauncherState, repo: AppRepository) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().plainClick("$action $name", onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(name, style = textStyle(20, FontWeight.Light, if (hidden) p.muted else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        BasicText(action, style = textStyle(15, FontWeight.SemiBold, p.accent))
+    val custom = state.customs[app.key]
+    val white = state.whiteIcons
+    val pack = state.iconPack
+    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, custom?.icon) { value = repo.icon(app, white, 128, pack, custom?.icon) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = hidden, interactionSource = null, indication = null, role = Role.Checkbox) { state.setHidden(app.key, it) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(26.dp)
+                .border(2.dp, if (hidden) p.accent else p.fg, shapeOf(state.rounded, 4))
+                .background(if (hidden) p.accent else Color.Transparent, shapeOf(state.rounded, 4)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (hidden) Glyph(Glyphs.check, Color.White, 18.dp)
+        }
+        Spacer(Modifier.width(16.dp))
+        Box(
+            Modifier.size(48.dp).background(custom?.tileColor?.let { Color(it) } ?: p.accent, shapeOf(state.rounded)),
+            contentAlignment = Alignment.Center
+        ) {
+            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(32.dp)) }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(name, style = textStyle(20, SemiLight, if (hidden) p.muted else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val tags = listOfNotNull(if (hidden) "hidden" else null, if (!app.isMainUser) "work" else null)
+            if (tags.isNotEmpty()) BasicText(tags.joinToString(" · "), style = textStyle(12, FontWeight.SemiBold, if (hidden) p.accent else p.muted))
+        }
     }
 }
 
@@ -431,7 +482,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
     BasicText("Win Launcher ${actions.version}", style = textStyle(22, androidx.compose.ui.text.font.FontWeight.Light, p.fg))
     when (val st = s) {
         UpdateState.Idle -> MetroButton("check for updates", state.rounded) { u.check() }
-        UpdateState.Checking -> Hint("Checking...")
+        UpdateState.Checking -> MetroLoading("Looking for a new version...")
         UpdateState.UpToDate -> {
             Hint("You have the newest version.")
             MetroButton("check again", state.rounded) { u.check() }
@@ -451,7 +502,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
             st.note?.let { Hint(it) }
             MetroButton("install", state.rounded) { u.install(st.release) }
         }
-        is UpdateState.Installing -> Hint("Android is installing the update. Win Launcher restarts when it is done.")
+        is UpdateState.Installing -> MetroLoading("Android is installing the update. Win Launcher restarts when it is done.")
         is UpdateState.Error -> {
             Hint(st.message)
             MetroButton("try again", state.rounded) { u.check() }

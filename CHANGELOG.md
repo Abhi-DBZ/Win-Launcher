@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.3.0
+
+- **Folders**: in edit mode drag one app tile onto another to make a folder, drop more apps on it to add them.
+  Tap to open; hold an app inside to take it out; the pencil renames or recolours it.
+- **People tile**: favourite contacts. Tap someone for their contact card (call, message, WhatsApp). Photos need
+  contacts access, asked once; names work without it.
+- **Icon size** on each tile's edit page: small, normal, large, larger.
+- **Live tile switch per tile**: make one tile still (no flip, no preview, no photo cycling).
+- **Hide apps** from the app list (hold an app, or on its edit page). Search still finds them; show them again
+  from personalise.
+- **"New" label** on apps installed in the last week, until you open them.
+- **Wallpaper background**: the phone's own wallpaper, live ones too, shows through the tiles.
+- **Double-tap to lock** (optional): double-tap empty space on Start to turn the screen off. Uses a device admin with
+  only the lock policy; turn it off before uninstalling.
+- **Backup and restore**: layout, folders, names, colours, people and settings to a file, and back.
+- New optional permissions: contacts (people photos) and screen lock (double-tap to lock).
+
 ## v0.2.1
 
 - Fix: Start could stop responding after going home with a gesture (the tiles' swing-in got interrupted).

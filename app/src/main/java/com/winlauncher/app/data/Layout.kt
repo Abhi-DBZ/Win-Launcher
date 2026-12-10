@@ -25,6 +25,11 @@ const val WEATHER_TILE = "w:weather"
 const val STEPS_TILE = "w:steps"
 const val STORAGE_TILE = "w:storage"
 const val PHOTOS_TILE = "w:photos"
+const val PEOPLE_TILE = "w:people"
+
+/** Folder tiles have keys "f:<number>"; what is inside is saved separately (Prefs.folders). */
+const val FOLDER_PREFIX = "f:"
+fun isFolderKey(key: String) = key.startsWith(FOLDER_PREFIX)
 
 /** Where a tile landed on the grid, in blocks. */
 data class Placed(val row: Int, val col: Int, val w: Int, val h: Int)

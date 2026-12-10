@@ -102,6 +102,9 @@ object Glyphs {
     val steps = line("M8 3c-2 0-3 3-3 6s1 4 3 4 3-1 3-4-1-6-3-6z M16 9c-2 0-3 3-3 6s1 4 3 4 3-1 3-4-1-6-3-6z")
     val photo = line("M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15 9h.01")
     val storage = line("M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0 M4 6v12a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0")
+    val folder = line("M3 6h6l2 2h10v11H3z")
+    val people = line("M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7 M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6 M16 4.5a3 3 0 0 1 0 6 M18 14c2.2 0.6 3.5 2.6 3.5 5")
+    val lock = line("M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3")
 }
 
 @Composable

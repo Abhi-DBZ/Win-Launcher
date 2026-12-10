@@ -44,6 +44,7 @@ import com.winlauncher.app.data.TileSize
 import android.Manifest
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,7 @@ import com.winlauncher.app.core.IconPackInfo
 import com.winlauncher.app.core.LiveInfo
 import com.winlauncher.app.core.WeatherRepository
 import com.winlauncher.app.data.PHOTOS_TILE
+import com.winlauncher.app.data.PEOPLE_TILE
 import com.winlauncher.app.data.STEPS_TILE
 import com.winlauncher.app.data.STORAGE_TILE
 import com.winlauncher.app.data.WEATHER_TILE
@@ -132,6 +134,7 @@ fun PersonaliseScreen(
     live: LiveInfo,
     weather: WeatherRepository,
     version: String,
+    actions: LauncherActions,
     onClose: () -> Unit,
     onPickPhoto: () -> Unit,
     onPickTilePhotos: () -> Unit,
@@ -142,7 +145,14 @@ fun PersonaliseScreen(
 ) {
     val p = LocalPalette.current
     var licenceOpen by remember { mutableStateOf(false) }
-    BackHandler { if (licenceOpen) licenceOpen = false else onClose() }
+    var hiddenOpen by remember { mutableStateOf(false) }
+    BackHandler {
+        when {
+            licenceOpen -> licenceOpen = false
+            hiddenOpen -> hiddenOpen = false
+            else -> onClose()
+        }
+    }
     // Permissions can change while this is open; resumeSignal moves after each answer, so read it to redraw
     @Suppress("UNUSED_VARIABLE") val permissionTick = state.resumeSignal
 
@@ -190,7 +200,7 @@ fun PersonaliseScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Background")
                 ChipRow(
-                    listOf("Dark" to Background.Dark, "Light" to Background.Light, "Photo" to Background.Photo),
+                    listOf("Dark" to Background.Dark, "Light" to Background.Light, "Photo" to Background.Photo, "Wallpaper" to Background.Wallpaper),
                     state.background, state.rounded
                 ) { b ->
                     if (b == Background.Photo && state.photo == null) onPickPhoto() else state.background = b
@@ -200,6 +210,7 @@ fun PersonaliseScreen(
                         Background.Dark -> "Black background, tiles in your accent colour. Black saves battery on OLED screens."
                         Background.Light -> "White background, tiles in your accent colour."
                         Background.Photo -> "Your photo shows through the tiles, as one picture across Start."
+                        Background.Wallpaper -> "Your phone's wallpaper shows through the tiles. Change it in the phone's own settings."
                     }
                 )
                 if (state.background == Background.Photo) {
@@ -251,7 +262,7 @@ fun PersonaliseScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Add a tile")
-                val extra = listOf(CLOCK_TILE, WEATHER_TILE, PHOTOS_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE).map { key ->
+                val extra = listOf(CLOCK_TILE, WEATHER_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE).map { key ->
                     val name = builtInName(key).orEmpty().lowercase()
                     (if (state.isPinned(key)) "$name (on Start)" else name) to key
                 }
@@ -261,9 +272,10 @@ fun PersonaliseScreen(
                         state.pin(key, if (key == CLOCK_TILE || key == WEATHER_TILE) TileSize.Wide else TileSize.Medium)
                         if (key == STEPS_TILE && !live.hasStepPermission()) onRequestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
                         if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) onPickTilePhotos()
+                        if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
                     }
                 }
-                Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app.")
+                Hint("Tap again to take it off Start. Apps are pinned from the app list: hold an app. For a folder, hold a tile and drag it onto another.")
                 ActionRow(
                     "Photos tile",
                     if (state.tilePhotos.isEmpty()) "Pick up to 10 pictures. The tile fades from one to the next."
@@ -291,6 +303,30 @@ fun PersonaliseScreen(
 
             WeatherSection(state, weather, onRequestPermission)
 
+            SwitchRow(
+                "Double-tap to lock",
+                "Double-tap an empty part of Start to turn the screen off. Needs the screen-lock permission. " +
+                    "After a lock like this the phone asks for your PIN once, not your fingerprint. " +
+                    "Turn this off before you uninstall Win Launcher.",
+                state.doubleTapLock, state.rounded
+            ) { actions.setLockEnabled(it) }
+
+            ActionRow(
+                "Hidden apps",
+                if (state.hidden.isEmpty()) "None. Hold an app in the list to hide it." else "${state.hidden.size} hidden. Tap to show them again."
+            ) { if (state.hidden.isNotEmpty()) hiddenOpen = true }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionTitle("Backup")
+                ActionRow("Save a backup", "Your tiles, folders, names, colours and settings, as one file you choose where to keep.") {
+                    actions.exportBackup()
+                }
+                ActionRow("Restore a backup", "Replaces the current layout and settings with the ones in the file.") {
+                    actions.importBackup()
+                }
+                Hint("Photos are not in the file: pick them again after a restore.")
+            }
+
             ActionRow(
                 "Home app",
                 if (state.isDefaultHome) "Win Launcher is your home app." else "Tap to make Win Launcher your home app.",
@@ -310,7 +346,41 @@ fun PersonaliseScreen(
             Spacer(Modifier.height(24.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
+        if (hiddenOpen) HiddenAppsPage(state, repo) { hiddenOpen = false }
         if (licenceOpen) LicencePage { licenceOpen = false }
+    }
+}
+
+/** The hidden apps; tap one to put it back in the app list. */
+@Composable
+private fun HiddenAppsPage(state: LauncherState, repo: AppRepository, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val apps by repo.apps.collectAsState()
+    val hidden = state.hidden
+    LaunchedEffect(hidden.isEmpty()) { if (hidden.isEmpty()) onClose() }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(p.bg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Row(Modifier.padding(vertical = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(
+                Modifier.offset(x = (-10).dp).size(44.dp).plainClick("Close", onClose),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { Glyph(Glyphs.back, p.fg, 24.dp) }
+            BasicText("hidden apps", style = textStyle(28, FontWeight.Light, p.fg))
+        }
+        hidden.sorted().forEach { key ->
+            val app = apps.firstOrNull { it.key == key }
+            val name = state.customs[key]?.label?.takeIf { it.isNotBlank() } ?: app?.label ?: "Uninstalled app"
+            ActionRow(name, "Tap to show it in the app list again.") { state.setHidden(key, false) }
+        }
+        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 

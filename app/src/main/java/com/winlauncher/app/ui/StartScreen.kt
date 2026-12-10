@@ -1,6 +1,16 @@
 package com.winlauncher.app.ui
 
 import android.text.format.DateFormat
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.Person
+import com.winlauncher.app.data.isFolderKey
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -124,7 +134,14 @@ sealed interface Face {
     data class Iconic(val count: Int, val from: String? = null, val text: String? = null) : Face
     /** A big number or time, then a few short lines. */
     data class Text(val big: String?, val lines: List<Line>) : Face
+    /** A folder: small icons of the apps inside, and their unread total. */
+    data class Folder(val apps: List<AppItem>, val count: Int) : Face
+    /** The people tile: favourite contacts' photos. */
+    data class People(val people: List<Person>) : Face
 }
+
+/** A tile's place on screen (root coordinates) for the wallpaper look's see-through holes. */
+private data class Hole(val rect: Rect, val delayMs: Float)
 
 data class Line(val text: String, val bold: Boolean = false, val maxLines: Int = 1)
 
@@ -142,7 +159,11 @@ data class TileModel(
     /** The user's tile colour, null for the accent (or the photo). */
     val tileColor: Color? = null,
     /** Colour of the name and the text on the tile. */
-    val textColor: Color = Color.White
+    val textColor: Color = Color.White,
+    /** Icon size, 1 = normal. */
+    val iconScale: Float = 1f,
+    /** The user turned this tile's live updates off: no flip, no photo cycling. */
+    val still: Boolean = false
 )
 
 /** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
@@ -169,7 +190,9 @@ fun StartScreen(
     onTileLaunch: (TileModel, outTotalMs: Float) -> Unit,
     onOpenApps: () -> Unit,
     onOpenPersonalise: () -> Unit,
-    onOpenHomeSettings: () -> Unit
+    onOpenHomeSettings: () -> Unit,
+    /** Double-tap on empty space (locks the phone when that is turned on). */
+    onDoubleTapEmpty: () -> Unit
 ) {
     val p = LocalPalette.current
     val context = LocalContext.current
@@ -181,7 +204,7 @@ fun StartScreen(
 
     // Tiles whose app is gone (or not loaded yet) stay saved but are not drawn
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
-        buildModel(t, byKey, repo, live, weather, counts, latest, now, is24, state.liveTiles)
+        buildModel(t, byKey, repo, live, weather, counts, latest, now, is24, state.liveTiles, state.folders, state.people)
             ?.let { withCustom(it, state.customs[t.key]) }
             ?.let { i to it }
     }
@@ -214,8 +237,36 @@ fun StartScreen(
 
     val photo = if (state.background == com.winlauncher.app.data.Background.Photo) state.photo else null
     val screen = LocalScreenSize.current
+    val wallpaper = state.background == com.winlauncher.app.data.Background.Wallpaper
+    // Where each tile is, so the wallpaper look can leave the tiles see-through
+    val holes = remember { mutableStateMapOf<Long, Hole>() }
+    val origin = remember { mutableStateOf(Offset.Zero) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { origin.value = it.positionInRoot() }
+            .drawBehind {
+                if (!wallpaper) return@drawBehind
+                // Black page with a hole per tile: the phone's wallpaper shows only through the tiles
+                val o = origin.value
+                val radius = CornerRadius(if (state.rounded) 10.dp.toPx() else 0f)
+                val path = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    addRect(Rect(Offset.Zero, size))
+                    holes.values.forEach { h -> addRoundRect(RoundRect(h.rect.translate(-o), radius)) }
+                }
+                drawPath(path, p.bg)
+                // A tile swinging away closes its hole as it goes
+                holes.values.forEach { h ->
+                    val a = turnstileProgress(state, h.delayMs)
+                    if (a > 0f) {
+                        val r = h.rect.translate(-o)
+                        drawRoundRect(p.bg, r.topLeft, r.size, radius, alpha = a)
+                    }
+                }
+            }
+    ) {
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat()
         val margin = with(density) { 12.dp.toPx() }
@@ -224,30 +275,51 @@ fun StartScreen(
         val step = unit + gap
         val gridHeight = with(density) { max(0f, packed.rows * step - gap).toDp() }
 
-        Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = state.phase == Phase.Idle)) {
+        /**
+         * The tile a drop at [center] would make a folder with: the dragged tile's middle must be in
+         * the middle half of an app or folder tile. Built-in tiles take no part.
+         */
+        fun folderTargetFor(dragId: Long, center: Offset): Long? {
+            val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
+            if (target < 0 || target >= models.size) return null
+            val tm = models[target].second
+            if (tm.tile.id == dragId) return null
+            val dragKey = state.tiles.firstOrNull { it.id == dragId }?.key ?: return null
+            if (isFolderKey(dragKey) || dragKey.startsWith("w:") || tm.tile.key.startsWith("w:")) return null
+            val pl = packed.placed[target]
+            val tx = margin + pl.col * step
+            val ty = pl.row * step
+            val tw = pl.w * unit + (pl.w - 1) * gap
+            val th = pl.h * unit + (pl.h - 1) * gap
+            val inX = center.x >= tx + tw * 0.25f && center.x <= tx + tw * 0.75f
+            val inY = center.y >= ty + th * 0.25f && center.y <= ty + th * 0.75f
+            return if (inX && inY) tm.tile.id else null
+        }
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                // Taps that reach here hit empty space (tiles and buttons take their own)
+                .pointerInput(state.doubleTapLock, state.editingId != null) {
+                    detectTapGestures(
+                        onDoubleTap = if (state.doubleTapLock && state.editingId == null) ({ _: Offset -> onDoubleTapEmpty() }) else null,
+                        onTap = { if (state.editingId != null) state.editingId = null }
+                    )
+                }
+                .verticalScroll(scroll, enabled = state.phase == Phase.Idle)
+        ) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Spacer(Modifier.height(28.dp))
             if (!state.isDefaultHome) {
                 DefaultHomeCard(state.rounded, onOpenHomeSettings)
                 Spacer(Modifier.height(16.dp))
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(gridHeight)
-                    .pointerInput(state.editingId != null, packed, step) {
-                        // A tap on empty space ends edit mode
-                        detectTapGestures { o ->
-                            if (state.editingId != null &&
-                                TileLayout.indexAt(packed, o.y / step, (o.x - margin) / step) < 0
-                            ) state.editingId = null
-                        }
-                    }
-            ) {
+            Box(Modifier.fillMaxWidth().height(gridHeight)) {
                 models.forEachIndexed { vi, (stateIndex, m) ->
                     val placed = packed.placed[vi]
                     val x = margin + placed.col * step
                     val y = placed.row * step
+                    val delayMs = if (m.tile.id == state.launchId) maxDelay + 90f else delays[vi]
                     key(m.tile.id) {
                         TileView(
                             m = m,
@@ -255,7 +327,7 @@ fun StartScreen(
                             x = x, y = y,
                             wPx = placed.w * unit + (placed.w - 1) * gap,
                             hPx = placed.h * unit + (placed.h - 1) * gap,
-                            delayMs = if (m.tile.id == state.launchId) maxDelay + 90f else delays[vi],
+                            delayMs = delayMs,
                             state = state,
                             repo = repo,
                             photo = photo,
@@ -267,14 +339,26 @@ fun StartScreen(
                                 else if (state.phase == Phase.Idle) onTileLaunch(m, outTotal)
                             },
                             onLongPress = { if (state.phase == Phase.Idle) state.editingId = m.tile.id },
+                            onDragMove = { center -> state.folderTarget = folderTargetFor(m.tile.id, center) },
                             onDrop = { center ->
-                                val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
-                                val to = when {
-                                    target >= 0 -> models[target].first
-                                    center.y >= packed.rows * step -> models.last().first
-                                    else -> -1
+                                state.folderTarget = null
+                                val folderWith = folderTargetFor(m.tile.id, center)
+                                if (folderWith != null) {
+                                    state.dropIntoFolder(m.tile.id, folderWith)
+                                } else {
+                                    val target = TileLayout.indexAt(packed, center.y / step, (center.x - margin) / step)
+                                    val to = when {
+                                        target >= 0 -> models[target].first
+                                        center.y >= packed.rows * step -> models.last().first
+                                        else -> -1
+                                    }
+                                    if (to >= 0) state.move(stateIndex, to)
                                 }
-                                if (to >= 0) state.move(stateIndex, to)
+                            },
+                            onBounds = { r ->
+                                val id = m.tile.id
+                                if (r == null) holes.remove(id)
+                                else { val h = Hole(r, delayMs); if (holes[id] != h) holes[id] = h }
                             }
                         )
                     }
@@ -337,7 +421,9 @@ private fun TileView(
     active: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
-    onDrop: (Offset) -> Unit
+    onDragMove: (Offset) -> Unit,
+    onDrop: (Offset) -> Unit,
+    onBounds: (Rect?) -> Unit
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -349,6 +435,9 @@ private fun TileView(
     val tapNow by rememberUpdatedState(onTap)
     val longPressNow by rememberUpdatedState(onLongPress)
     val dropNow by rememberUpdatedState(onDrop)
+    val dragMoveNow by rememberUpdatedState(onDragMove)
+    val boundsNow by rememberUpdatedState(onBounds)
+    DisposableEffect(Unit) { onDispose { boundsNow(null) } }
     val targetNow by rememberUpdatedState(target)
     val originNow by rememberUpdatedState(Offset(x + wPx / 2f, y + hPx / 2f))
 
@@ -389,7 +478,11 @@ private fun TileView(
             .offset { if (dragging) target + drag.round() else pos.value }
             .size(wDp, hDp)
             .zIndex(if (dragging) 10f else if (selected) 5f else 0f)
-            .onGloballyPositioned { rootPos.value = it.positionInRoot() }
+            .onGloballyPositioned {
+                val pos = it.positionInRoot()
+                rootPos.value = pos
+                boundsNow(Rect(pos, Size(it.size.width.toFloat(), it.size.height.toFloat())))
+            }
             .graphicsLayer {
                 val prog = turnstileProgress(state, delayMs)
                 if (prog > 0f) {
@@ -423,7 +516,11 @@ private fun TileView(
                 if (!editing) return@pointerInput
                 detectDragGestures(
                     onDragStart = { dragging = true; state.editingId = m.tile.id },
-                    onDrag = { change, amount -> change.consume(); drag += amount },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        drag += amount
+                        dragMoveNow(originNow + drag)
+                    },
                     onDragEnd = {
                         val dropped = targetNow + drag.round()
                         scope.launch { pos.snapTo(dropped) }
@@ -431,7 +528,7 @@ private fun TileView(
                         drag = Offset.Zero
                         dragging = false
                     },
-                    onDragCancel = { drag = Offset.Zero; dragging = false }
+                    onDragCancel = { drag = Offset.Zero; dragging = false; state.folderTarget = null }
                 )
             }
     ) {
@@ -457,18 +554,28 @@ private fun TileView(
                 if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
                     PhotoCycle(
                         state.tilePhotos, m, shape, small,
-                        cycle = state.liveTiles && active,
+                        cycle = state.liveTiles && active && !m.still,
                         zoom = state.animations && state.photoMotion && active,
                         seed = m.tile.id
                     )
                 } else {
                     val showBack = flip > 90f && m.back != null && !small
-                    val face = if (small) Face.Iconic((m.front as? Face.Iconic)?.count ?: 0) else if (showBack) m.back!! else m.front
+                    val front = m.front
+                    val face = when {
+                        small && (front is Face.Folder || front is Face.People) -> front
+                        small -> Face.Iconic((front as? Face.Iconic)?.count ?: 0)
+                        showBack -> m.back!!
+                        else -> front
+                    }
                     Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
-                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos)
+                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo)
                     }
                 }
             }
+        }
+        if (state.folderTarget == m.tile.id) {
+            // Let go here to make a folder
+            Box(Modifier.fillMaxSize().border(3.dp, LocalPalette.current.fg, shape))
         }
         if (selected) {
             val btn = min(36f, min(wDp.value, hDp.value) / 2.3f).dp
@@ -569,12 +676,17 @@ private fun FaceView(
     shape: androidx.compose.ui.graphics.Shape,
     photo: ImageBitmap?,
     screen: IntSize,
-    rootPos: State<Offset>
+    rootPos: State<Offset>,
+    state: LauncherState,
+    repo: AppRepository
 ) {
     val p = LocalPalette.current
     val ink = m.textColor
     val bgModifier = if (m.tileColor != null) {
         Modifier.background(m.tileColor)
+    } else if (state.background == com.winlauncher.app.data.Background.Wallpaper) {
+        // The wallpaper shows through; a light shade keeps white text readable
+        Modifier.background(Color.Black.copy(alpha = 0.16f))
     } else if (photo != null && screen.width > 0) {
         Modifier.drawBehind {
             // One picture across all of Start: each tile shows its own slice of it
@@ -596,7 +708,8 @@ private fun FaceView(
             is Face.Iconic -> {
                 val hasPreview = !small && face.from != null
                 val wide = wDp > hDp * 1.5f
-                val iconDp = if (small) wDp * 0.46f else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)
+                val iconDp = ((if (small) wDp * 0.46f else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
+                    .coerceAtMost(min(wDp, hDp) * 0.8f)
                 val iconAlign = when {
                     hasPreview && wide -> Alignment.CenterStart
                     hasPreview -> Alignment.TopCenter
@@ -640,6 +753,8 @@ private fun FaceView(
                     }
                 }
             }
+            is Face.Folder -> FolderFace(face, m.tile.size, small, ink, state, repo)
+            is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
             is Face.Text -> {
                 val lineSize = if (hDp > 150f) 14 else 12
                 Column(
@@ -673,6 +788,89 @@ private fun FaceView(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
             )
+        }
+    }
+}
+
+/** Grid size of a folder or people tile by tile size: columns to rows. */
+private fun mosaicGrid(size: TileSize): Pair<Int, Int> = when (size) {
+    TileSize.Small, TileSize.Medium -> 2 to 2
+    TileSize.Wide -> 4 to 2
+    TileSize.Large -> 3 to 3
+}
+
+@Composable
+private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: Color, state: LauncherState, repo: AppRepository) {
+    val (cols, rows) = mosaicGrid(size)
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = if (small) 6.dp else 24.dp)
+        ) {
+            for (r in 0 until rows) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    for (c in 0 until cols) {
+                        val app = face.apps.getOrNull(r * cols + c)
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (app != null) MiniAppIcon(app, state, repo, min(maxWidth.value, maxHeight.value).dp * 0.66f)
+                        }
+                    }
+                }
+            }
+        }
+        if (face.count > 0 && !small) {
+            BasicText(
+                if (face.count > 99) "99+" else face.count.toString(),
+                style = textStyle(13, FontWeight.SemiBold, ink),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 9.dp, bottom = 6.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniAppIcon(app: AppItem, state: LauncherState, repo: AppRepository, size: androidx.compose.ui.unit.Dp) {
+    val white = state.whiteIcons
+    val pack = state.iconPack
+    val spec = state.customs[app.key]?.icon
+    val bmp by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 96, pack, spec) }
+    bmp?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }
+}
+
+@Composable
+private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: LauncherState, repo: AppRepository) {
+    if (face.people.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(10.dp)) {
+            Glyph(Glyphs.people, ink, 30.dp)
+            Spacer(Modifier.height(6.dp))
+            BasicText("Tap to add people", style = textStyle(12, color = ink), maxLines = 2)
+        }
+        return
+    }
+    val (cols, rows) = mosaicGrid(size)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (r in 0 until rows) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (c in 0 until cols) {
+                    // Fewer people than squares: they repeat, as on the old people tile
+                    val person = face.people[(r * cols + c) % face.people.size]
+                    Box(Modifier.weight(1f).fillMaxSize()) { PersonSquare(person, ink, state, repo) }
+                }
+            }
+        }
+    }
+}
+
+/** A contact's photo, or their initials when there is no photo (or no contacts access). */
+@Composable
+fun PersonSquare(person: Person, ink: Color, state: LauncherState, repo: AppRepository) {
+    val photo by produceState<ImageBitmap?>(null, person.lookup, state.resumeSignal) { value = repo.contactPhoto(person.lookup) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+        val ph = photo
+        if (ph != null) {
+            Image(ph, contentDescription = person.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            val initials = person.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+            BasicText(initials.ifBlank { "?" }, style = textStyle(18, FontWeight.Light, ink))
         }
     }
 }
@@ -720,11 +918,25 @@ private fun weatherGlyph(code: Int?): ImageVector = when (code ?: -1) {
 /** Applies the user's name, icon and colours for this tile. */
 private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
     if (c == null) return m
+    // Live tile off: no flip, and no message preview (the unread count stays)
+    val liveOff = c.live == false
+    val front = m.front
     return m.copy(
         label = c.label?.takeIf { it.isNotBlank() } ?: m.label,
         iconSpec = c.icon,
         tileColor = c.tileColor?.let { Color(it) },
-        textColor = c.labelColor?.let { Color(it) } ?: Color.White
+        textColor = c.labelColor?.let { Color(it) } ?: Color.White,
+        iconScale = c.iconScale ?: 1f,
+        still = liveOff,
+        back = if (liveOff) null else m.back,
+        // A still folder or people tile shows its plain icon instead of the little pictures
+        front = when {
+            !liveOff -> front
+            front is Face.Iconic -> Face.Iconic(front.count)
+            front is Face.Folder -> Face.Iconic(front.count)
+            front is Face.People -> Face.Iconic(0)
+            else -> front
+        }
     )
 }
 
@@ -738,8 +950,16 @@ private fun buildModel(
     latest: Map<String, LatestNote>,
     now: Long,
     is24: Boolean,
-    liveOn: Boolean
+    liveOn: Boolean,
+    folders: Map<String, List<String>>,
+    people: List<Person>
 ): TileModel? {
+    if (isFolderKey(t.key)) {
+        val inside = folders[t.key].orEmpty().mapNotNull { byKey[it] }
+        if (inside.isEmpty()) return null
+        val count = if (liveOn) inside.filter { it.isMainUser }.sumOf { counts[it.packageName] ?: 0 } else 0
+        return TileModel(t, null, "Folder", Face.Folder(inside, count), null, Glyphs.folder)
+    }
     val timePattern = if (is24) "H:mm" else "h:mm"
     val alarm = live.nextAlarmMs
     val alarmFace = alarm?.let { Face.Text(fmt(timePattern, it), listOf(Line("Next alarm", true), Line(dayLabel(it, now)))) }
@@ -791,6 +1011,7 @@ private fun buildModel(
             }
             return TileModel(t, null, "Steps", front, back, Glyphs.steps)
         }
+        PEOPLE_TILE -> return TileModel(t, null, "People", Face.People(people), null, Glyphs.people)
         PHOTOS_TILE -> return TileModel(
             t, null, "Photos",
             front = Face.Text(null, listOf(Line("Photos", true), Line("Tap to pick a few pictures", maxLines = 2))),

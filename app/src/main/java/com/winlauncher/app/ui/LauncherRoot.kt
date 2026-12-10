@@ -32,6 +32,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Phase
+import com.winlauncher.app.data.Background
+import com.winlauncher.app.data.Person
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.key
 import kotlinx.coroutines.delay
@@ -50,6 +53,16 @@ interface LauncherActions {
     fun openHomeSettings()
     fun openUrl(url: String)
     fun setDarkBars(dark: Boolean)
+    /** Adds a favourite contact to the people tile (contact picker). */
+    fun pickPerson()
+    fun openPerson(person: Person)
+    fun exportBackup()
+    fun importBackup()
+    /** Turns double-tap-to-lock on (asks for the screen-lock admin) or off (gives it back). */
+    fun setLockEnabled(enabled: Boolean)
+    fun lockScreen()
+    /** Shows the phone's wallpaper behind the launcher window, or a solid colour. */
+    fun setShowWallpaper(show: Boolean)
     val version: String
 }
 
@@ -63,11 +76,14 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     val apps by repo.apps.collectAsState()
     // Keeps the edit page drawn while it fades out
     val lastEditKey = remember { mutableStateOf<String?>(null) }
+    val lastFolder = remember { mutableStateOf<String?>(null) }
 
     // Registered first, so the screens' own back handlers (jump grid, personalise) win
     BackHandler {
         when {
             state.editKey != null -> state.editKey = null
+            state.openFolder != null -> state.openFolder = null
+            state.peopleOpen -> state.peopleOpen = false
             state.personaliseOpen -> state.personaliseOpen = false
             state.editingId != null -> state.editingId = null
             pager.currentPage == 1 -> scope.launch { pager.animateScrollToPage(0) }
@@ -76,6 +92,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     }
 
     LaunchedEffect(palette.dark) { actions.setDarkBars(palette.dark) }
+    val wallpaper = state.background == Background.Wallpaper
+    LaunchedEffect(wallpaper) { actions.setShowWallpaper(wallpaper) }
 
     // Home pressed while already home: close everything and go to the top of Start
     LaunchedEffect(state.homeSignal) {
@@ -83,6 +101,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.personaliseOpen = false
         state.editKey = null
         state.editingId = null
+        state.openFolder = null
+        state.peopleOpen = false
         if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
     }
 
@@ -124,12 +144,13 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     }
 
     CompositionLocalProvider(LocalPalette provides palette) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
+        // Wallpaper mode: the window is see-through and Start paints black around its tiles itself
+        BoxWithConstraints(Modifier.fillMaxSize().background(if (wallpaper) Color.Transparent else palette.bg)) {
             val screen = IntSize(constraints.maxWidth, constraints.maxHeight)
             CompositionLocalProvider(LocalScreenSize provides screen) {
                 HorizontalPager(
                     state = pager,
-                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle,
+                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.openFolder == null && !state.peopleOpen,
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
@@ -138,7 +159,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             state = state,
                             // Live tiles and photos move only while Start is really on screen
                             active = state.visible && state.onboarded && pager.currentPage == 0 &&
-                                !state.personaliseOpen && state.editKey == null,
+                                !state.personaliseOpen && state.editKey == null &&
+                                state.openFolder == null && !state.peopleOpen,
                             repo = repo,
                             live = live,
                             weather = weather,
@@ -147,7 +169,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             onTileLaunch = ::launchTile,
                             onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
                             onOpenPersonalise = { state.editingId = null; state.personaliseOpen = true },
-                            onOpenHomeSettings = actions::openHomeSettings
+                            onOpenHomeSettings = actions::openHomeSettings,
+                            onDoubleTapEmpty = actions::lockScreen
                         )
                     } else {
                         AppListScreen(
@@ -161,6 +184,25 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         )
                     }
                 }
+                // An open folder, and the people tile opened
+                val folder = state.openFolder
+                AnimatedVisibility(visible = folder != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+                    val key = folder ?: lastFolder.value
+                    if (key != null) {
+                        FolderScreen(state, repo, key, apps, onOpenApp = actions::openApp, onClose = { state.openFolder = null })
+                    }
+                }
+                SideEffect { if (folder != null) lastFolder.value = folder }
+                AnimatedVisibility(visible = state.peopleOpen, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+                    PeopleScreen(
+                        state = state,
+                        repo = repo,
+                        onOpenPerson = actions::openPerson,
+                        onAdd = actions::pickPerson,
+                        onAllowPhotos = { actions.requestPermission(android.Manifest.permission.READ_CONTACTS) },
+                        onClose = { state.peopleOpen = false }
+                    )
+                }
                 AnimatedVisibility(
                     visible = state.personaliseOpen,
                     enter = slideInVertically { it / 10 } + fadeIn(),
@@ -172,6 +214,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         live = live,
                         weather = weather,
                         version = actions.version,
+                        actions = actions,
                         onClose = { state.personaliseOpen = false },
                         onPickPhoto = actions::pickPhoto,
                         onPickTilePhotos = actions::pickTilePhotos,

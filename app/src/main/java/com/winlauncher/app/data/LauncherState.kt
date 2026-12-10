@@ -82,6 +82,44 @@ class LauncherState(private val prefs: Prefs) {
     val tiles = mutableStateListOf<Tile>().apply { addAll(prefs.tiles) }
     val seeded: Boolean get() = prefs.seeded
 
+    /** Folder key -> app keys inside. */
+    val folders = mutableStateMapOf<String, List<String>>().apply { putAll(prefs.folders) }
+
+    /** Apps left out of the app list. */
+    var hidden by mutableStateOf(prefs.hidden)
+        private set
+
+    fun setHidden(key: String, hide: Boolean) {
+        hidden = if (hide) hidden + key else hidden - key
+        prefs.hidden = hidden
+    }
+
+    /** Recently installed packages opened from the launcher (no more "new" label). */
+    var opened by mutableStateOf(prefs.opened)
+        private set
+
+    fun markOpened(packageName: String) {
+        if (packageName in opened) return
+        opened = opened + packageName
+        prefs.opened = opened
+    }
+
+    val people = mutableStateListOf<Person>().apply { addAll(prefs.people) }
+
+    fun addPerson(p: Person) {
+        if (people.any { it.lookup == p.lookup }) return
+        people.add(p); prefs.people = people.toList()
+    }
+
+    fun removePerson(lookup: String) {
+        if (people.removeAll { it.lookup == lookup }) prefs.people = people.toList()
+    }
+
+    private val _doubleTapLock = mutableStateOf(prefs.doubleTapLock)
+    var doubleTapLock: Boolean
+        get() = _doubleTapLock.value
+        set(v) { _doubleTapLock.value = v; prefs.doubleTapLock = v }
+
     // Saved as false at once on a new install, so leaving mid-guide does not skip it next time
     private val _onboarded = mutableStateOf(prefs.onboarded).also { if (!it.value) prefs.onboarded = false }
     /** False while the first-run guide should show. */
@@ -94,6 +132,11 @@ class LauncherState(private val prefs: Prefs) {
     var personaliseOpen by mutableStateOf(false)
     /** Key of the app or tile whose edit page is open. */
     var editKey by mutableStateOf<String?>(null)
+    /** Key of the folder whose contents are open. */
+    var openFolder by mutableStateOf<String?>(null)
+    var peopleOpen by mutableStateOf(false)
+    /** While dragging in edit mode: the tile a drop would make a folder with. */
+    var folderTarget by mutableStateOf<Long?>(null)
     var phase by mutableStateOf(Phase.Idle)
     var launchId by mutableStateOf<Long?>(null)
     val turnstile = Animatable(0f)
@@ -116,7 +159,8 @@ class LauncherState(private val prefs: Prefs) {
         tiles.clear(); tiles.addAll(defaults); save()
     }
 
-    fun isPinned(key: String) = tiles.any { it.key == key }
+    /** On Start as a tile, or inside a folder. */
+    fun isPinned(key: String) = tiles.any { it.key == key } || folders.values.any { key in it }
 
     fun pin(key: String, size: TileSize = TileSize.Medium) {
         if (isPinned(key)) return
@@ -124,14 +168,77 @@ class LauncherState(private val prefs: Prefs) {
     }
 
     fun unpinKey(key: String) {
-        if (tiles.removeAll { it.key == key }) save()
+        val removed = tiles.removeAll { it.key == key }
+        folders.filterValues { key in it }.keys.forEach { f -> takeOutOfFolder(f, key, putOnStart = false) }
+        if (removed) save()
     }
 
+    /** Unpinning a folder puts what was inside back on Start, where the folder was. */
     fun unpin(id: Long) {
-        tiles.removeAll { it.id == id }
+        val i = tiles.indexOfFirst { it.id == id }
+        if (i < 0) return
+        val t = tiles.removeAt(i)
+        if (isFolderKey(t.key)) {
+            val inside = folders.remove(t.key).orEmpty()
+            inside.filter { k -> tiles.none { it.key == k } }.forEachIndexed { n, k ->
+                tiles.add((i + n).coerceAtMost(tiles.size), Tile(nextId() + n, k, TileSize.Medium))
+            }
+            customs.remove(t.key)
+            saveFolders(); prefs.customs = customs.toMap()
+        }
         if (editingId == id) editingId = null
         save()
     }
+
+    /**
+     * Drops tile [dragId] on tile [targetId]: onto a folder it goes inside; onto an app it makes a
+     * new folder of the two, where the target was. Folders do not go inside folders.
+     */
+    fun dropIntoFolder(dragId: Long, targetId: Long) {
+        val drag = tiles.firstOrNull { it.id == dragId } ?: return
+        val ti = tiles.indexOfFirst { it.id == targetId }
+        if (ti < 0 || dragId == targetId || isFolderKey(drag.key) || drag.key.startsWith("w:")) return
+        val target = tiles[ti]
+        if (isFolderKey(target.key)) {
+            folders[target.key] = (folders[target.key].orEmpty() - drag.key) + drag.key
+        } else {
+            if (target.key.startsWith("w:")) return
+            val key = FOLDER_PREFIX + nextId()
+            folders[key] = listOf(target.key, drag.key)
+            tiles[ti] = Tile(target.id, key, if (target.size == TileSize.Small) TileSize.Medium else target.size)
+        }
+        tiles.removeAll { it.id == dragId }
+        if (editingId == dragId) editingId = targetId
+        saveFolders(); save()
+    }
+
+    /**
+     * Takes [key] out of folder [folder]; with [putOnStart] it becomes a tile right after the
+     * folder. A folder left with one app turns back into that app's tile.
+     */
+    fun takeOutOfFolder(folder: String, key: String, putOnStart: Boolean = true) {
+        val left = folders[folder].orEmpty() - key
+        val fi = tiles.indexOfFirst { it.key == folder }
+        if (putOnStart && tiles.none { it.key == key }) {
+            tiles.add(if (fi < 0) tiles.size else fi + 1, Tile(nextId(), key, TileSize.Medium))
+        }
+        if (left.size <= 1) {
+            folders.remove(folder)
+            customs.remove(folder); prefs.customs = customs.toMap()
+            val at = tiles.indexOfFirst { it.key == folder }
+            if (at >= 0) {
+                val last = left.firstOrNull()
+                if (last != null && tiles.none { it.key == last }) tiles[at] = Tile(tiles[at].id, last, tiles[at].size)
+                else tiles.removeAt(at)
+            }
+            if (openFolder == folder) openFolder = null
+        } else {
+            folders[folder] = left
+        }
+        saveFolders(); save()
+    }
+
+    private fun saveFolders() { prefs.folders = folders.toMap() }
 
     fun resize(id: Long) {
         val i = tiles.indexOfFirst { it.id == id }

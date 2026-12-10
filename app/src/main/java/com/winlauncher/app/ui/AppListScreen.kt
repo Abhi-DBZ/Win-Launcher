@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.core.AppRepository
+import com.winlauncher.app.data.Background
 import com.winlauncher.app.data.LauncherState
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -71,6 +72,9 @@ import java.text.Normalizer
 import java.util.Locale
 
 private const val JUMP_LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/** Apps installed this recently, and not opened yet, carry a "new" label. */
+private const val NEW_FOR_MS = 7L * 24 * 60 * 60 * 1000
 
 private fun letterOf(label: String): String {
     val first = label.firstOrNull { !it.isWhitespace() } ?: return "#"
@@ -128,9 +132,13 @@ fun AppListScreen(
         val collator = Collator.getInstance()
         apps.sortedWith { a, b -> collator.compare(nameOf(a), nameOf(b)) }
     }
-    val filtered = remember(sorted, q) {
-        if (q.isEmpty()) sorted else sorted.filter { matches(nameOf(it), q) || matches(it.label, q) }
+    // Hidden apps are left out of the list; a search still finds them
+    val hidden = state.hidden
+    val filtered = remember(sorted, q, hidden) {
+        if (q.isEmpty()) sorted.filter { it.key !in hidden } else sorted.filter { matches(nameOf(it), q) || matches(it.label, q) }
     }
+    val now = remember(apps, active) { System.currentTimeMillis() }
+    val opened = state.opened
     val groups = remember(filtered) {
         val map = LinkedHashMap<String, MutableList<AppItem>>()
         filtered.forEach { map.getOrPut(letterOf(nameOf(it))) { mutableListOf() }.add(it) }
@@ -142,7 +150,8 @@ fun AppListScreen(
         groups.associate { (letter, list) -> (letter to i).also { i += 1 + list.size } }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Over the phone's wallpaper the list gets its own solid page
+    Box(Modifier.fillMaxSize().then(if (state.background == Background.Wallpaper) Modifier.background(p.bg) else Modifier)) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(
@@ -204,6 +213,8 @@ fun AppListScreen(
                             repo = repo,
                             state = state,
                             menuOpen = menuFor == app.key,
+                            isNew = app.installedAt > 0 && now - app.installedAt < NEW_FOR_MS && app.packageName !in opened,
+                            isHidden = app.key in hidden,
                             onTap = { if (menuFor != null) menuFor = null else onLaunch(app) },
                             onLongPress = { menuFor = app.key },
                             onPin = {
@@ -211,6 +222,7 @@ fun AppListScreen(
                                 menuFor = null
                             },
                             onEdit = { menuFor = null; state.editKey = app.key },
+                            onHide = { state.setHidden(app.key, app.key !in hidden); menuFor = null },
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
                             onUninstall = { menuFor = null; repo.uninstall(app) }
                         )
@@ -256,10 +268,13 @@ private fun AppRow(
     repo: AppRepository,
     state: LauncherState,
     menuOpen: Boolean,
+    isNew: Boolean,
+    isHidden: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     onPin: () -> Unit,
     onEdit: () -> Unit,
+    onHide: () -> Unit,
     onInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
@@ -302,11 +317,20 @@ private fun AppRow(
                 Spacer(Modifier.width(8.dp))
                 BasicText("work", style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
+            if (isNew) {
+                Spacer(Modifier.width(8.dp))
+                BasicText("new", style = textStyle(12, FontWeight.SemiBold, p.accent))
+            }
+            if (isHidden) {
+                Spacer(Modifier.width(8.dp))
+                BasicText("hidden", style = textStyle(12, FontWeight.SemiBold, p.muted))
+            }
         }
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
                 MenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
                 MenuItem("edit name, icon and colours", onEdit)
+                MenuItem(if (isHidden) "show in app list" else "hide from app list", onHide)
                 MenuItem("app info", onInfo)
                 if (app.isMainUser) MenuItem("uninstall", onUninstall)
             }

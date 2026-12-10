@@ -4,7 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Background { Dark, Light, Photo }
+/** Wallpaper: the phone's own wallpaper (live ones too) shows through the tiles. */
+enum class Background { Dark, Light, Photo, Wallpaper }
 
 /**
  * The user's own look for one app or built-in tile; null fields keep the default.
@@ -14,10 +15,18 @@ data class AppCustom(
     val label: String? = null,
     val icon: String? = null,
     val tileColor: Int? = null,
-    val labelColor: Int? = null
+    val labelColor: Int? = null,
+    /** Icon size on the tile, 1 = normal. */
+    val iconScale: Float? = null,
+    /** False: this tile never flips and shows no message preview. Null = live. */
+    val live: Boolean? = null
 ) {
-    val isEmpty: Boolean get() = label == null && icon == null && tileColor == null && labelColor == null
+    val isEmpty: Boolean
+        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null
 }
+
+/** A favourite contact on the people tile. [lookup] is the contact's lookup URI. */
+data class Person(val lookup: String, val name: String)
 
 /** Saved settings and the Start layout. Written only when something changes. */
 class Prefs(context: Context) {
@@ -76,6 +85,30 @@ class Prefs(context: Context) {
         get() = parseTiles(sp.getString("tiles", null))
         set(v) = sp.edit().putString("tiles", tilesJson(v)).apply()
 
+    /** Apps (by key) left out of the app list. */
+    var hidden: Set<String>
+        get() = sp.getStringSet("hidden", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("hidden", v.toSet()).apply()
+
+    /** Recently installed packages already opened from the launcher, so they lose the "new" label. */
+    var opened: Set<String>
+        get() = sp.getStringSet("opened", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("opened", v.toSet()).apply()
+
+    /** Folder key -> app keys inside, in order. */
+    var folders: Map<String, List<String>>
+        get() = parseFolders(sp.getString("folders", null))
+        set(v) = sp.edit().putString("folders", foldersJson(v)).apply()
+
+    var people: List<Person>
+        get() = parsePeople(sp.getString("people", null))
+        set(v) = sp.edit().putString("people", peopleJson(v)).apply()
+
+    /** Double-tap empty space on Start to lock the phone (needs the device admin switch). */
+    var doubleTapLock: Boolean
+        get() = sp.getBoolean("double_tap_lock", false)
+        set(v) = sp.edit().putBoolean("double_tap_lock", v).apply()
+
     companion object {
         const val DEFAULT_ACCENT = 0xFF0050EF.toInt()
 
@@ -96,6 +129,8 @@ class Prefs(context: Context) {
                 c.icon?.let { j.put("icon", it) }
                 c.tileColor?.let { j.put("tileColor", it) }
                 c.labelColor?.let { j.put("labelColor", it) }
+                c.iconScale?.let { j.put("iconScale", it.toDouble()) }
+                c.live?.let { j.put("live", it) }
                 o.put(key, j)
             }
             return o.toString()
@@ -111,10 +146,47 @@ class Prefs(context: Context) {
                         label = if (j.has("label")) j.getString("label") else null,
                         icon = if (j.has("icon")) j.getString("icon") else null,
                         tileColor = if (j.has("tileColor")) j.getInt("tileColor") else null,
-                        labelColor = if (j.has("labelColor")) j.getInt("labelColor") else null
+                        labelColor = if (j.has("labelColor")) j.getInt("labelColor") else null,
+                        iconScale = if (j.has("iconScale")) j.getDouble("iconScale").toFloat() else null,
+                        live = if (j.has("live")) j.getBoolean("live") else null
                     )
                 }
             }.getOrDefault(emptyMap())
+        }
+
+        fun foldersJson(map: Map<String, List<String>>): String {
+            val o = JSONObject()
+            map.forEach { (key, keys) -> o.put(key, JSONArray(keys)) }
+            return o.toString()
+        }
+
+        fun parseFolders(json: String?): Map<String, List<String>> {
+            if (json.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                val o = JSONObject(json)
+                o.keys().asSequence().associateWith { key ->
+                    val arr = o.getJSONArray(key)
+                    (0 until arr.length()).map { arr.getString(it) }
+                }
+            }.getOrDefault(emptyMap())
+        }
+
+        fun peopleJson(list: List<Person>): String {
+            val arr = JSONArray()
+            list.forEach { arr.put(JSONObject().put("lookup", it.lookup).put("name", it.name)) }
+            return arr.toString()
+        }
+
+        fun parsePeople(json: String?): List<Person> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(json)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val lookup = o.optString("lookup")
+                    if (lookup.isBlank()) null else Person(lookup, o.optString("name"))
+                }
+            }.getOrDefault(emptyList())
         }
 
         fun parseTiles(json: String?): List<Tile> {

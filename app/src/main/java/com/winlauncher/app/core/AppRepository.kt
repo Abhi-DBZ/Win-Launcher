@@ -1,6 +1,7 @@
 package com.winlauncher.app.core
 
 import android.app.ActivityOptions
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
@@ -19,12 +21,14 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.provider.Telephony
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
 import com.winlauncher.app.R
 import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.CLOCK_TILE
@@ -47,7 +51,9 @@ data class AppItem(
     val className: String,
     val label: String,
     val user: UserHandle,
-    val isMainUser: Boolean
+    val isMainUser: Boolean,
+    /** When the app was first installed, for the "new" label in the app list. */
+    val installedAt: Long = 0L
 )
 
 class AppRepository(private val context: Context) {
@@ -100,7 +106,8 @@ class AppRepository(private val context: Context) {
                             className = cn.className,
                             label = info.label?.toString()?.trim().orEmpty().ifEmpty { cn.packageName },
                             user = profile,
-                            isMainUser = profile == myUser
+                            isMainUser = profile == myUser,
+                            installedAt = runCatching { info.firstInstallTime }.getOrDefault(0L)
                         )
                     )
                 }
@@ -222,6 +229,32 @@ class AppRepository(private val context: Context) {
     }
 
     /** Opens a system screen; false when the phone has none for [intent]. */
+    private val photoCache = LruCache<String, ImageBitmap>(30)
+
+    fun hasContactsPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+    /** A favourite contact's photo, or null (no photo, or contacts access not allowed). */
+    suspend fun contactPhoto(lookup: String, sizePx: Int = 240): ImageBitmap? = withContext(Dispatchers.IO) {
+        photoCache.get(lookup)?.let { return@withContext it }
+        if (!hasContactsPermission()) return@withContext null
+        runCatching {
+            val cr = context.contentResolver
+            val uri = ContactsContract.Contacts.lookupContact(cr, Uri.parse(lookup)) ?: return@runCatching null
+            ContactsContract.Contacts.openContactPhotoInputStream(cr, uri, true)?.use { stream ->
+                val bmp = BitmapFactory.decodeStream(stream) ?: return@use null
+                val big = maxOf(bmp.width, bmp.height)
+                val out = if (big > sizePx) {
+                    val s = sizePx.toFloat() / big
+                    Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
+                } else bmp
+                out.asImageBitmap()
+            }
+        }.getOrNull()?.also { photoCache.put(lookup, it) }
+    }
+
+    fun clearPhotoCache() = photoCache.evictAll()
+
     fun openIntent(intent: Intent): Boolean = runCatching {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), launchOptions())
         true

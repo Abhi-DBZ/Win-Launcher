@@ -2,6 +2,12 @@ package com.winlauncher.app
 
 import android.Manifest
 import android.app.SearchManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.graphics.drawable.ColorDrawable
+import android.provider.ContactsContract
+import android.view.WindowManager
+import android.widget.Toast
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -35,6 +41,11 @@ import com.winlauncher.app.data.Background
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Prefs
+import com.winlauncher.app.data.Backup
+import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.Person
+import com.winlauncher.app.data.isFolderKey
+import com.winlauncher.app.service.LockAdmin
 import com.winlauncher.app.service.NotificationHub
 import com.winlauncher.app.ui.LauncherActions
 import com.winlauncher.app.ui.LauncherRoot
@@ -68,6 +79,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         val asked = pendingPermission
         pendingPermission = null
         live.refresh()
+        if (asked == Manifest.permission.READ_CONTACTS && granted) repo.clearPhotoCache()
         if (asked == Manifest.permission.ACCESS_COARSE_LOCATION) {
             if (granted) {
                 lifecycleScope.launch { weather.refresh(force = true) }
@@ -78,6 +90,21 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.resumeSignal++
     }
 
+    private val contactPicker = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+        if (uri != null) addPicked(uri)
+    }
+    private val backupSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) writeBackup(uri)
+    }
+    private val backupOpener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) readBackup(uri)
+    }
+    private val adminAsk = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        state.doubleTapLock = isLockAdmin()
+    }
+    private val lockAdmin by lazy { ComponentName(this, LockAdmin::class.java) }
+    private val policy by lazy { getSystemService(DevicePolicyManager::class.java) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = LauncherState(Prefs(this))
@@ -85,6 +112,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
         live = LiveInfo(this)
         weather = WeatherRepository(this)
         setDarkBars(state.background != Background.Light)
+        setShowWallpaper(state.background == Background.Wallpaper)
+        // The screen-lock permission was taken away in the phone's settings
+        if (state.doubleTapLock && !isLockAdmin()) state.doubleTapLock = false
 
         repo.refresh()
         lifecycleScope.launch {
@@ -158,11 +188,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
             true
         }
         PHOTOS_TILE -> if (state.tilePhotos.isEmpty()) { pickTilePhotos(); true } else false
-        else -> false
+        PEOPLE_TILE -> {
+            if (state.people.isEmpty()) pickPerson() else state.peopleOpen = true
+            true
+        }
+        else -> if (isFolderKey(m.tile.key)) { state.openFolder = m.tile.key; true } else false
     }
 
     override fun openTile(m: TileModel): Boolean {
         m.app?.let { app ->
+            state.markOpened(app.packageName)
             return runCatching { repo.launch(app, repo.launchOptions()); true }.getOrDefault(false)
         }
         return when (m.tile.key) {
@@ -183,7 +218,113 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun openApp(app: AppItem) {
+        state.markOpened(app.packageName)
         runCatching { repo.launch(app, repo.launchOptions()) }
+    }
+
+    override fun pickPerson() {
+        runCatching { contactPicker.launch(null) }.onFailure { toast("No contacts app found") }
+    }
+
+    override fun openPerson(person: Person) {
+        if (!repo.openIntent(Intent(Intent.ACTION_VIEW, Uri.parse(person.lookup)))) toast("That contact is no longer on this phone")
+    }
+
+    override fun exportBackup() {
+        runCatching { backupSaver.launch("win-launcher-backup.json") }.onFailure { toast("No file app found") }
+    }
+
+    override fun importBackup() {
+        runCatching { backupOpener.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            .onFailure { toast("No file app found") }
+    }
+
+    override fun setLockEnabled(enabled: Boolean) {
+        if (!enabled) {
+            state.doubleTapLock = false
+            runCatching { if (isLockAdmin()) policy.removeActiveAdmin(lockAdmin) }
+            return
+        }
+        if (isLockAdmin()) { state.doubleTapLock = true; return }
+        val ask = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, lockAdmin)
+            .putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "Lets Win Launcher turn the screen off when you double-tap Start. It cannot do anything else."
+            )
+        runCatching { adminAsk.launch(ask) }.onFailure { toast("This phone does not allow it") }
+    }
+
+    override fun lockScreen() {
+        if (isLockAdmin()) runCatching { policy.lockNow() }
+        else state.doubleTapLock = false
+    }
+
+    private fun isLockAdmin() = runCatching { policy.isAdminActive(lockAdmin) }.getOrDefault(false)
+
+    override fun setShowWallpaper(show: Boolean) {
+        if (show) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        }
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    /** The picked contact's name and lasting lookup link; the picker's grant allows this one read. */
+    private fun addPicked(uri: Uri) {
+        lifecycleScope.launch {
+            val person = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.query(
+                        uri,
+                        arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME),
+                        null, null, null
+                    )?.use { c ->
+                        if (!c.moveToFirst()) return@use null
+                        val id = c.getLong(0)
+                        val key = c.getString(1) ?: return@use null
+                        val name = c.getString(2)?.takeIf { it.isNotBlank() } ?: "Contact"
+                        Person(ContactsContract.Contacts.getLookupUri(id, key).toString(), name)
+                    }
+                }.getOrNull()
+            }
+            if (person == null) { toast("Could not read that contact"); return@launch }
+            state.addPerson(person)
+            if (!state.isPinned(PEOPLE_TILE)) state.pin(PEOPLE_TILE, com.winlauncher.app.data.TileSize.Medium)
+            // Photos need contacts access; names and calling work without it
+            if (!repo.hasContactsPermission()) requestPermission(Manifest.permission.READ_CONTACTS)
+        }
+    }
+
+    private fun writeBackup(uri: Uri) {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = Backup.export(this@MainActivity, version)
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } != null
+                }.getOrDefault(false)
+            }
+            toast(if (ok) "Backup saved" else "Could not save the backup")
+        }
+    }
+
+    private fun readBackup(uri: Uri) {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return@runCatching false
+                    Backup.restore(this@MainActivity, text)
+                }.getOrDefault(false)
+            }
+            if (ok) {
+                toast("Backup restored")
+                recreate()
+            } else toast("That file is not a Win Launcher backup")
+        }
     }
 
     override fun pickTilePhotos() {

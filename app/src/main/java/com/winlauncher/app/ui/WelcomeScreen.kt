@@ -183,6 +183,7 @@ private fun HowPage(pager: PagerState, page: Int, state: LauncherState) {
     PageTitle(pager, page, "how it works")
     GuideRow(null, state, "Tap a tile", "Opens the app. The tiles swing away like a turnstile.")
     GuideRow(Glyphs.pencil, state, "Hold a tile", "Edit mode: drag it to a new place, or use its buttons to resize it, unpin it, or change its name, icon and colours.")
+    GuideRow(Glyphs.folder, state, "Drop a tile on another", "In edit mode, drag one app onto another to make a folder.")
     GuideRow(Glyphs.arrowCircle, state, "Swipe left", "Every app from A to Z. Tap a letter to jump, type to search, hold an app to pin it to Start.")
     GuideRow(Glyphs.palette, state, "personalise", "At the bottom of Start: colours, icon pack, photos, weather and more.")
     GuideRow(Glyphs.back, state, "Home or Back", "Takes you to the top of Start.")

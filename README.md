@@ -33,9 +33,15 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Tiles in four sizes**: small, medium, wide and large, on a grid of **4 or 6 tiles per row**.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
 - Tiles **glide** to their new place after every change.
-- Pin any app from the app list, plus built-in tiles: **Clock**, **Weather**, **Photos**, **Battery**, **Steps** and **Storage**.
-- **Edit any tile or app**: its name, its icon (from an icon pack), its tile colour and its name colour. Hold a tile
-  and tap the pencil, or hold the app in the app list.
+- Pin any app from the app list, plus built-in tiles: **Clock**, **Weather**, **Photos**, **People**, **Battery**, **Steps** and **Storage**.
+- **Edit any tile or app**: its name, its icon (from an icon pack), its **icon size**, its tile colour and its name
+  colour, and whether it is **live**. Hold a tile and tap the pencil, or hold the app in the app list.
+- **Folders**: in edit mode, drag one app tile onto another to make a folder; drop more apps on it to add them. The
+  folder tile shows small icons of the apps inside and their unread total. Tap it to open, hold an app inside to take
+  it out, tap the pencil to rename or recolour it. Unpinning a folder puts its apps back on Start.
+- **People tile**: favourite contacts' photos (or initials). Tap someone for their contact card, to call, message or
+  WhatsApp them. Adding people uses Android's contact picker; contacts access is asked only for the photos.
+- **Double-tap to lock** (optional): double-tap empty space on Start to turn the screen off.
 
 ### Live tiles
 Live tiles flip now and then to show more:
@@ -44,6 +50,8 @@ Live tiles flip now and then to show more:
 | Clock | Time, day and date | Next alarm |
 | Weather | Temperature, place, conditions, high and low; a large tile adds the next three days | (stays still) |
 | Photos | Your pictures, cross-fading; a slow zoom is optional | |
+| People | Favourite contacts' photos | |
+| Folder | Small icons of the apps inside, unread total | |
 | Battery | Charge level and charging state; opens the Battery page of Settings | (stays still) |
 | Steps ** | Steps today | Progress to 8,000 |
 | Storage | Free space | Used and total |
@@ -63,6 +71,9 @@ weather tile is on Start. Celsius or Fahrenheit.
 copied into the app; the tile fades from one to the next every few seconds. "Moving photos" in personalise
 adds a slow zoom (it redraws the tile constantly, so it is off by default).
 
+Any single tile can be made still on its edit page: it then never flips, shows no message preview and (for photos)
+does not change picture. The unread count stays.
+
 **Battery**: live tiles flip, and photos change, only while Start is on screen. On another page, behind an app
 or with the screen off, nothing animates and no timer runs. The step counter is read in batches.
 
@@ -76,14 +87,17 @@ or with the screen off, nothing animates and no timer runs. The step counter is 
 - Every app in **alphabetical order**, under **letter boxes**.
 - Tap a letter box for the **letter grid** and jump straight to any letter.
 - **Search** by name, by any word in the name, or by **initials** (`gm` finds Google Maps). Press Go to open the first match.
-- Hold an app for **pin to Start**, **app info** and **uninstall**.
+- Hold an app for **pin to Start**, **edit**, **hide from app list**, **app info** and **uninstall**. Hidden apps
+  still show up in search, and come back from personalise.
+- Apps installed in the last week carry a **new** label until you open them.
 - Work profile apps are listed too, marked "work".
 
 ### Personalise
 - **20 accent colours**: lime, green, emerald, teal, cyan, cobalt, indigo, violet, pink, magenta, crimson, red,
   orange, amber, yellow, brown, olive, steel, mauve and taupe.
-- **Background**: Dark (pure black, kind to OLED screens), Light, or **Photo**, where one picture of yours
-  shows through all the tiles at once.
+- **Background**: Dark (pure black, kind to OLED screens), Light, **Photo**, where one picture of yours
+  shows through all the tiles at once, or **Wallpaper**, where the phone's own wallpaper (live ones too) shows
+  through the tiles.
 - **Tiles per row**: 4 or 6.
 - **Tile corners**: square, as on Windows Phone, or rounded.
 - **Tile icons**: white (the app's themed icon, like Windows Phone glyphs) or original colours.
@@ -91,8 +105,11 @@ or with the screen off, nothing animates and no timer runs. The step counter is 
   Apps the pack does not cover keep the tile icon style.
 - **Per-app edits**: name, icon from any installed pack, tile colour and name colour; reset any time.
 - **Weather**: city search or approximate location, Celsius or Fahrenheit.
-- **Add a tile**: clock, weather, photos, battery, steps, storage.
-- Switches for **live tiles** and **animations**, and **show the guide again**.
+- **Add a tile**: clock, weather, photos, people, battery, steps, storage.
+- Switches for **live tiles**, **animations** and **double-tap to lock**, and **show the guide again**.
+- **Hidden apps**: the list of apps hidden from the app list; tap one to show it again.
+- **Backup**: save your layout, folders, names, colours, people and settings to a file you choose, and restore it
+  later or on another phone. Pictures are not in the file.
 
 ### Type
 The whole launcher uses **Selawik**, Microsoft's open-licensed font made to match Segoe UI, so headings and
@@ -127,6 +144,8 @@ Every release is signed with the same key, so new versions install over the old 
 | Calendar (optional, asked only if you choose it) | The next event on the calendar tile. |
 | Physical activity (optional, asked only if you pin the steps tile) | Reading the phone's step counter. |
 | Notification access (optional, off until you allow it) | Unread counts, message previews and the song playing on tiles. |
+| Contacts (optional, asked when you add someone to the people tile) | Only the photos of the people you picked. Names and calling work without it. |
+| Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 
 Win Launcher collects nothing and has no analytics. The only thing that ever leaves the phone is the place for
 the weather forecast (a city's coordinates, or your approximate location), and only while a weather tile is on
@@ -165,13 +184,13 @@ with that version's notes from `CHANGELOG.md`.
 | `.../ui/PersonaliseScreen.kt` | Settings page and font licence |
 | `.../ui/EditAppScreen.kt` | Per-app name, icon, tile colour and name colour; icon pack picker |
 | `.../ui/WelcomeScreen.kt` | The first-run guide |
+| `.../ui/Overlays.kt` | The open folder and the people page |
+| `.../data/Backup.kt` | Backup file: every saved value with its type |
+| `.../service/LockAdmin.kt` | The optional device admin used only for double-tap to lock |
 
 ## Roadmap
 
-- Folders on Start
 - Android widgets as tiles
-- Contacts (people) tile
-- Backup and restore of the layout
 - In-app updates
 
 ## Credits

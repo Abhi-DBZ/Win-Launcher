@@ -54,6 +54,8 @@ import com.winlauncher.app.core.IconPackInfo
 import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.data.PEOPLE_TILE
+import com.winlauncher.app.data.isFolderKey
 import com.winlauncher.app.data.PHOTOS_TILE
 import com.winlauncher.app.data.STEPS_TILE
 import com.winlauncher.app.data.STORAGE_TILE
@@ -68,8 +70,12 @@ fun builtInName(key: String): String? = when (key) {
     STEPS_TILE -> "Steps"
     STORAGE_TILE -> "Storage"
     PHOTOS_TILE -> "Photos"
-    else -> null
+    PEOPLE_TILE -> "People"
+    else -> if (isFolderKey(key)) "Folder" else null
 }
+
+/** Icon sizes offered on the edit page; 1.0 is stored as "no change". */
+private val IconSizes = listOf("Small" to 0.8f, "Normal" to 1f, "Large" to 1.2f, "Larger" to 1.4f)
 
 private val LabelColours: List<Pair<String, Int>> =
     listOf("White" to 0xFFFFFFFF.toInt(), "Black" to 0xFF000000.toInt()) + Accents
@@ -87,6 +93,8 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
     var pickerOpen by remember { mutableStateOf(false) }
     BackHandler { if (pickerOpen) pickerOpen = false else onClose() }
 
+    val folder = isFolderKey(key)
+    val scale = custom?.iconScale ?: 1f
     val tileColor = custom?.tileColor?.let { Color(it) } ?: p.accent
     val inkColor = custom?.labelColor?.let { Color(it) } ?: Color.White
     val white = state.whiteIcons
@@ -116,8 +124,10 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(132.dp).background(tileColor, shapeOf(state.rounded))) {
                     when {
-                        icon != null -> Image(icon!!, contentDescription = null, modifier = Modifier.size(46.dp).align(Alignment.Center))
-                        else -> Glyph(Glyphs.photo, inkColor, 46.dp, Modifier.align(Alignment.Center))
+                        icon != null -> Image(icon!!, contentDescription = null, modifier = Modifier.size(46.dp * scale).align(Alignment.Center))
+                        folder -> Glyph(Glyphs.folder, inkColor, 46.dp * scale, Modifier.align(Alignment.Center))
+                        key == PEOPLE_TILE -> Glyph(Glyphs.people, inkColor, 46.dp * scale, Modifier.align(Alignment.Center))
+                        else -> Glyph(Glyphs.photo, inkColor, 46.dp * scale, Modifier.align(Alignment.Center))
                     }
                     BasicText(
                         name.ifBlank { original },
@@ -165,10 +175,34 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
                 Hint("Leave it empty to use \"$original\".")
             }
 
+            if (!folder) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle("Icon", if (custom?.icon != null) "from icon pack" else "default")
+                    ChipRow(listOf("Default" to false, "Choose from icon pack" to true), custom?.icon != null, state.rounded) { fromPack ->
+                        if (fromPack) pickerOpen = true else state.editCustom(key) { it.copy(icon = null) }
+                    }
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("Icon", if (custom?.icon != null) "from icon pack" else "default")
-                ChipRow(listOf("Default" to false, "Choose from icon pack" to true), custom?.icon != null, state.rounded) { fromPack ->
-                    if (fromPack) pickerOpen = true else state.editCustom(key) { it.copy(icon = null) }
+                SectionTitle("Icon size", IconSizes.firstOrNull { it.second == scale }?.first)
+                ChipRow(IconSizes, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
+                    state.editCustom(key) { it.copy(iconScale = v.takeIf { s -> s != 1f }) }
+                }
+                Hint("On Start, and on the folder page.")
+            }
+
+            SwitchRow(
+                "Live tile",
+                if (folder) "Show the apps inside on the tile. Off shows a plain folder icon." else if (key == PEOPLE_TILE) "Show their photos on the tile. Off shows a plain icon." else "Flip to show notifications, events or info. Off keeps this tile still.",
+                custom?.live != false,
+                state.rounded
+            ) { on -> state.editCustom(key) { it.copy(live = if (on) null else false) } }
+
+            if (app != null) {
+                val isHidden = key in state.hidden
+                SwitchRow("Hide from the app list", "It stays on Start if pinned, and search still finds it.", isHidden, state.rounded) { hide ->
+                    state.setHidden(key, hide)
                 }
             }
 

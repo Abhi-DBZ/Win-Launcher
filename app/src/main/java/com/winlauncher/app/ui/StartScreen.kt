@@ -134,6 +134,7 @@ import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Phase
+import com.winlauncher.app.data.Packed
 import com.winlauncher.app.data.Placed
 import com.winlauncher.app.data.Tile
 import com.winlauncher.app.data.TileLayout
@@ -369,18 +370,26 @@ fun StartScreen(
         val gap = with(density) { state.tileGap.dp.toPx() }
         val unit = (widthPx - 2 * margin - (cols - 1) * gap) / cols
         val step = unit + gap
-        // The reply box goes under the open tile's row: at the first row line no tile crosses
+        // The reply box or open folder goes right under its tile. While it is open, Start is laid out
+        // again with that row line kept free (no tile may cross it), and every tile below slides down
+        // by the box's height, so the box always touches its tile.
         val panelIndex = panelTile?.let { id -> models.indexOfFirst { it.second.tile.id == id }.takeIf { it >= 0 } }
-        val cut: Int? = panelIndex?.let { vi ->
-            val pl = packed.placed[vi]
-            var c = pl.row + pl.h
-            var moved = true
-            while (moved) {
-                moved = false
-                packed.placed.forEach { o -> if (o.row < c && o.row + o.h > c) { c = o.row + o.h; moved = true } }
+        val sizes = models.map { it.second.tile.size }
+        val reflow: Pair<Int, Packed>? = panelIndex?.let { vi ->
+            var line = packed.placed[vi].let { it.row + it.h }
+            var lay = TileLayout.pack(sizes, cols, blockedRow = line)
+            // Tiles that crossed the line move below it, which can let the tile itself move up: follow it
+            for (i in 0 until 3) {
+                val l = lay.placed[vi].let { it.row + it.h }
+                if (l == line) break
+                line = l
+                lay = TileLayout.pack(sizes, cols, blockedRow = line)
             }
-            c
+            line to lay
         }
+        val cut: Int? = reflow?.first
+        val boxOpen = reflow != null && openId != null && openId == panelTile
+        val layout = if (boxOpen) reflow!!.second else packed
         val panelNote = panelIndex?.let { models[it].second.reply }
         // The tile went away, or its message was cleared elsewhere: close (a sent reply closes itself)
         LaunchedEffect(panelTile != null && panelIndex == null) {
@@ -389,8 +398,13 @@ fun StartScreen(
         val lastNote = remember { arrayOfNulls<LatestNote>(1) }
         if (panelNote != null) lastNote[0] = panelNote
         // Tiles under the box slide down to make room for it
-        val shiftPx = if (cut != null && openId != null && openId == panelTile && panelPx > 0f) panelPx + gap else 0f
-        val gridHeight = with(density) { max(0f, packed.rows * step - gap + shiftPx).toDp() }
+        val shiftPx = if (boxOpen && panelPx > 0f) panelPx + gap else 0f
+        // The kept-free row takes no room of its own: rows under it move up one, then down by the box
+        fun tileY(pl: Placed): Float =
+            if (boxOpen && cut != null && pl.row > cut) (pl.row - 1) * step + shiftPx else pl.row * step
+        val contentBottom = layout.placed.maxOfOrNull { tileY(it) + it.h * step - gap } ?: 0f
+        val panelEnd = if (cut != null && panelPx > 0f) cut * step + panelPx else 0f
+        val gridHeight = with(density) { max(0f, max(contentBottom, panelEnd)).toDp() }
 
         Column(
             Modifier
@@ -412,9 +426,9 @@ fun StartScreen(
             }
             Box(Modifier.fillMaxWidth().height(gridHeight)) {
                 models.forEachIndexed { vi, (stateIndex, m) ->
-                    val placed = packed.placed[vi]
+                    val placed = layout.placed[vi]
                     val x = margin + placed.col * step
-                    val y = placed.row * step + (if (cut != null && placed.row >= cut) shiftPx else 0f)
+                    val y = tileY(placed)
                     val delayMs = if (m.tile.id == state.launchId) maxDelay + 90f else delays[vi]
                     key(m.tile.id) {
                         TileView(
@@ -477,7 +491,7 @@ fun StartScreen(
                         }
                     key(panelTile) {
                         if (isFolderKey(owner.tile.key)) {
-                            val pl = packed.placed[panelIndex ?: 0]
+                            val pl = layout.placed[panelIndex ?: 0]
                             FolderPanel(
                                 folderKey = owner.tile.key,
                                 name = owner.label,
@@ -670,12 +684,26 @@ private fun TileView(
                     },
                     onDragEnd = {
                         val dropped = targetNow + drag.round()
-                        scope.launch { pos.snapTo(dropped) }
+                        // Glide from where it was let go to its place. Always: when the drop moves
+                        // nothing (same spot, or outside the grid) the place does not change, and a
+                        // tile left where it was dropped would sit on top of others.
+                        scope.launch {
+                            pos.snapTo(dropped)
+                            pos.animateTo(targetNow, spring(stiffness = 500f))
+                        }
                         dropNow(originNow + drag)
                         drag = Offset.Zero
                         dragging = false
                     },
-                    onDragCancel = { drag = Offset.Zero; dragging = false }
+                    onDragCancel = {
+                        val dropped = targetNow + drag.round()
+                        scope.launch {
+                            pos.snapTo(dropped)
+                            pos.animateTo(targetNow, spring(stiffness = 500f))
+                        }
+                        drag = Offset.Zero
+                        dragging = false
+                    }
                 )
             }
     ) {
@@ -722,10 +750,11 @@ private fun TileView(
                 }
             }
         }
-        // A message that can be answered: a small reply button in the top corner (medium and wide tiles)
+        // A message that can be answered: a plain reply arrow in the bottom corner (medium and wide
+        // tiles), clear of the icon and its unread count
         val reply = m.reply
         if (reply != null && !small && !editing && !flipped) {
-            ReplyCircle(m.textColor, replyOpen, "Reply to ${reply.title.ifBlank { m.label }}", Modifier.align(Alignment.TopEnd), onReply)
+            ReplyButton(m.textColor, replyOpen, "Reply to ${reply.title.ifBlank { m.label }}", Modifier.align(Alignment.BottomEnd), onReply)
         }
         if (folderOpen) {
             // This folder is open under its row
@@ -811,21 +840,14 @@ private fun turnstileProgress(state: LauncherState, delayMs: Float): Float {
     }
 }
 
-/** The reply button on a tile: a small ring with an arrow; filled while its reply box is open. */
+/**
+ * The reply button on a tile: just the arrow, no ring, in the bottom corner (a 44 dp touch area);
+ * it turns into an up arrow while its reply box is open.
+ */
 @Composable
-private fun ReplyCircle(ink: Color, open: Boolean, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun ReplyButton(ink: Color, open: Boolean, label: String, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.size(44.dp).plainClick(label, onClick), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(if (open) ink else Color.Black.copy(alpha = 0.18f))
-                .border(1.5.dp, ink, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            val onInk = if (ink.luminance() > 0.5f) Color.Black else Color.White
-            Glyph(if (open) Glyphs.up else Glyphs.reply, if (open) onInk else ink, 14.dp)
-        }
+        Glyph(if (open) Glyphs.up else Glyphs.reply, ink, 20.dp)
     }
 }
 
@@ -1192,7 +1214,7 @@ private fun FaceView(
                     // Newest message: beside the icon on a wide tile, one line above the name on a medium one
                     Column(
                         if (wide) Modifier.align(Alignment.CenterStart).padding(start = (iconDp * 2.2f + 28f).dp, end = 10.dp, bottom = 12.dp)
-                        else Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 24.dp)
+                        else Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 24.dp)
                     ) {
                         BasicText(
                             face.from.orEmpty(),
@@ -1256,7 +1278,7 @@ private fun FaceView(
                 style = textStyle(13, SemiLight, ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 6.dp)
             )
         }
     }

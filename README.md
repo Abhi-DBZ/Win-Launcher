@@ -30,7 +30,7 @@ walks through the colours, the gestures and the optional live-tile permissions.
 ## Features
 
 ### Start screen
-- **Tiles in four sizes**: small, medium, wide and large, on a grid of **4 or 6 tiles per row**.
+- **Tiles in four sizes**: small, medium, wide and large, on a grid of **4, 5 or 6 tiles per row**.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
 - Tiles **glide** to their new place after every change.
 - Pin any app from the app list, plus built-in tiles: **Win Settings**, **Clock**, **Weather**, **Photos**, **People**, **Battery**, **Steps** and **Storage**.
@@ -46,7 +46,7 @@ walks through the colours, the gestures and the optional live-tile permissions.
   WhatsApp them. Adding people uses Android's contact picker; contacts access is asked only for the photos.
 - **Double-tap to lock** (optional): double-tap empty space on Start to turn the screen off.
 - **Reply from a tile** *: when the newest message on a medium or wide tile can be answered (WhatsApp, Messages,
-  Telegram...), a small reply button sits in its top corner. Tap it and a reply box swings down under the tile's row,
+  Telegram...), a small reply arrow sits in its bottom corner. Tap it and a reply box swings down right under the tile,
   with the message, a box for your answer, and send, dismiss and close. The keyboard comes up with it and Start
   slides up just enough to keep the box above the keys. The answer goes through the app's own notification reply,
   so the app does not open. On a small tile: hold it and tap the reply button in its free corner.
@@ -142,7 +142,7 @@ swing in and out with the turnstile.
 **system**
 - **start+theme**: 40 accent colours, or any colour of your own from the colour picker; background Dark (pure black, kind to OLED screens), Light, **Photo** (one
   picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper, live ones too).
-- **tiles**: 4 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
+- **tiles**: 4, 5 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
   original-colour icons, any Nova/ADW/Lawnchair **icon pack**.
 - **add a tile**: **new folder**, Win Settings, clock, weather, music, notifications, quick settings, notes,
   calculator, photos, people, battery, steps, storage.
@@ -249,7 +249,8 @@ with that version's notes from `CHANGELOG.md`.
 ## Roadmap
 
 - Android widgets as tiles
-- In-app updates need the repository to be public (GitHub hides private releases)
+- In-app updates from the private repository need a GitHub access key: Win Settings > updates > GitHub access key
+  (a fine-grained token with Contents read-only on Win-Launcher).
 
 ## Credits
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.7.2
+
+- **Updates from the private repository**: Win Settings > updates has a box for a GitHub access key (a
+  fine-grained token that can read Win-Launcher). With the key saved, the updater finds the new version and
+  downloads it. The key stays on the phone and is not in backups.
+- **Open folders and reply boxes sit right under their tile.** Start makes room under that tile (tiles that
+  crossed the line move below the box) instead of opening the box rows further down.
+- Fixed: in edit mode a tile let go where it could not move stayed there, on top of other tiles. It now glides
+  back to its place.
+- **Reply button**: a plain reply arrow in the bottom corner of the tile, with no ring, so it no longer covers the
+  unread count.
+- **5 tiles per row**, besides 4 and 6 (Win Settings > tiles).
+
 ## v0.7.1
 
 - **Permissions** in Win Settings > system: every permission Win Launcher can use, in one place. Each row says

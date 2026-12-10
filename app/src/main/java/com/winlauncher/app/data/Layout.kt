@@ -54,10 +54,11 @@ object TileLayout {
      * (row by row, left to right), so small tiles fill the gaps that bigger ones leave.
      * A tile wider than the grid is narrowed to fit.
      */
-    fun pack(sizes: List<TileSize>, cols: Int): Packed {
+    fun pack(sizes: List<TileSize>, cols: Int, blockedRow: Int = -1): Packed {
         require(cols > 0)
         val occ = ArrayList<BooleanArray>()
-        fun cell(r: Int, c: Int): Boolean = r < occ.size && occ[r][c]
+        // [blockedRow]: a whole row no tile may use (an open folder or reply box sits there)
+        fun cell(r: Int, c: Int): Boolean = r == blockedRow || (r < occ.size && occ[r][c])
         fun fits(r: Int, c: Int, w: Int, h: Int): Boolean {
             if (c + w > cols) return false
             for (y in r until r + h) for (x in c until c + w) if (cell(y, x)) return false

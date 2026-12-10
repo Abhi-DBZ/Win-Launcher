@@ -1,6 +1,7 @@
 package com.winlauncher.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TileLayoutTest {
@@ -60,5 +61,22 @@ class TileLayoutTest {
         assertEquals(1, TileLayout.indexAt(p, 2.5f, 1.0f))
         assertEquals(2, TileLayout.indexAt(p, 2.2f, 2.5f))
         assertEquals(-1, TileLayout.indexAt(p, 3.5f, 3.5f))
+    }
+
+    @Test
+    fun noTileCrossesABlockedRow() {
+        // Medium, then a medium beside it that started a row lower would cross row 2
+        val sizes = listOf(TileSize.Medium, TileSize.Small, TileSize.Small, TileSize.Medium, TileSize.Small)
+        val p = TileLayout.pack(sizes, 4, blockedRow = 2)
+        p.placed.forEach { t -> assertTrue("$t crosses row 2", t.row + t.h <= 2 || t.row > 2) }
+        // The first medium tile keeps its place above the blocked row
+        assertEquals(Placed(0, 0, 2, 2), p.placed[0])
+    }
+
+    @Test
+    fun fiveColumnsFitTwoMediumTilesAndASmallOne() {
+        val p = TileLayout.pack(listOf(TileSize.Medium, TileSize.Medium, TileSize.Small), 5)
+        assertEquals(listOf(0, 2, 4), p.placed.map { it.col })
+        assertEquals(2, p.rows)
     }
 }

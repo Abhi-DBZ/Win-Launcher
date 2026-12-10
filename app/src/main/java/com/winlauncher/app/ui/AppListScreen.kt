@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.data.Background
+import androidx.compose.foundation.shape.CircleShape
 import com.winlauncher.app.data.LauncherState
 import kotlinx.coroutines.launch
 import java.text.Collator
@@ -99,7 +100,12 @@ fun AppListScreen(
     listState: LazyListState,
     active: Boolean,
     onBackToStart: () -> Unit,
-    onLaunch: (AppItem) -> Unit
+    onLaunch: (AppItem) -> Unit,
+    onOpenSettings: () -> Unit,
+    onVoice: () -> Unit,
+    onWebSearch: (String) -> Unit,
+    /** A new version is waiting: a dot on the settings cog. */
+    updateReady: Boolean
 ) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
@@ -115,6 +121,10 @@ fun AppListScreen(
             query = ""; menuFor = null; jumpOpen = false
             focus.clearFocus(); keyboard?.hide()
         }
+    }
+    // Words from voice search go into the search box
+    LaunchedEffect(state.voiceQuery) {
+        state.voiceQuery?.let { query = it; menuFor = null; state.voiceQuery = null }
     }
     BackHandler(enabled = active && (jumpOpen || menuFor != null || query.isNotEmpty())) {
         when {
@@ -158,10 +168,10 @@ fun AppListScreen(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 16.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(44.dp).plainClick("Back to Start", onBackToStart), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).plainClick("Back to Start", onBackToStart), contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.back, p.fg, 24.dp)
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it; menuFor = null },
@@ -177,7 +187,7 @@ fun AppListScreen(
                                 .fillMaxWidth()
                                 .height(44.dp)
                                 .border(2.dp, p.outline, shapeOf(state.rounded))
-                                .padding(horizontal = 12.dp),
+                                .padding(start = 12.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Glyph(Glyphs.search, p.fg, 20.dp)
@@ -186,9 +196,17 @@ fun AppListScreen(
                                 if (query.isEmpty()) BasicText("Search apps", style = textStyle(16, color = Color(0xFF8A8A8A)))
                                 inner()
                             }
+                            Box(Modifier.size(36.dp).plainClick("Voice search", onVoice), contentAlignment = Alignment.Center) {
+                                Glyph(Glyphs.mic, p.fg, 22.dp)
+                            }
                         }
                     }
                 )
+                Spacer(Modifier.width(4.dp))
+                Box(Modifier.size(44.dp).plainClick("Win Settings", onOpenSettings), contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.gear, p.fg, 28.dp)
+                    if (updateReady) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(8.dp).background(p.accent, CircleShape))
+                }
             }
             LazyColumn(
                 state = listState,
@@ -226,6 +244,20 @@ fun AppListScreen(
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
                             onUninstall = { menuFor = null; repo.uninstall(app) }
                         )
+                    }
+                }
+                if (q.isNotEmpty()) {
+                    item(key = "web") {
+                        Row(
+                            Modifier.fillMaxWidth().plainClick("Search the web") { onWebSearch(query) }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(48.dp).border(2.dp, p.fg, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
+                                Glyph(Glyphs.search, p.fg, 24.dp)
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            BasicText("search the web for \"${query.trim()}\"", style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }

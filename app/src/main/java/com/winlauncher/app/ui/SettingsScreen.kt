@@ -82,7 +82,7 @@ fun WinSettingsScreen(
     val updates by actions.updater.state.collectAsState()
 
     Box(Modifier.fillMaxSize()) {
-        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose) { pivot ->
+        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose, turnstile = state.animations) { pivot ->
             if (pivot == 0) {
                 MetroItem("start+theme", "${Accents.firstOrNull { it.second == state.accent }?.first?.lowercase() ?: "custom"} · ${state.background.name.lowercase()}") { page = "start+theme" }
                 MetroItem("tiles", "${state.columns} per row · ${if (state.rounded) "rounded" else "square"} · spacing ${spacingName(state.tileGap)}") { page = "tiles" }
@@ -137,7 +137,7 @@ private fun SettingsPage(
     onBack: () -> Unit
 ) {
     var licenceOpen by remember { mutableStateOf(false) }
-    MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack) {
+    MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack, turnstile = state.animations) {
         when (name) {
             "start+theme" -> ThemePage(state, actions)
             "tiles" -> TilesPage(state, repo)
@@ -155,14 +155,19 @@ private fun SettingsPage(
             "calendar" -> CalendarPage(state, live, actions)
         }
     }
-    if (licenceOpen) LicencePage { licenceOpen = false }
+    if (licenceOpen) LicencePage(state.animations) { licenceOpen = false }
 }
 
 @Composable
 private fun ThemePage(state: LauncherState, actions: LauncherActions) {
     val p = LocalPalette.current
+    var pickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle("Accent colour", Accents.firstOrNull { it.second == state.accent }?.first ?: "Custom")
+        ChipRow(listOf("choose my own colour" to true), pickerOpen, state.rounded) { pickerOpen = !pickerOpen }
+        if (pickerOpen) {
+            ColourPicker(state.accent, state.rounded) { state.accent = it; pickerOpen = false }
+        }
         Accents.chunked(5).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (name, colour) ->
@@ -487,7 +492,7 @@ private fun WeatherSection(state: LauncherState, weather: WeatherRepository, onR
 }
 
 @Composable
-private fun LicencePage(onClose: () -> Unit) {
+private fun LicencePage(animate: Boolean, onClose: () -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val text by produceState("") {
@@ -495,7 +500,7 @@ private fun LicencePage(onClose: () -> Unit) {
             runCatching { context.assets.open("licenses/Selawik-OFL.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
         }
     }
-    MetroPage(app = "win settings", pivots = listOf("font licence"), onBack = onClose) {
+    MetroPage(app = "win settings", pivots = listOf("font licence"), onBack = onClose, turnstile = animate) {
         BasicText(text, style = textStyle(13, color = p.muted).copy(lineHeight = 19.sp))
     }
 }

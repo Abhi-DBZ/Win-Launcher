@@ -59,7 +59,7 @@ Live tiles flip now and then to show more:
 | Calendar app | Today's date | Next event ** |
 | Clock app | App icon | Next alarm |
 | Messages, WhatsApp, mail, any app with notifications * | Icon, unread count and a preview of the newest message | The newest message in full |
-| The music app playing * | App icon | Song and artist |
+| A music app playing or paused * | Album art, song and artist, play/pause and next (previous on wide tiles) | |
 
 \* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>
 \*\* Only after you allow activity (steps) or calendar access. Both are optional.
@@ -102,16 +102,19 @@ The calendar app's own tile opens the agenda; turn that off in Win Settings > ap
 - Every app in **alphabetical order**, under **letter boxes**.
 - Tap a letter box for the **letter grid** and jump straight to any letter.
 - **Search** by name, by any word in the name, or by **initials** (`gm` finds Google Maps). Press Go to open the first match.
+- **Voice search**: tap the mic and say an app or what to look for; **search the web** sits at the end of the results.
+- The **Win Settings** cog is at the top of the list.
 - Hold an app for **pin to Start**, **edit**, **hide from app list**, **app info** and **uninstall**. Hidden apps
   still show up in search, and come back from Win Settings.
 - Apps installed in the last week carry a **new** label until you open them.
 - Work profile apps are listed too, marked "work".
 
 ### Win Settings
-Laid out like Windows Phone settings: open it from **win settings** at the bottom of Start or from its tile.
+Laid out like Windows Phone settings: open it from the **cog at the top of the app list** or from its tile. Pages
+swing in and out with the turnstile.
 
 **system**
-- **start+theme**: 20 accent colours; background Dark (pure black, kind to OLED screens), Light, **Photo** (one
+- **start+theme**: 40 accent colours, or any colour of your own from the colour picker; background Dark (pure black, kind to OLED screens), Light, **Photo** (one
   picture of yours across all the tiles) or **Wallpaper** (the phone's own wallpaper, live ones too).
 - **tiles**: 4 or 6 per row, space between tiles, space above the tiles, square or rounded corners, white or
   original-colour icons, any Nova/ADW/Lawnchair **icon pack**.

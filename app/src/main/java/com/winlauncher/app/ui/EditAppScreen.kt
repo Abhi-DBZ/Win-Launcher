@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -210,8 +211,15 @@ fun EditAppScreen(state: LauncherState, repo: AppRepository, key: String, app: A
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Tile colour", if (custom?.tileColor == null) "accent" else Accents.firstOrNull { it.second == custom.tileColor }?.first)
-                ChipRow(listOf("Use accent" to true), custom?.tileColor == null, state.rounded) {
-                    state.editCustom(key) { it.copy(tileColor = null) }
+                var ownColour by remember { mutableStateOf(false) }
+                ChipRow(listOf("Use accent" to 0, "My own colour" to 1), if (ownColour) 1 else if (custom?.tileColor == null) 0 else -1, state.rounded) { v ->
+                    if (v == 0) { ownColour = false; state.editCustom(key) { it.copy(tileColor = null) } } else ownColour = !ownColour
+                }
+                if (ownColour) {
+                    ColourPicker(custom?.tileColor ?: p.accent.toArgb(), state.rounded) { c ->
+                        state.editCustom(key) { it.copy(tileColor = c) }
+                        ownColour = false
+                    }
                 }
                 SwatchGrid(Accents, custom?.tileColor, state.rounded) { c -> state.editCustom(key) { it.copy(tileColor = c) } }
             }

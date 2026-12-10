@@ -138,6 +138,8 @@ sealed interface Face {
     data class Folder(val apps: List<AppItem>, val count: Int) : Face
     /** The people tile: favourite contacts' photos. */
     data class People(val people: List<Person>) : Face
+    /** A music app's tile while it plays (or is paused): album art, song, and controls. */
+    data class Music(val title: String, val artist: String, val playing: Boolean, val art: ImageBitmap?) : Face
 }
 
 /** A tile's place on screen (root coordinates) for the wallpaper look's see-through holes. */
@@ -189,12 +191,9 @@ fun StartScreen(
     scroll: ScrollState,
     onTileLaunch: (TileModel, outTotalMs: Float) -> Unit,
     onOpenApps: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     /** Double-tap on empty space (locks the phone when that is turned on). */
-    onDoubleTapEmpty: () -> Unit,
-    /** A new version is waiting: a dot beside "win settings". */
-    updateReady: Boolean = false
+    onDoubleTapEmpty: () -> Unit
 ) {
     val p = LocalPalette.current
     val context = LocalContext.current
@@ -332,6 +331,7 @@ fun StartScreen(
                             delayMs = delayMs,
                             state = state,
                             repo = repo,
+                            live = live,
                             photo = photo,
                             screen = screen,
                             flipped = flips[m.tile.id] == true && state.liveTiles,
@@ -366,23 +366,8 @@ fun StartScreen(
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 22.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    Modifier.plainClick(onClick = onOpenSettings).padding(horizontal = 4.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Glyph(Glyphs.gear, p.fg, 24.dp)
-                    Spacer(Modifier.width(10.dp))
-                    BasicText("win settings", style = textStyle(16, color = p.fg))
-                    if (updateReady) {
-                        Spacer(Modifier.width(6.dp))
-                        Box(Modifier.size(8.dp).background(p.accent, CircleShape))
-                    }
-                }
-                Spacer(Modifier.weight(1f))
+            // All apps, bottom right, as on Windows Phone (Win Settings is at the top of the app list)
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 22.dp), horizontalArrangement = Arrangement.End) {
                 Box(Modifier.size(48.dp).plainClick("All apps", onOpenApps), contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.arrowCircle, p.fg, 40.dp)
                 }
@@ -421,6 +406,7 @@ private fun TileView(
     delayMs: Float,
     state: LauncherState,
     repo: AppRepository,
+    live: LiveInfo,
     photo: ImageBitmap?,
     screen: IntSize,
     flipped: Boolean,
@@ -444,6 +430,10 @@ private fun TileView(
     val dragMoveNow by rememberUpdatedState(onDragMove)
     val boundsNow by rememberUpdatedState(onBounds)
     DisposableEffect(Unit) { onDispose { boundsNow(null) } }
+    val wallpaperNow = state.background == com.winlauncher.app.data.Background.Wallpaper
+    val lastRect = remember { arrayOfNulls<Rect>(1) }
+    // Switching to the Wallpaper look: report where this tile already is (nothing moved, so no layout pass)
+    LaunchedEffect(wallpaperNow) { if (wallpaperNow) lastRect[0]?.let { boundsNow(it) } }
     val targetNow by rememberUpdatedState(target)
     val originNow by rememberUpdatedState(Offset(x + wPx / 2f, y + hPx / 2f))
 
@@ -485,9 +475,13 @@ private fun TileView(
             .size(wDp, hDp)
             .zIndex(if (dragging) 10f else if (selected) 5f else 0f)
             .onGloballyPositioned {
-                val pos = it.positionInRoot()
-                rootPos.value = pos
-                boundsNow(Rect(pos, Size(it.size.width.toFloat(), it.size.height.toFloat())))
+                val at = it.positionInRoot()
+                // Read only by the Photo look's drawing, so a write with no reader costs nothing
+                rootPos.value = at
+                val rect = Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))
+                lastRect[0] = rect
+                // Holes are needed only for the Wallpaper look: no map writes per frame otherwise
+                if (wallpaperNow) boundsNow(rect)
             }
             .graphicsLayer {
                 val prog = turnstileProgress(state, delayMs)
@@ -574,7 +568,7 @@ private fun TileView(
                         else -> front
                     }
                     Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
-                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo)
+                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
                     }
                 }
             }
@@ -684,7 +678,8 @@ private fun FaceView(
     screen: IntSize,
     rootPos: State<Offset>,
     state: LauncherState,
-    repo: AppRepository
+    repo: AppRepository,
+    live: LiveInfo
 ) {
     val p = LocalPalette.current
     val ink = m.textColor
@@ -761,6 +756,7 @@ private fun FaceView(
             }
             is Face.Folder -> FolderFace(face, m.tile.size, small, ink, state, repo)
             is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
+            is Face.Music -> MusicFace(face, m, ink, wDp > hDp * 1.5f || m.tile.size == TileSize.Large, state.editingId == null, live)
             is Face.Text -> {
                 val lineSize = if (hDp > 150f) 14 else 12
                 Column(
@@ -786,7 +782,8 @@ private fun FaceView(
                 }
             }
         }
-        if (!small) {
+        // A music tile uses the bottom for its controls
+        if (!small && face !is Face.Music) {
             BasicText(
                 m.label,
                 style = textStyle(13, SemiLight, ink),
@@ -795,6 +792,38 @@ private fun FaceView(
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
             )
         }
+    }
+}
+
+/** Album art behind the song, with play/pause and next (and previous on wide tiles). */
+@Composable
+private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, wide: Boolean, controls: Boolean, live: LiveInfo) {
+    Box(Modifier.fillMaxSize()) {
+        face.art?.let {
+            Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
+        }
+        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
+            BasicText(face.title, style = textStyle(if (wide) 17 else 14, FontWeight.SemiBold, ink), maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (face.artist.isNotBlank()) BasicText(face.artist, style = textStyle(if (wide) 14 else 12, color = ink.copy(alpha = 0.9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (controls) {
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (wide) MediaButton(Glyphs.prev, "Previous", ink) { live.skip(next = false) }
+                MediaButton(if (face.playing) Glyphs.pause else Glyphs.play, if (face.playing) "Pause" else "Play", ink) { live.playPause() }
+                MediaButton(Glyphs.next, "Next", ink) { live.skip(next = true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaButton(icon: ImageVector, label: String, ink: Color, onClick: () -> Unit) {
+    Box(Modifier.size(38.dp).plainClick(label, onClick), contentAlignment = Alignment.Center) {
+        Glyph(icon, ink, 22.dp)
     }
 }
 
@@ -941,6 +970,7 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
             front is Face.Iconic -> Face.Iconic(front.count)
             front is Face.Folder -> Face.Iconic(front.count)
             front is Face.People -> Face.Iconic(0)
+            front is Face.Music -> Face.Iconic(0)
             else -> front
         }
     )
@@ -1042,6 +1072,7 @@ private fun buildModel(
     val playing = live.nowPlaying?.takeIf { liveOn && it.packageName == pkg }
     val isCalendar = pkg == repo.calendarPackage
     val front: Face = when {
+        playing != null -> Face.Music(playing.title, playing.artist, playing.playing, playing.art)
         isCalendar && liveOn -> Face.Text(fmt("d", now), listOf(Line(fmt("EEEE", now))))
         note != null -> Face.Iconic(count, note.title.ifBlank { app.label }, note.text)
         else -> Face.Iconic(count)
@@ -1054,7 +1085,7 @@ private fun buildModel(
     val back: Face? = when {
         !liveOn -> null
         isCalendar && eventFace != null -> eventFace
-        playing != null -> Face.Text(null, listOf(Line("Now playing", true), Line(playing.title), Line(playing.artist)).filter { it.text.isNotBlank() })
+        playing != null -> null
         note != null -> Face.Text(null, listOf(Line(note.title.ifBlank { app.label }, true), Line(note.text, maxLines = 4)).filter { it.text.isNotBlank() })
         pkg == repo.clockPackage && alarmFace != null -> alarmFace
         isCalendar -> Face.Iconic(count)

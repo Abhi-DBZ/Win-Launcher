@@ -71,6 +71,12 @@ interface LauncherActions {
     /** Starts an activity; false when nothing on the phone can handle it. */
     fun startIntent(intent: android.content.Intent): Boolean
     fun openCalendarApp()
+    /** Speech to text; the words land in the app list's search. */
+    fun voiceSearch()
+    fun webSearch(query: String)
+    fun mediaPlayPause()
+    fun mediaNext()
+    fun mediaPrevious()
     val updater: Updater
     val version: String
 }
@@ -121,7 +127,10 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.openFolder = null
         state.peopleOpen = false
         if (state.innerApp != null) closeInner()
-        if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
+        // Home while Start was in front: back to the top. Coming back from an app: Start stays where it was.
+        if (state.homeToTop) {
+            if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
+        } else if (pager.currentPage != 0) pager.scrollToPage(0)
     }
 
     // Back from an app opened by a tile: the tiles swing back in
@@ -202,10 +211,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             scroll = startScroll,
                             onTileLaunch = ::launchTile,
                             onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
-                            onOpenSettings = { state.editingId = null; state.settingsOpen = true },
                             onOpenHomeSettings = actions::openHomeSettings,
-                            onDoubleTapEmpty = actions::lockScreen,
-                            updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded }
+                            onDoubleTapEmpty = actions::lockScreen
                         )
                     } else {
                         AppListScreen(
@@ -215,7 +222,11 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             listState = listState,
                             active = pager.currentPage == 1,
                             onBackToStart = { scope.launch { pager.animateScrollToPage(0) } },
-                            onLaunch = actions::openApp
+                            onLaunch = actions::openApp,
+                            onOpenSettings = { state.settingsOpen = true },
+                            onVoice = actions::voiceSearch,
+                            onWebSearch = actions::webSearch,
+                            updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded }
                         )
                     }
                 }
@@ -242,13 +253,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 state.innerApp?.let { app ->
                     key(app) { InnerAppScreen(app, state, live, weather, actions) { closeInner() } }
                 }
-                AnimatedVisibility(
-                    visible = state.settingsOpen,
-                    enter = slideInVertically { it / 10 } + fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }
-                }
+                // Win Settings turnstiles in and out by itself
+                if (state.settingsOpen) WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }
                 // Edit one tile's name, icon and colours (from edit mode or the app list)
                 val editKey = state.editKey
                 AnimatedVisibility(

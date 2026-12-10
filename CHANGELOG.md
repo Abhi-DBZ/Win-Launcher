@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.5.0
+
+- **Smoother**: Win Launcher asks the screen for its highest refresh rate (90 or 120 Hz where the phone has it),
+  installs Compose's speed-up profiles on first run, and no longer tracks every tile's position on each scroll
+  frame unless the Wallpaper look needs it.
+- **Page turnstile**: Win Settings, its pages and the weather, battery, steps and calendar apps swing in, and swing
+  away on back, like Windows Phone pages.
+- **Music tiles**: while a music app plays (YouTube Music, Spotify...), its tile shows the album art, the song and
+  play/pause and next buttons (previous too on wide tiles). Needs notification access.
+- **Voice search** in the app list: say an app or a search; "search the web" at the end of the results.
+- **Win Settings** moved to a cog at the top of the app list (the link at the bottom of Start is gone; the tile
+  stays). New settings icon, closer to the Windows Phone cog.
+- **40 accent colours** and **your own colour**: a colour picker with a hex code, for the accent and for any tile.
+- Fix: the home gesture (swipe up) now closes Win Settings and the small apps.
+
 ## v0.4.0
 
 - **Win Settings**: personalise is now Win Settings, laid out like Windows Phone settings. A "system" list

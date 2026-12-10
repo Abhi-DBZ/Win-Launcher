@@ -2,6 +2,8 @@ package com.winlauncher.app
 
 import android.Manifest
 import android.app.admin.DevicePolicyManager
+import android.app.SearchManager
+import android.speech.RecognizerIntent
 import android.content.ComponentName
 import android.graphics.drawable.ColorDrawable
 import android.provider.ContactsContract
@@ -101,6 +103,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private val backupOpener = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) readBackup(uri)
     }
+    private val voiceAsk = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (!said.isNullOrEmpty()) state.voiceQuery = said
+    }
     private val adminAsk = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         state.doubleTapLock = isLockAdmin()
     }
@@ -135,6 +141,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // A new or removed notification may mean a song started or stopped
         lifecycleScope.launch { NotificationHub.changes.collect { live.refreshMedia() } }
 
+        requestHighestRefreshRate()
         setContent { LauncherRoot(state, repo, live, weather, this) }
     }
 
@@ -170,8 +177,32 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Home pressed while Start is already on screen
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) state.homeSignal++
+        // Home pressed, or the home gesture. It closes whatever is open over Start; while Start was
+        // already in front it also scrolls back to the top. (A swipe-up home pauses the launcher
+        // for a moment, so "resumed" alone would miss it: that is why pages stayed open.)
+        if (intent.hasCategory(Intent.CATEGORY_HOME) || intent.action == Intent.ACTION_MAIN) {
+            state.homeToTop = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            state.homeSignal++
+        }
+    }
+
+    /**
+     * Asks for the screen's fastest refresh rate (90 or 120 Hz on many phones) at the current
+     * resolution, so scrolling and the turnstile are as smooth as the screen allows. Android can
+     * still lower it, for example in battery saver.
+     */
+    @Suppress("DEPRECATION")
+    private fun requestHighestRefreshRate() {
+        runCatching {
+            val disp = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+            val current = disp.mode
+            val best = disp.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            if (best.modeId != window.attributes.preferredDisplayModeId) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+            }
+        }
     }
 
     private fun isDefaultHome(): Boolean {
@@ -231,6 +262,27 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override val updater: Updater by lazy { Updater(applicationContext) }
+
+    override fun voiceSearch() {
+        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say an app, or what to search for")
+        runCatching { voiceAsk.launch(ask) }.onFailure {
+            // No speech service to answer us: the phone's own voice search, if there is one
+            if (!repo.openIntent(Intent(RecognizerIntent.ACTION_WEB_SEARCH))) toast("Voice search is not available on this phone")
+        }
+    }
+
+    override fun webSearch(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        repo.openIntent(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)) ||
+            repo.openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))))
+    }
+
+    override fun mediaPlayPause() = live.playPause()
+    override fun mediaNext() = live.skip(next = true)
+    override fun mediaPrevious() = live.skip(next = false)
 
     override fun openApp(app: AppItem) {
         state.markOpened(app.packageName)

@@ -185,8 +185,12 @@ class LauncherState(private val prefs: Prefs) {
     var leftAfterLaunch = false
     /** True between onStart and onStop. Repeating animations run only while this is true. */
     var visible by mutableStateOf(false)
-    /** Bumped each time Home is pressed while the launcher is already showing. */
+    /** Bumped each time Home is pressed (or the home gesture made). */
     var homeSignal by mutableIntStateOf(0)
+    /** The last Home came while Start was already in front: scroll back to the top. */
+    var homeToTop = false
+    /** Words from voice search, for the app list's search box. */
+    var voiceQuery by mutableStateOf<String?>(null)
     /** Bumped on every onResume, to play the return turnstile and refresh the clock. */
     var resumeSignal by mutableIntStateOf(0)
     /** Length of the swing-in, worked out by Start from the current layout. */

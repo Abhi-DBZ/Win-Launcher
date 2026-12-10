@@ -20,6 +20,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
+import android.media.session.MediaController
+import androidx.compose.ui.graphics.asImageBitmap
 import android.media.session.PlaybackState
 import android.os.BatteryManager
 import androidx.compose.runtime.getValue
@@ -42,7 +44,13 @@ data class BatteryInfo(
     /** Charge cycles (Android 14+), -1 when unknown. */
     val cycles: Int = -1
 )
-data class NowPlaying(val packageName: String, val title: String, val artist: String)
+data class NowPlaying(
+    val packageName: String,
+    val title: String,
+    val artist: String,
+    val playing: Boolean = true,
+    val art: androidx.compose.ui.graphics.ImageBitmap? = null
+)
 data class StorageInfo(val freeBytes: Long, val totalBytes: Long)
 data class NextEvent(
     val title: String,
@@ -99,10 +107,12 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             )?.let { readBattery(it) }
             registered = true
         }
+        watchSessions(true)
         refresh()
     }
 
     fun stop() {
+        watchSessions(false)
         if (registered) {
             runCatching { context.unregisterReceiver(batteryReceiver) }
             registered = false
@@ -231,21 +241,104 @@ class LiveInfo(private val context: Context) : SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
+    private var controller: MediaController? = null
+    private var artKey: String? = null
+    private var artCache: androidx.compose.ui.graphics.ImageBitmap? = null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val controllerCallback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = refreshMedia()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = refreshMedia()
+        override fun onSessionDestroyed() = refreshMedia()
+    }
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { refreshMedia() }
+    private var sessionsWatched = false
+
+    /** Follows players starting, stopping and changing song while the launcher is open. */
+    private fun watchSessions(on: Boolean) {
+        val msm = context.getSystemService(MediaSessionManager::class.java) ?: return
+        if (on && !sessionsWatched && NotificationHub.isGranted(context)) {
+            sessionsWatched = runCatching {
+                msm.addOnActiveSessionsChangedListener(sessionsListener, ComponentName(context, WinNotificationListener::class.java), mainHandler)
+                true
+            }.getOrDefault(false)
+        } else if (!on && sessionsWatched) {
+            runCatching { msm.removeOnActiveSessionsChangedListener(sessionsListener) }
+            sessionsWatched = false
+            controller?.let { runCatching { it.unregisterCallback(controllerCallback) } }
+            controller = null
+        }
+    }
+
+    /**
+     * The player for the music tile: the one playing, or else one that is paused (its tile keeps
+     * the controls so the song can be resumed).
+     */
     fun refreshMedia() {
-        if (!NotificationHub.isGranted(context)) { nowPlaying = null; return }
+        if (!NotificationHub.isGranted(context)) { setController(null); nowPlaying = null; return }
         val sessions = runCatching {
             context.getSystemService(MediaSessionManager::class.java)
                 .getActiveSessions(ComponentName(context, WinNotificationListener::class.java))
         }.getOrNull().orEmpty()
-        val playing = sessions.firstOrNull {
-            val s = it.playbackState?.state
-            s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING
-        }
-        val meta = playing?.metadata
+        fun stateOf(c: MediaController) = c.playbackState?.state
+        val chosen = sessions.firstOrNull { stateOf(it) == PlaybackState.STATE_PLAYING || stateOf(it) == PlaybackState.STATE_BUFFERING }
+            ?: sessions.firstOrNull { stateOf(it) == PlaybackState.STATE_PAUSED && it.metadata != null }
+        setController(chosen)
+        val meta = chosen?.metadata
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         val artist = (meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
-        nowPlaying = if (playing != null && title.isNotBlank()) NowPlaying(playing.packageName, title, artist) else null
+        if (chosen == null || title.isBlank()) { nowPlaying = null; return }
+        val s = stateOf(chosen)
+        nowPlaying = NowPlaying(
+            packageName = chosen.packageName,
+            title = title,
+            artist = artist,
+            playing = s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING,
+            art = artFor(chosen.packageName + "|" + title, meta)
+        )
+    }
+
+    private fun setController(c: MediaController?) {
+        if (controller?.sessionToken == c?.sessionToken) return
+        controller?.let { runCatching { it.unregisterCallback(controllerCallback) } }
+        controller = c
+        if (c != null && sessionsWatched) runCatching { c.registerCallback(controllerCallback, mainHandler) }
+    }
+
+    /** The album art, scaled down to tile size; converted once per song. */
+    private fun artFor(key: String, meta: MediaMetadata): androidx.compose.ui.graphics.ImageBitmap? {
+        if (key == artKey) return artCache
+        val bmp = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        artKey = key
+        artCache = bmp?.let { b ->
+            runCatching {
+                // A hardware bitmap cannot be scaled: copy it into normal memory first
+                val soft = if (b.config == android.graphics.Bitmap.Config.HARDWARE) b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else b
+                val big = maxOf(soft.width, soft.height)
+                val out = if (big > 512) {
+                    val f = 512f / big
+                    android.graphics.Bitmap.createScaledBitmap(soft, (soft.width * f).toInt().coerceAtLeast(1), (soft.height * f).toInt().coerceAtLeast(1), true)
+                } else soft
+                out.asImageBitmap()
+            }.getOrNull()
+        }
+        return artCache
+    }
+
+    fun playPause() {
+        val c = controller ?: return
+        val s = c.playbackState?.state
+        runCatching {
+            if (s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING) c.transportControls.pause()
+            else c.transportControls.play()
+        }
+    }
+
+    fun skip(next: Boolean) {
+        val c = controller ?: return
+        runCatching { if (next) c.transportControls.skipToNext() else c.transportControls.skipToPrevious() }
     }
 
     private fun readBattery(i: Intent) {

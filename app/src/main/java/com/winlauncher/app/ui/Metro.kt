@@ -3,6 +3,10 @@ package com.winlauncher.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +64,7 @@ data class BarAction(val icon: ImageVector, val label: String, val onClick: () -
  * headers that swipe sideways (the current one bright, the next ones dimmed), and an app bar of
  * round buttons along the bottom. With one pivot it is a plain page with a big title.
  *
- * [turnstile]: the page swings in from the left edge as it opens (Win Launcher's own apps).
+ * [turnstile]: the page swings in from the left edge as it opens, and swings away again on back.
  */
 @Composable
 fun MetroPage(
@@ -75,10 +79,21 @@ fun MetroPage(
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = startPivot.coerceIn(0, (pivots.size - 1).coerceAtLeast(0))) { pivots.size }
-    BackHandler(onBack = onBack)
-
     val swing = remember { Animatable(if (turnstile) 0f else 1f) }
-    LaunchedEffect(Unit) { if (turnstile) swing.animateTo(1f, tween(320, easing = LinearOutSlowInEasing)) }
+    LaunchedEffect(Unit) { if (turnstile) swing.animateTo(1f, tween(300, easing = LinearOutSlowInEasing)) }
+    var closing by remember { mutableStateOf(false) }
+    // Back swings the page away first, then closes it
+    val close: () -> Unit = {
+        if (!closing) {
+            closing = true
+            if (turnstile) scope.launch {
+                swing.stop()
+                swing.animateTo(0f, tween(200, easing = FastOutLinearInEasing))
+                onBack()
+            } else onBack()
+        }
+    }
+    BackHandler(onBack = close)
     val density = LocalDensity.current
 
     Column(
@@ -88,7 +103,8 @@ fun MetroPage(
                 val t = swing.value
                 if (t < 1f) {
                     transformOrigin = TransformOrigin(0f, 0.5f)
-                    rotationY = 70f * (1f - t)
+                    // In: from the left edge, turned away. Out: turning away the other way, like a page flipping off
+                    rotationY = if (closing) -70f * (1f - t) else 70f * (1f - t)
                     cameraDistance = 14f * density.density
                     alpha = t
                 }
@@ -99,7 +115,7 @@ fun MetroPage(
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).plainClick("Back", onBack), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).plainClick("Back", close), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.back, p.fg, 20.dp)
             }
             BasicText(app.uppercase(), style = textStyle(13, FontWeight.SemiBold, p.fg).copy(letterSpacing = 1.sp))

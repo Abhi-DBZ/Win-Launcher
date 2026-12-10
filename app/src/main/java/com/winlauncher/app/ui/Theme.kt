@@ -64,13 +64,19 @@ val LocalScreenSize = compositionLocalOf { IntSize.Zero }
 fun textStyle(size: Int, weight: FontWeight = FontWeight.Normal, color: Color) =
     TextStyle(fontFamily = Selawik, fontSize = size.sp, fontWeight = weight, color = color)
 
-/** The 20 accent colours of the classic tile palette. */
+/** Accent colours: the 20 of the classic tile palette, then 20 more. */
 val Accents: List<Pair<String, Int>> = listOf(
     "Lime" to 0xFFA4C400, "Green" to 0xFF60A917, "Emerald" to 0xFF008A00, "Teal" to 0xFF00ABA9,
     "Cyan" to 0xFF1BA1E2, "Cobalt" to 0xFF0050EF, "Indigo" to 0xFF6A00FF, "Violet" to 0xFFAA00FF,
     "Pink" to 0xFFF472D0, "Magenta" to 0xFFD80073, "Crimson" to 0xFFA20025, "Red" to 0xFFE51400,
     "Orange" to 0xFFFA6800, "Amber" to 0xFFF0A30A, "Yellow" to 0xFFE3C800, "Brown" to 0xFF825A2C,
-    "Olive" to 0xFF6D8764, "Steel" to 0xFF647687, "Mauve" to 0xFF76608A, "Taupe" to 0xFF87794E
+    "Olive" to 0xFF6D8764, "Steel" to 0xFF647687, "Mauve" to 0xFF76608A, "Taupe" to 0xFF87794E,
+    // More of our own, all dark enough for white text
+    "Navy" to 0xFF203A8F, "Royal" to 0xFF2D5BD8, "Sky" to 0xFF2E8FD0, "Ocean" to 0xFF00708A,
+    "Aqua" to 0xFF0099A8, "Mint" to 0xFF00A06A, "Jade" to 0xFF0B8457, "Forest" to 0xFF2D6A31,
+    "Moss" to 0xFF5C7A1F, "Gold" to 0xFFB8930A, "Mustard" to 0xFFA87C00, "Coral" to 0xFFF0544C,
+    "Salmon" to 0xFFD9606A, "Rose" to 0xFFD0115A, "Raspberry" to 0xFFA8005A, "Plum" to 0xFF8E2C7D,
+    "Grape" to 0xFF5B2A86, "Lavender" to 0xFF7E62C8, "Slate" to 0xFF4A5A6A, "Graphite" to 0xFF3B3B3B
 ).map { it.first to it.second.toInt() }
 
 /** Thin line icons drawn from SVG path data, so the look stays the same on every phone. */
@@ -105,7 +111,8 @@ object Glyphs {
     val folder = line("M3 6h6l2 2h10v11H3z")
     val people = line("M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 1 0 0 7 M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6 M16 4.5a3 3 0 0 1 0 6 M18 14c2.2 0.6 3.5 2.6 3.5 5")
     val lock = line("M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3")
-    val gear = line("M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1 M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0")
+    /** A cog with eight square teeth, like the Windows Phone settings icon. */
+    val gear = line("M19.37 10.16 L22.07 10.40 L22.07 13.60 L19.37 13.84 L18.51 15.91 L20.25 18.00 L18.00 20.25 L15.91 18.51 L13.84 19.37 L13.60 22.07 L10.40 22.07 L10.16 19.37 L8.09 18.51 L6.00 20.25 L3.75 18.00 L5.49 15.91 L4.63 13.84 L1.93 13.60 L1.93 10.40 L4.63 10.16 L5.49 8.09 L3.75 6.00 L6.00 3.75 L8.09 5.49 L10.16 4.63 L10.40 1.93 L13.60 1.93 L13.84 4.63 L15.91 5.49 L18.00 3.75 L20.25 6.00 L18.51 8.09Z M8.4 12a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0", 1.6f)
     val refresh = line("M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7", 1.8f)
     val plus = line("M12 5v14 M5 12h14", 1.8f)
     val calendar = line("M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4")
@@ -114,6 +121,11 @@ object Glyphs {
     val moon = line("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")
     val goal = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0")
     val left = line("M15 5l-7 7 7 7", 1.8f)
+    val play = line("M8 5v14l11-7z", 1.8f)
+    val pause = line("M8 5v14 M16 5v14", 2.4f)
+    val next = line("M6 5v14l9-7z M18 5v14", 1.8f)
+    val prev = line("M18 5v14l-9-7z M6 5v14", 1.8f)
+    val mic = line("M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3", 1.8f)
     val right = line("M9 5l7 7-7 7", 1.8f)
 }
 

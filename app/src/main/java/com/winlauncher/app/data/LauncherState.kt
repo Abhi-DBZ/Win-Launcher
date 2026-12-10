@@ -54,6 +54,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _white.value
         set(v) { _white.value = v; prefs.whiteIcons = v }
 
+    private val _highRefresh = mutableStateOf(prefs.highRefresh)
+    var highRefresh: Boolean
+        get() = _highRefresh.value
+        set(v) { _highRefresh.value = v; prefs.highRefresh = v }
+
     private val _photoMotion = mutableStateOf(prefs.photoMotion)
     var photoMotion: Boolean
         get() = _photoMotion.value
@@ -222,6 +227,8 @@ class LauncherState(private val prefs: Prefs) {
     var openFolder by mutableStateOf<String?>(null)
     /** Key of the folder whose app picker (the + in an open folder) is showing. */
     var pickFolder by mutableStateOf<String?>(null)
+    /** In edit mode: the tile whose size picker is showing. */
+    var sizingId by mutableStateOf<Long?>(null)
     var peopleOpen by mutableStateOf(false)
     var phase by mutableStateOf(Phase.Idle)
     var launchId by mutableStateOf<Long?>(null)
@@ -322,6 +329,13 @@ class LauncherState(private val prefs: Prefs) {
         val i = tiles.indexOfFirst { it.id == id }
         if (i < 0) return
         tiles[i] = tiles[i].copy(size = tiles[i].size.next()); save()
+    }
+
+    /** Gives tile [id] the size picked in edit mode. */
+    fun setSize(id: Long, size: TileSize) {
+        val i = tiles.indexOfFirst { it.id == id }
+        if (i < 0 || tiles[i].size == size) return
+        tiles[i] = tiles[i].copy(size = size); save()
     }
 
     fun move(from: Int, to: Int) {

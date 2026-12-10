@@ -249,7 +249,14 @@ class LiveInfo(private val context: Context) : SensorEventListener {
     private var artCache: androidx.compose.ui.graphics.ImageBitmap? = null
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val controllerCallback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) = refreshMedia()
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            // Players send a new state for every position tick: only playing <-> paused changes the
+            // tile, so skip the session lookup and art for the rest
+            val playing = state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
+            val np = nowPlaying
+            if (np != null && np.playing == playing) { mediaVersion++; return }
+            refreshMedia()
+        }
         override fun onMetadataChanged(metadata: MediaMetadata?) = refreshMedia()
         override fun onSessionDestroyed() = refreshMedia()
         override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) = refreshMedia()

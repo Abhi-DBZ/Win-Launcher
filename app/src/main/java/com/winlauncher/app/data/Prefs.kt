@@ -65,6 +65,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("white_icons", true)
         set(v) = sp.edit().putBoolean("white_icons", v).apply()
 
+    /** Highest screen refresh rate while Win Launcher is open. Off by default: it costs battery. */
+    var highRefresh: Boolean
+        get() = sp.getBoolean("high_refresh", false)
+        set(v) = sp.edit().putBoolean("high_refresh", v).apply()
+
     /** Slow zoom on the photos tile. Off by default: it redraws the tile on every frame. */
     var photoMotion: Boolean
         get() = sp.getBoolean("photo_motion", false)

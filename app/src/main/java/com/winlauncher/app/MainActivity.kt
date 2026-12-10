@@ -28,6 +28,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.lifecycleScope
 import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.core.AppRepository
@@ -153,10 +155,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
             else if (state.background == Background.Photo) state.background = Background.Dark
         }
         lifecycleScope.launch { state.tilePhotos = withContext(Dispatchers.IO) { loadTilePhotos() } }
-        // A new or removed notification may mean a song started or stopped
-        lifecycleScope.launch { NotificationHub.changes.collect { live.refreshMedia() } }
+        // A new or removed notification may mean a song started or stopped: checked only while the
+        // launcher is on screen (it is checked again on return anyway)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { NotificationHub.changes.collect { live.refreshMedia() } }
+        }
+        // High refresh rate only when asked for in Win Settings (it costs battery the whole time Start is open)
+        lifecycleScope.launch { snapshotFlow { state.highRefresh }.collect { applyRefreshRate(it) } }
 
-        requestHighestRefreshRate()
         setContent { LauncherRoot(state, repo, live, weather, this) }
     }
 
@@ -202,20 +208,22 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     /**
-     * Asks for the screen's fastest refresh rate (90 or 120 Hz on many phones) at the current
-     * resolution, so scrolling and the turnstile are as smooth as the screen allows. Android can
-     * still lower it, for example in battery saver.
+     * With [high]: asks for the screen's fastest refresh rate (90 or 120 Hz on many phones) at the
+     * current resolution. That pins the screen there even when nothing moves, so it is off by
+     * default: then the phone picks the rate itself (and drops it when Start is still).
      */
     @Suppress("DEPRECATION")
-    private fun requestHighestRefreshRate() {
+    private fun applyRefreshRate(high: Boolean) {
         runCatching {
-            val disp = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
-            val current = disp.mode
-            val best = disp.supportedModes
-                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-                .maxByOrNull { it.refreshRate } ?: return
-            if (best.modeId != window.attributes.preferredDisplayModeId) {
-                window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+            val wanted = if (!high) 0 else {
+                val disp = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+                val current = disp.mode
+                disp.supportedModes
+                    .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                    .maxByOrNull { it.refreshRate }?.modeId ?: return
+            }
+            if (wanted != window.attributes.preferredDisplayModeId) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = wanted }
             }
         }
     }

@@ -241,12 +241,12 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
         pivots = listOf("now", "details"),
         onBack = onClose,
         turnstile = state.animations,
+        // One button: the phone's own battery page in Settings (usage, saver and the rest are there)
         actions = listOf(
-            BarAction(Glyphs.battery, "usage") {
-                actions.startIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) || actions.startIntent(Intent(Settings.ACTION_SETTINGS))
-            },
-            BarAction(Glyphs.bolt, "saver") {
-                actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) || actions.startIntent(Intent(Settings.ACTION_SETTINGS))
+            BarAction(Glyphs.battery, "more info") {
+                actions.startIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) ||
+                    actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) ||
+                    actions.startIntent(Intent(Settings.ACTION_SETTINGS))
             }
         )
     ) { page ->

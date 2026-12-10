@@ -79,4 +79,15 @@ class TileLayoutTest {
         assertEquals(listOf(0, 2, 4), p.placed.map { it.col })
         assertEquals(2, p.rows)
     }
+
+    @Test
+    fun everySizeMapsToAClassicLook() {
+        assertEquals(TileSize.Small, TileSize.Bar.look)
+        assertEquals(TileSize.Small, TileSize.Tall.look)
+        assertEquals(TileSize.Wide, TileSize.Wide3.look)
+        assertEquals(TileSize.Large, TileSize.Big.look)
+        assertEquals(TileSize.Large, TileSize.Wide43.look)
+        assertEquals("2\u00D71", TileSize.Bar.label)
+        assertEquals(TileSize.entries.toSet(), TileSize.picker.toSet())
+    }
 }

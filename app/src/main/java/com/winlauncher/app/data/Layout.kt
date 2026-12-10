@@ -2,14 +2,31 @@ package com.winlauncher.app.data
 
 /** Tile sizes in grid blocks (columns x rows). */
 enum class TileSize(val w: Int, val h: Int) {
-    Small(1, 1), Medium(2, 2), Wide(4, 2), Large(4, 4);
+    Small(1, 1), Medium(2, 2), Wide(4, 2), Large(4, 4),
+    // More shapes. Saved by name, so the names above must never change.
+    Bar(2, 1), Tall(1, 2), Wide3(3, 2), Big(3, 3), Wide43(4, 3);
 
-    /** Order the resize button walks through. */
-    fun next(): TileSize = when (this) {
-        Small -> Medium
-        Medium -> Wide
-        Wide -> Large
-        Large -> Small
+    /** "2×1": columns by rows, as the size picker shows it. */
+    val label: String get() = "$w\u00D7$h"
+
+    /**
+     * Which of the four classic layouts a tile face uses at this size: one block wide or high is
+     * drawn like a small tile, three or more each way like a large one, the rest wide or medium.
+     */
+    val look: TileSize
+        get() = when {
+            w == 1 || h == 1 -> Small
+            w >= 3 && h >= 3 -> Large
+            w > h -> Wide
+            else -> Medium
+        }
+
+    /** The next size in the picker's order (smallest to largest). */
+    fun next(): TileSize = picker[(picker.indexOf(this) + 1) % picker.size]
+
+    companion object {
+        /** Every size, smallest first: the order of the size picker in edit mode. */
+        val picker: List<TileSize> = listOf(Small, Bar, Tall, Medium, Wide3, Wide, Big, Wide43, Large)
     }
 }
 

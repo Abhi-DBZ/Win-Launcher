@@ -25,6 +25,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import com.winlauncher.app.data.PEOPLE_TILE
@@ -198,7 +201,7 @@ data class TileModel(
 )
 
 /** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
-private const val FLIP_EVERY_MS = 5000L
+private const val FLIP_EVERY_MS = 7000L
 /** Time each picture of the photos tile stays. */
 private const val PHOTO_EVERY_MS = 8000L
 
@@ -250,7 +253,7 @@ fun StartScreen(
     // Live tiles flip one at a time, at random, every few seconds. Only while Start is on screen:
     // each flip draws frames for most of a second, so the loop stops (no timer, no frames) otherwise.
     val flips = remember { mutableStateMapOf<Long, Boolean>() }
-    val flippable = models.filter { it.second.back != null && it.second.tile.size != TileSize.Small }.map { it.second.tile.id }
+    val flippable = models.filter { it.second.back != null && it.second.tile.size.look != TileSize.Small }.map { it.second.tile.id }
     val flippableNow = rememberUpdatedState(flippable)
     LaunchedEffect(state.liveTiles) { if (!state.liveTiles) flips.clear() }
     LaunchedEffect(state.liveTiles, active) {
@@ -405,6 +408,8 @@ fun StartScreen(
         val contentBottom = layout.placed.maxOfOrNull { tileY(it) + it.h * step - gap } ?: 0f
         val panelEnd = if (cut != null && panelPx > 0f) cut * step + panelPx else 0f
         val gridHeight = with(density) { max(0f, max(contentBottom, panelEnd)).toDp() }
+        // Height of the size picker, so the last tiles can still be scrolled up above it
+        val pickerH = remember { mutableIntStateOf(0) }
 
         Column(
             Modifier
@@ -535,7 +540,88 @@ fun StartScreen(
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             // Room to scroll Start up above the keyboard while replying (zero otherwise)
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
+            Spacer(Modifier.height(with(density) { (if (state.sizingId != null && state.editingId != null) pickerH.intValue else 0).toDp() }))
         }
+
+        // Edit mode: every size at once for the tile being edited (the resize button opens it)
+        val sizing = state.sizingId?.let { id -> state.tiles.firstOrNull { it.id == id } }
+        LaunchedEffect(state.editingId) {
+            val e = state.editingId
+            // Leaving edit mode closes it; picking another tile moves it to that tile
+            if (e == null) state.sizingId = null else if (state.sizingId != null && state.sizingId != e) state.sizingId = e
+        }
+        androidx.activity.compose.BackHandler(enabled = sizing != null) { state.sizingId = null }
+        if (sizing != null && state.editingId != null) {
+            SizePicker(
+                current = sizing.size,
+                cols = cols,
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { pickerH.intValue = it.height },
+                onPick = { state.setSize(sizing.id, it) },
+                onDone = { state.sizingId = null }
+            )
+        }
+    }
+}
+
+/**
+ * The size picker of edit mode: each size drawn as its shape on a 4 by 4 grid, with "2×1" under
+ * it. Tapping one resizes the tile at once (the tiles glide to their new places); done closes it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick: (TileSize) -> Unit, onDone: () -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD))
+            // Taps on the picker stay in it (they must not end edit mode)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                "TILE SIZE", style = textStyle(12, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp),
+                modifier = Modifier.weight(1f)
+            )
+            BasicText(
+                "done", style = textStyle(15, FontWeight.SemiBold, p.fg),
+                modifier = Modifier.plainClick("Done choosing the size", onDone).padding(horizontal = 8.dp, vertical = 10.dp)
+            )
+        }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TileSize.picker.filter { it.w <= cols }.forEach { size ->
+                val on = size == current
+                val fill = if (on) p.accent else p.fg.copy(alpha = 0.7f)
+                val faint = p.fg.copy(alpha = 0.12f)
+                Column(
+                    Modifier
+                        .width(62.dp)
+                        .plainClick("Size ${size.label}" + if (on) ", current" else "") { onPick(size) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Canvas(Modifier.size(44.dp)) {
+                        val gapPx = 2.dp.toPx()
+                        val cell = (this.size.width - 3 * gapPx) / 4f
+                        for (r in 0 until 4) for (c in 0 until 4) {
+                            drawRect(
+                                if (c < size.w && r < size.h) fill else faint,
+                                topLeft = Offset(c * (cell + gapPx), r * (cell + gapPx)),
+                                size = Size(cell, cell)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    BasicText(size.label, style = textStyle(13, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accent else p.fg))
+                }
+            }
+        }
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -584,7 +670,8 @@ private fun TileView(
     val scope = rememberCoroutineScope()
     val editing = state.editingId != null
     val selected = state.editingId == m.tile.id
-    val small = placed.w == 1
+    // One block wide or one block high: drawn like a small tile (icon only)
+    val small = placed.w == 1 || placed.h == 1
     val target = IntOffset(x.roundToInt(), y.roundToInt())
     // The gesture blocks below outlive recompositions: read the latest values through these
     val tapNow by rememberUpdatedState(onTap)
@@ -775,8 +862,9 @@ private fun TileView(
             EditButton(Glyphs.close, "Unpin ${m.label}", btn, Modifier.align(Alignment.TopEnd).padding(3.dp)) {
                 state.unpin(m.tile.id)
             }
-            EditButton(Glyphs.resize, "Resize ${m.label}", btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
-                state.resize(m.tile.id)
+            // Opens the size picker (every size at once, instead of stepping through them)
+            EditButton(Glyphs.resize, "Change the size of ${m.label}", btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
+                state.sizingId = if (state.sizingId == m.tile.id) null else m.tile.id
             }
         }
     }
@@ -1313,9 +1401,9 @@ private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, size: TileSize
         }
     }
     Box(Modifier.fillMaxSize()) {
-        when (size) {
+        when (size.look) {
             TileSize.Small -> {
-                val ring = (wDp * 0.5f).coerceIn(28f, 44f)
+                val ring = (min(wDp, hDp) * 0.5f).coerceIn(28f, 44f)
                 MediaRing(playIcon, playLabel, ink, ring, controls, Modifier.align(Alignment.Center), onClick = playPause)
             }
             TileSize.Medium -> {
@@ -1343,6 +1431,7 @@ private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, size: TileSize
                 BasicText(m.label, style = textStyle(14, SemiLight, ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp))
             }
+            else -> Unit
         }
     }
 }
@@ -1363,10 +1452,10 @@ private fun MediaRing(icon: ImageVector, label: String, ink: Color, ringDp: Floa
 }
 
 /** Grid size of a folder or people tile by tile size: columns to rows. */
-private fun mosaicGrid(size: TileSize): Pair<Int, Int> = when (size) {
-    TileSize.Small, TileSize.Medium -> 2 to 2
+private fun mosaicGrid(size: TileSize): Pair<Int, Int> = when (size.look) {
     TileSize.Wide -> 4 to 2
     TileSize.Large -> 3 to 3
+    else -> 2 to 2
 }
 
 @Composable
@@ -1572,7 +1661,7 @@ private fun buildModel(
                     Line("${WeatherParser.describe(w.code)}, ${WeatherParser.temp(w.maxC, f)} / ${WeatherParser.temp(w.minC, f)}")
                 )
                 // A large tile has room for the next days; smaller ones keep to today
-                val days = if (t.size == TileSize.Large) w.days.map { d ->
+                val days = if (t.size.look == TileSize.Large) w.days.map { d ->
                     Line("${d.day}  ${WeatherParser.temp(d.maxC, f)} / ${WeatherParser.temp(d.minC, f)}  ${WeatherParser.describe(d.code)}")
                 } else emptyList()
                 Face.Text(WeatherParser.temp(w.tempC, f), today + days)
@@ -1628,7 +1717,7 @@ private fun buildModel(
             val front: Face = if (n == null) Face.Iconic(0) else {
                 val first = n.text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
                 val rest = n.text.trim().removePrefix(first).trim()
-                Face.Text(null, listOf(Line(first, true), Line(rest, maxLines = if (t.size == TileSize.Large) 12 else 4)).filter { it.text.isNotBlank() })
+                Face.Text(null, listOf(Line(first, true), Line(rest, maxLines = if (t.size.look == TileSize.Large) 12 else 4)).filter { it.text.isNotBlank() })
             }
             return TileModel(t, null, "Notes", front, null, Glyphs.note)
         }

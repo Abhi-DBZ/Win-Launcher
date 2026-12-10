@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.7.3
+
+- **Uses much less battery**:
+  - The screen is no longer held at its highest refresh rate while Start is open. That kept a 120 Hz screen
+    at 120 Hz even when nothing moved. It is now a switch, off by default (Win Settings >
+    gestures+animations > highest refresh rate).
+  - Ongoing notifications (music, downloads, navigation, timers) no longer make Win Launcher read every
+    notification again; some of them update every second, even while you were in other apps. Bursts of
+    messages are read once.
+  - The song check runs only while Win Launcher is on screen, and a player's position ticks no longer
+    reload the song and its art.
+  - Live tiles flip every 7 seconds instead of 5.
+- **More tile sizes**: 2×1, 1×2, 3×2, 3×3 and 4×3, besides small, medium, wide and large. In edit mode the
+  resize button opens a **size picker** with every size drawn as its shape: tap one and the tile changes at once.
+- **Battery app**: one button at the bottom, more info, which opens the phone's battery page in Settings
+  (it replaces usage and saver).
+
 ## v0.7.2
 
 - **Updates from the private repository**: Win Settings > updates has a box for a GitHub access key (a

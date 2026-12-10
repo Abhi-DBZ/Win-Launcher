@@ -386,6 +386,12 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
         state.animations = it
     }
     SwitchRow(
+        "Highest refresh rate",
+        "Keeps the screen at its fastest rate (90 or 120 Hz) while Start is open: a little smoother, but it uses " +
+            "more battery even when nothing moves. Off: the phone picks the rate itself.",
+        state.highRefresh, state.rounded
+    ) { state.highRefresh = it }
+    SwitchRow(
         "Double-tap to lock",
         "Double-tap an empty part of Start to turn the screen off. Needs the screen-lock permission. " +
             "After a lock like this the phone asks for your PIN once, not your fingerprint. " +

@@ -149,10 +149,13 @@ object NotificationHub {
         summaryTotals.forEach { (pkg, total) -> if (pkg in counts && total > (counts[pkg] ?: 0)) counts[pkg] = total }
         replies.clear()
         replies.putAll(replyActions)
+        val newItems = items.sortedByDescending { it.postedAt }.take(150)
+        // Only a real change wakes the screens (and the now-playing check)
+        val changed = counts != _counts.value || latest != _latest.value || newItems != _items.value
         _counts.value = counts
         _latest.value = latest
-        _items.value = items.sortedByDescending { it.postedAt }.take(150)
-        _changes.value = _changes.value + 1
+        _items.value = newItems
+        if (changed) _changes.value = _changes.value + 1
     }
 }
 
@@ -163,12 +166,30 @@ class WinNotificationListener : NotificationListenerService() {
         sync()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) = sync()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val syncNow = Runnable { sync() }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) = sync()
+    // Ongoing notifications (music, downloads, navigation, timers) are left out of tiles anyway, and
+    // some update every second: reading every notification again for each of those drained the
+    // battery. A burst of changes (a chat posting several messages) is read once, shortly after.
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn?.isOngoing == true) return
+        later()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn?.isOngoing == true) return
+        later()
+    }
+
+    private fun later() {
+        handler.removeCallbacks(syncNow)
+        handler.postDelayed(syncNow, 400L)
+    }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        handler.removeCallbacks(syncNow)
         NotificationHub.listener = null
         NotificationHub.update(null, packageName)
     }

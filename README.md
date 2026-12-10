@@ -30,7 +30,8 @@ walks through the colours, the gestures and the optional live-tile permissions.
 ## Features
 
 ### Start screen
-- **Tiles in four sizes**: small, medium, wide and large, on a grid of **4, 5 or 6 tiles per row**.
+- **Tiles in nine sizes**: 1×1, 2×1, 1×2, 2×2, 3×2, 4×2, 3×3, 4×3 and 4×4, on a grid of **4, 5 or 6 tiles per row**.
+  In edit mode the resize button opens a size picker with every shape drawn out: tap the one you want.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
 - Tiles **glide** to their new place after every change.
 - Pin any app from the app list, plus built-in tiles: **Win Settings**, **Clock**, **Weather**, **Photos**, **People**, **Battery**, **Steps** and **Storage**.

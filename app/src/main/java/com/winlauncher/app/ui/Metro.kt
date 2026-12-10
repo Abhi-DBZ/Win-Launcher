@@ -11,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -311,19 +313,26 @@ fun MetroSlider(value: Float, steps: Int = 0, modifier: Modifier = Modifier, onC
         val c = f.coerceIn(0f, 1f)
         return if (steps > 0) kotlin.math.round(c * steps) / steps else c
     }
+    // Sideways drags only, so the page still scrolls up and down over the slider
+    var widthPx by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    var x by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val dragState = androidx.compose.foundation.gestures.rememberDraggableState { d ->
+        x += d
+        now.value(snap(x / widthPx))
+    }
     Box(
         modifier
             .fillMaxWidth()
             .height(40.dp)
+            .onSizeChanged { widthPx = it.width.coerceAtLeast(1).toFloat() }
             .pointerInput(steps) {
                 detectTapGestures { o -> now.value(snap(o.x / size.width)) }
             }
-            .pointerInput(steps) {
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    now.value(snap(change.position.x / size.width))
-                }
-            },
+            .draggable(
+                state = dragState,
+                orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+                onDragStarted = { o -> x = o.x; now.value(snap(x / widthPx)) }
+            ),
         contentAlignment = Alignment.CenterStart
     ) {
         val f = value.coerceIn(0f, 1f)

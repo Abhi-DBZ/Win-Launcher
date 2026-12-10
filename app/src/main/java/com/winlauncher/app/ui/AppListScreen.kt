@@ -1,6 +1,19 @@
 package com.winlauncher.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -228,9 +241,10 @@ fun AppListScreen(
                     }
                 )
             }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
             ) {
                 if (selecting) {
@@ -304,6 +318,9 @@ fun AppListScreen(
                     }
                 }
                 item(key = "end") { if (!selecting) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
+            }
+            // The letter square on the right edge while scrolling; hold and drag it to run through the list
+            if (q.isEmpty() && groups.size > 1) LetterScroller(listState, headerIndex, state.rounded)
             }
             // Select mode's app bar: pin everything ticked, or stop
             AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
@@ -534,6 +551,85 @@ private fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, o
                 }
                 // Keep the last row's boxes the same size as the others
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/**
+ * The letter square on the right edge, Windows Phone style: it rides down the list while it
+ * scrolls, showing the letter at the top, and fades a second after scrolling stops. Hold it and drag
+ * to run through the list; a small tick marks each new letter.
+ */
+@Composable
+private fun BoxScope.LetterScroller(listState: LazyListState, headerIndex: Map<String, Int>, rounded: Boolean) {
+    val p = LocalPalette.current
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var shown by remember { mutableStateOf(false) }
+    val scrolling = listState.isScrollInProgress
+    LaunchedEffect(scrolling, dragging) {
+        if (scrolling || dragging) shown = true else { delay(1200); shown = false }
+    }
+    val current by remember(headerIndex) {
+        derivedStateOf {
+            val first = listState.firstVisibleItemIndex
+            headerIndex.entries.lastOrNull { it.value <= first }?.key ?: headerIndex.keys.firstOrNull().orEmpty()
+        }
+    }
+    // How far down the list: the first item shown, out of the items that can be first
+    val progress by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val visible = info.visibleItemsInfo
+            if (info.totalItemsCount == 0 || visible.isEmpty()) 0f else {
+                val pos = listState.firstVisibleItemIndex + listState.firstVisibleItemScrollOffset / visible.first().size.coerceAtLeast(1).toFloat()
+                (pos / (info.totalItemsCount - visible.size).coerceAtLeast(1)).coerceIn(0f, 1f)
+            }
+        }
+    }
+    LaunchedEffect(current) { if (dragging) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val thumb = 48.dp
+        val pad = with(density) { 8.dp.toPx() }
+        val track = (constraints.maxHeight - with(density) { thumb.toPx() } - 2 * pad).coerceAtLeast(1f)
+        val y = if (dragging) dragY else progress * track
+        AnimatedVisibility(shown, modifier = Modifier.align(Alignment.TopEnd), enter = fadeIn(tween(150)), exit = fadeOut(tween(250))) {
+            val scale by animateFloatAsState(if (dragging) 1.18f else 1f, tween(150), label = "letterScale")
+            Box(
+                Modifier
+                    .offset { IntOffset(0, (pad + y).roundToInt()) }
+                    .padding(end = 12.dp)
+                    .size(thumb)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .background(p.accent, shapeOf(rounded))
+                    .semantics { contentDescription = "Letter $current, drag to scroll" }
+                    .pointerInput(track) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragY = progress * track; dragging = true },
+                            onDragEnd = { dragging = false },
+                            onDragCancel = { dragging = false },
+                            onVerticalDrag = { change, dy ->
+                                change.consume()
+                                dragY = (dragY + dy).coerceIn(0f, track)
+                                val info = listState.layoutInfo
+                                val total = info.totalItemsCount
+                                if (total > 0) {
+                                    val frac = dragY / track
+                                    val last = (total - info.visibleItemsInfo.size).coerceAtLeast(0)
+                                    val target = if (frac >= 0.999f) total - 1 else (frac * last).roundToInt().coerceIn(0, total - 1)
+                                    scope.launch { listState.scrollToItem(target) }
+                                }
+                            }
+                        )
+                    }
+                    .padding(start = 8.dp, bottom = 2.dp),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                BasicText(current.lowercase(), style = textStyle(26, FontWeight.Light, Color.White))
             }
         }
     }

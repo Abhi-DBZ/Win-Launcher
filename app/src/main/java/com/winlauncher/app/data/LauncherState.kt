@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 enum class Phase { Idle, Out, In }
 
 /** The launcher's own small apps behind its tiles. */
-enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes }
+enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc }
 
 /**
  * Everything the screens read. Settings write through to [Prefs] when set;

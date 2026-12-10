@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.0
+
+- **Calculator**, a new small app with three pivots: standard, scientific (degrees/radians, sin, cos, tan, ln, log,
+  square root, powers, brackets, 1/x, factorial, pi, e) and a converter (length, weight, temperature, area, volume,
+  speed, time, data, energy, angle). The answer shows as you type; keys light up in your accent colour. Add the
+  tile from Win Settings > applications > calculator; turned off, the tile opens your phone's calculator.
+- **Letter scroller** in the app list: a letter square rides down the right edge while you scroll. Hold it and
+  drag to run through the list.
+- **Music tile**: no album art any more. The song sits on the tile's own colour with Windows Phone round buttons,
+  laid out for each size: one play/pause ring on a small tile, three rings on medium, wide and large tiles.
+- Fixed: a music tile could show the song upside down when the tile had flipped just before the music started.
+
 ## v0.6.0
 
 - **Win Settings** is now the first row of the app list, like an app (with "update" beside it when a new version

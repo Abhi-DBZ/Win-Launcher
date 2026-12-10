@@ -36,6 +36,8 @@ const val ME_TILE = "w:me"
 const val QUICK_TILE = "w:quick"
 /** Quick notes; the newest shows on the tile. */
 const val NOTES_TILE = "w:notes"
+/** The calculator: standard, scientific and converter. */
+const val CALC_TILE = "w:calc"
 
 /** Folder tiles have keys "f:<number>"; what is inside is saved separately (Prefs.folders). */
 const val FOLDER_PREFIX = "f:"

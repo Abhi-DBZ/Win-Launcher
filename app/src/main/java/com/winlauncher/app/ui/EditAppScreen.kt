@@ -78,6 +78,7 @@ fun builtInName(key: String): String? = when (key) {
     com.winlauncher.app.data.ME_TILE -> "Notifications"
     com.winlauncher.app.data.QUICK_TILE -> "Quick settings"
     com.winlauncher.app.data.NOTES_TILE -> "Notes"
+    com.winlauncher.app.data.CALC_TILE -> "Calculator"
     else -> if (isFolderKey(key)) "Folder" else null
 }
 

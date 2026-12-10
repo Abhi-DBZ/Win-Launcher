@@ -149,6 +149,17 @@ object Glyphs {
     val pin = line("M9 3h6l-1 6 3 3H7l3-3z M12 12v9")
     val check = line("M5 12.5l4.5 4.5L19 7.5", 2.2f)
     val chip = line("M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4")
+    /** Solid shapes, for the media buttons inside Windows Phone rings. */
+    private fun solid(d: String) = ImageVector.Builder(
+        defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+    ).addPath(pathData = addPathNodes(d), fill = SolidColor(Color.White)).build()
+    val playSolid = solid("M7 4.5l13 7.5-13 7.5z")
+    val pauseSolid = solid("M6 5h4v14H6z M14 5h4v14h-4z")
+    val nextSolid = solid("M16.5 5H19v14h-2.5z M5 5l10 7-10 7z")
+    val prevSolid = solid("M5 5h2.5v14H5z M19 5L9 12l10 7z")
+    val calculator = line("M6 3h12v18H6z M9 7h6 M9 11h.01 M12 11h.01 M15 11h.01 M9 14.5h.01 M12 14.5h.01 M15 14.5h.01 M9 18h.01 M12 18h.01 M15 18h.01")
+    val down = line("M6 9l6 6 6-6", 1.8f)
+    val swap = line("M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4", 1.8f)
     val reply = line("M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 6 6v3", 2.2f)
     val send = line("M4 12l16-8-6 16-3-7z M11 13l9-9", 1.8f)
     val up = line("M6 15l6-6 6 6", 1.8f)

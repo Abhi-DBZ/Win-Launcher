@@ -88,7 +88,7 @@ does not change picture. The unread count stays.
 or with the screen off, nothing animates and no timer runs. The step counter is read in batches.
 
 ### Small apps behind the tiles
-The weather, battery, steps, calendar, clock, storage, music, notifications, quick settings and notes tiles open small apps inside Win Launcher, full screen in the Windows Phone
+The weather, battery, steps, calendar, clock, storage, music, notifications, quick settings, notes and calculator tiles open small apps inside Win Launcher, full screen in the Windows Phone
 style: swipe between pivots, with an app bar of round buttons at the bottom. The tiles swing away as one opens and
 swing back when you leave it.
 
@@ -104,9 +104,10 @@ swing back when you leave it.
 | Quick settings | flashlight (switched directly), Wi-Fi, Bluetooth, mobile data, flight mode, do not disturb, location, battery saver, rotation, brightness, volume |
 | Storage | phone (free and used space, free up space, apps by size, files), memory |
 | Notes | your notes; new, edit, delete; the newest shows on the tile |
+| Calculator | standard, scientific (deg/rad, sin, cos, tan, ln, log, √, powers, brackets, 1/x, n!, π, e), converter (length, weight, temperature, area, volume, speed, time, data, energy, angle) |
 
-Each one can be turned off in Win Settings > applications. Off, the clock, storage and music tiles open the phone's
-own app; the notifications, quick settings and notes tiles are hidden (notes are kept). The calendar app's own tile
+Each one can be turned off in Win Settings > applications. Off, the clock, storage, music and calculator tiles open
+the phone's own app; the notifications, quick settings and notes tiles are hidden (notes are kept). The calendar app's own tile
 opens the agenda; turn that off in Win Settings > applications > calendar.
 
 Android shares only the next alarm with other apps, so the clock app cannot list or switch your alarms itself.
@@ -120,6 +121,8 @@ Wi-Fi, Bluetooth and the other switches can only be changed in Android's own pan
 
 ### App list
 - Every app in **alphabetical order**, under **letter boxes**.
+- **Letter scroller**: while the list scrolls, a letter square rides down the right edge showing the letter you are
+  in. Hold it and drag to run through the whole list; it fades a second after scrolling stops.
 - Tap a letter box for the **letter grid** and jump straight to any letter.
 - **Search** by name, by any word in the name, or by **initials** (`gm` finds Google Maps). Press Go to open the first match.
 - **Voice search**: tap the mic and say an app or what to look for; **search the web** sits at the end of the results.

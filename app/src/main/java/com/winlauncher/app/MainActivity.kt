@@ -248,6 +248,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
             STORAGE_TILE -> repo.openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
             PHOTOS_TILE -> repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
             // Music page turned off: the player itself, else the phone's music app
+            // Calculator turned off: the phone's own calculator
+            com.winlauncher.app.data.CALC_TILE -> repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR))
             MUSIC_TILE -> live.openPlayer() || repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
             else -> false
         }
@@ -263,6 +265,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         m.tile.key == ME_TILE -> InnerApp.Notifications
         m.tile.key == QUICK_TILE -> InnerApp.Quick
         m.tile.key == NOTES_TILE -> InnerApp.Notes
+        m.tile.key == com.winlauncher.app.data.CALC_TILE && state.isOn(InnerApp.Calc) -> InnerApp.Calc
         state.calendarAgenda && m.app != null && m.app.packageName == repo.calendarPackage -> InnerApp.Calendar
         else -> null
     }

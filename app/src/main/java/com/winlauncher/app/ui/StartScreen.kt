@@ -33,6 +33,7 @@ import com.winlauncher.app.data.MUSIC_TILE
 import com.winlauncher.app.data.ME_TILE
 import com.winlauncher.app.data.QUICK_TILE
 import com.winlauncher.app.data.NOTES_TILE
+import com.winlauncher.app.data.CALC_TILE
 import com.winlauncher.app.data.InnerApp
 import com.winlauncher.app.data.QuickNote
 import com.winlauncher.app.data.Person
@@ -694,7 +695,8 @@ private fun TileView(
                     val showBack = flip > 90f && m.back != null && !small
                     val front = m.front
                     val face = when {
-                        small && (front is Face.Folder || front is Face.People) -> front
+                        // A small music tile keeps its play/pause ring
+                        small && (front is Face.Folder || front is Face.People || front is Face.Music) -> front
                         small -> Face.Iconic((front as? Face.Iconic)?.count ?: 0)
                         showBack -> m.back!!
                         else -> front
@@ -1048,7 +1050,7 @@ private fun FaceView(
             }
             is Face.Folder -> FolderFace(face, m.tile.size, small, ink, state, repo)
             is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
-            is Face.Music -> MusicFace(face, m, ink, wDp > hDp * 1.5f || m.tile.size == TileSize.Large, state.editingId == null, live)
+            is Face.Music -> MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
             is Face.Text -> {
                 val lineSize = if (hDp > 150f) 14 else 12
                 Column(
@@ -1087,35 +1089,81 @@ private fun FaceView(
     }
 }
 
-/** Album art behind the song, with play/pause and next (and previous on wide tiles). */
+/**
+ * A music tile while a song plays or is paused: no album art, just the tile colour, the song and the
+ * Windows Phone round buttons, laid out by tile size. Small: one play/pause ring. Medium: three rings
+ * under the song. Wide: rings bottom right, app name bottom left. Large: bigger song, big rings.
+ * Ring and text sizes follow the tile's real size, so six-per-row tiles fit too.
+ */
 @Composable
-private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, wide: Boolean, controls: Boolean, live: LiveInfo) {
+private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, size: TileSize, wDp: Float, hDp: Float, controls: Boolean, live: LiveInfo) {
+    val playIcon = if (face.playing) Glyphs.pauseSolid else Glyphs.playSolid
+    val playLabel = if (face.playing) "Pause" else "Play"
+    val playPause = { live.playPause() }
+    @Composable
+    fun Rings(ring: Float, gap: Float, modifier: Modifier) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
+            MediaRing(Glyphs.prevSolid, "Previous", ink, ring, controls) { live.skip(next = false) }
+            MediaRing(playIcon, playLabel, ink, ring, controls, onClick = playPause)
+            MediaRing(Glyphs.nextSolid, "Next", ink, ring, controls) { live.skip(next = true) }
+        }
+    }
+    @Composable
+    fun Song(titleSp: Int, titleWeight: FontWeight, titleLines: Int, artistSp: Int, artistWeight: FontWeight, modifier: Modifier) {
+        Column(modifier) {
+            BasicText(face.title, style = textStyle(titleSp, titleWeight, ink), maxLines = titleLines, overflow = TextOverflow.Ellipsis)
+            if (face.artist.isNotBlank()) {
+                BasicText(face.artist, style = textStyle(artistSp, artistWeight, ink.copy(alpha = 0.9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-        face.art?.let {
-            Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
-        }
-        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp)) {
-            BasicText(face.title, style = textStyle(if (wide) 17 else 14, FontWeight.SemiBold, ink), maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis)
-            if (face.artist.isNotBlank()) BasicText(face.artist, style = textStyle(if (wide) 14 else 12, color = ink.copy(alpha = 0.9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (controls) {
-            Row(
-                Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (wide) MediaButton(Glyphs.prev, "Previous", ink) { live.skip(next = false) }
-                MediaButton(if (face.playing) Glyphs.pause else Glyphs.play, if (face.playing) "Pause" else "Play", ink) { live.playPause() }
-                MediaButton(Glyphs.next, "Next", ink) { live.skip(next = true) }
+        when (size) {
+            TileSize.Small -> {
+                val ring = (wDp * 0.5f).coerceIn(28f, 44f)
+                MediaRing(playIcon, playLabel, ink, ring, controls, Modifier.align(Alignment.Center), onClick = playPause)
+            }
+            TileSize.Medium -> {
+                val ring = ((wDp - 36f) / 3.6f).coerceIn(24f, 38f)
+                val roomy = wDp >= 150f
+                Song(if (roomy) 15 else 13, FontWeight.SemiBold, 2, if (roomy) 13 else 11, FontWeight.Normal,
+                    Modifier.padding(start = 10.dp, end = 10.dp, top = 9.dp))
+                Rings(ring, ring * 0.22f, Modifier.align(Alignment.BottomCenter).padding(bottom = (hDp * 0.07f).coerceAtLeast(6f).dp))
+            }
+            TileSize.Wide -> {
+                val ring = (hDp * 0.23f).coerceIn(28f, 44f)
+                val roomy = hDp >= 150f
+                Song(if (roomy) 18 else 15, FontWeight.SemiBold, 2, if (roomy) 14 else 12, FontWeight.Normal,
+                    Modifier.padding(start = 14.dp, end = 14.dp, top = 11.dp))
+                BasicText(m.label, style = textStyle(13, SemiLight, ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 6.dp).fillMaxWidth(0.45f))
+                Rings(ring, ring * 0.25f, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp))
+            }
+            TileSize.Large -> {
+                val ring = (wDp * 0.15f).coerceIn(40f, 60f)
+                val roomy = wDp >= 300f
+                Song(if (roomy) 26 else 21, FontWeight.Light, 3, if (roomy) 17 else 14, FontWeight.SemiBold,
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
+                Rings(ring, ring * 0.4f, Modifier.align(Alignment.BottomCenter).padding(bottom = (hDp * 0.17f).dp))
+                BasicText(m.label, style = textStyle(14, SemiLight, ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 8.dp))
             }
         }
     }
 }
 
+/** A Windows Phone media button: a ring with a solid shape inside. Drawn but not pressable in edit mode. */
 @Composable
-private fun MediaButton(icon: ImageVector, label: String, ink: Color, onClick: () -> Unit) {
-    Box(Modifier.size(38.dp).plainClick(label, onClick), contentAlignment = Alignment.Center) {
-        Glyph(icon, ink, 22.dp)
+private fun MediaRing(icon: ImageVector, label: String, ink: Color, ringDp: Float, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .size(ringDp.dp)
+            .clip(CircleShape)
+            .border((if (ringDp >= 48f) 2.5f else 2f).dp, ink, CircleShape)
+            .then(if (enabled) Modifier.plainClick(label, onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Glyph(icon, ink, (ringDp * 0.4f).dp)
     }
 }
 
@@ -1378,6 +1426,7 @@ private fun buildModel(
             if (InnerApp.Quick in off) return null
             return TileModel(t, null, "Quick settings", Face.Iconic(0), null, Glyphs.toggles)
         }
+        CALC_TILE -> return TileModel(t, null, "Calculator", Face.Iconic(0), null, Glyphs.calculator)
         NOTES_TILE -> {
             if (InnerApp.Notes in off) return null
             val n = notes.firstOrNull()

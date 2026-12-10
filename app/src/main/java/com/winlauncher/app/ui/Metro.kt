@@ -81,6 +81,8 @@ fun MetroPage(
     actions: List<BarAction> = emptyList(),
     turnstile: Boolean = false,
     startPivot: Int = 0,
+    /** Pages fill the screen and lay themselves out (no scrolling, no side margin), as a calculator does. */
+    fill: Boolean = false,
     content: @Composable ColumnScope.(page: Int) -> Unit
 ) {
     val p = LocalPalette.current
@@ -150,16 +152,23 @@ fun MetroPage(
             }
         }
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 0) { page ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                content(page)
-                Spacer(Modifier.height(if (actions.isEmpty()) 24.dp else 8.dp))
-                if (actions.isEmpty()) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            if (fill) {
+                Column(Modifier.fillMaxSize()) {
+                    content(page)
+                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    content(page)
+                    Spacer(Modifier.height(if (actions.isEmpty()) 24.dp else 8.dp))
+                    if (actions.isEmpty()) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
             }
         }
         if (actions.isNotEmpty()) MetroAppBar(actions)

@@ -62,6 +62,7 @@ import com.winlauncher.app.data.MUSIC_TILE
 import com.winlauncher.app.data.ME_TILE
 import com.winlauncher.app.data.QUICK_TILE
 import com.winlauncher.app.data.NOTES_TILE
+import com.winlauncher.app.data.CALC_TILE
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +128,7 @@ fun WinSettingsScreen(
                 MetroItem("quick settings", if (state.isOn(InnerApp.Quick)) "flashlight, wi-fi, bluetooth, do not disturb" else "off · tile hidden") { page = "quick settings" }
                 MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
                 MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
+                MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
             }
         }
         page?.let { name ->
@@ -207,6 +209,11 @@ private fun SettingsPage(
                 state, InnerApp.Notes, NOTES_TILE, TileSize.Medium, "Notes",
                 "Quick notes kept in Win Launcher. The newest one shows on the notes tile.",
                 "The notes tile is hidden from Start. Your notes are kept for when you turn it back on."
+            )
+            "calculator" -> SmallAppPage(
+                state, InnerApp.Calc, CALC_TILE, TileSize.Small, "Calculator",
+                "The calculator tile opens a calculator here in Win Launcher: standard, scientific, and a converter for length, weight, temperature and more.",
+                "The calculator tile opens your phone's calculator app."
             )
         }
     }
@@ -310,13 +317,13 @@ private fun SmallAppPage(state: LauncherState, app: InnerApp, tileKey: String, s
 }
 
 /** Tiles that still work with their small app off (they open the phone's own app instead). */
-private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerApp.Music)
+private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerApp.Music, InnerApp.Calc)
 
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Quick, NOTES_TILE to InnerApp.Notes)
-        val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
+        val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
             .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
             .map { key ->
             val name = builtInName(key).orEmpty().lowercase()
@@ -329,7 +336,7 @@ private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherA
                     key,
                     when (key) {
                         CLOCK_TILE, WEATHER_TILE, MUSIC_TILE -> TileSize.Wide
-                        SETTINGS_TILE -> TileSize.Small
+                        SETTINGS_TILE, CALC_TILE -> TileSize.Small
                         else -> TileSize.Medium
                     }
                 )

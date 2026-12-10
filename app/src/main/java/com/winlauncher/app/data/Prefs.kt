@@ -30,10 +30,12 @@ data class AppCustom(
     /** False: this tile never flips and shows no message preview. Null = live. */
     val live: Boolean? = null,
     /** False: no unread count on this tile. Null = shown. */
-    val badge: Boolean? = null
+    val badge: Boolean? = null,
+    /** How a live tile shows its other side: null = flip, "slide" = slides up, "peek" = slides up for a moment. */
+    val anim: String? = null
 ) {
     val isEmpty: Boolean
-        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null && badge == null
+        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null && badge == null && anim == null
 }
 
 /** A favourite contact on the people tile. [lookup] is the contact's lookup URI. */
@@ -168,6 +170,20 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("opened", null)?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("opened", v.toSet()).apply()
 
+    /** App keys opened lately, newest first (for the recent row in the app list). */
+    var recents: List<String>
+        get() = sp.getString("recents", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+        set(v) = sp.edit().putString("recents", v.joinToString("\n")).apply()
+
+    /** Hidden apps need the phone's fingerprint, face or PIN before they show (search, hidden apps page). */
+    var lockHidden: Boolean
+        get() = sp.getBoolean("lock_hidden", false)
+        set(v) = sp.edit().putBoolean("lock_hidden", v).apply()
+
+    var showRecents: Boolean
+        get() = sp.getBoolean("show_recents", true)
+        set(v) = sp.edit().putBoolean("show_recents", v).apply()
+
     /** Folder key -> app keys inside, in order. */
     var folders: Map<String, List<String>>
         get() = parseFolders(sp.getString("folders", null))
@@ -205,6 +221,7 @@ class Prefs(context: Context) {
                 c.iconScale?.let { j.put("iconScale", it.toDouble()) }
                 c.live?.let { j.put("live", it) }
                 c.badge?.let { j.put("badge", it) }
+                c.anim?.let { j.put("anim", it) }
                 o.put(key, j)
             }
             return o.toString()
@@ -223,7 +240,8 @@ class Prefs(context: Context) {
                         labelColor = if (j.has("labelColor")) j.getInt("labelColor") else null,
                         iconScale = if (j.has("iconScale")) j.getDouble("iconScale").toFloat() else null,
                         live = if (j.has("live")) j.getBoolean("live") else null,
-                        badge = if (j.has("badge")) j.getBoolean("badge") else null
+                        badge = if (j.has("badge")) j.getBoolean("badge") else null,
+                        anim = if (j.has("anim")) j.getString("anim") else null
                     )
                 }
             }.getOrDefault(emptyMap())

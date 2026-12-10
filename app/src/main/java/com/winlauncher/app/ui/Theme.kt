@@ -65,6 +65,9 @@ val LocalPalette = staticCompositionLocalOf { paletteOf(Background.Dark, 0xFF005
 /** Size of the whole window in px, for the Photo background. */
 val LocalScreenSize = compositionLocalOf { IntSize.Zero }
 
+/** Makes (or returns) the view of a widget tile by its widget id; null where widgets are not hosted. */
+val LocalWidgetHost = staticCompositionLocalOf<((Int) -> android.view.View?)?> { null }
+
 fun textStyle(size: Int, weight: FontWeight = FontWeight.Normal, color: Color) =
     TextStyle(fontFamily = Selawik, fontSize = size.sp, fontWeight = weight, color = color)
 

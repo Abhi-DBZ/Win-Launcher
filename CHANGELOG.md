@@ -1,7 +1,22 @@
 # Changelog
 
-## v0.8.2
+## v0.9.0
 
+- **Widgets as tiles**: Win Settings > add a tile > widget opens the phone's widget list. The widget goes on Start
+  as a tile, sized from the room it asks for; hold it to move, resize or unpin it like any tile (in edit mode it
+  takes no taps). Widgets update only while Win Launcher is on screen.
+- **Contact tiles**: one person on their own tile, with their photo (or initials). Tap it for call, message,
+  WhatsApp (when installed) and their contact card. Add one in add a tile > contact tile, or from the people
+  tile: hold someone > pin to Start as own tile.
+- **Undo after unpinning**: a strip at the bottom says "unpinned ..." with undo for 5 seconds. Undo puts the tile
+  back where it was, a folder with its apps, name and colour.
+- **Live tile motion per tile**: on a tile's edit page choose flip (Windows Phone turn), slide up (the other side
+  slides up and stays) or peek (it slides up for a moment, then back).
+- **App list**: a **recent** row of the last five apps you opened (switch in Win Settings > tiles), and search
+  also finds **people** (with contacts access) and **settings pages**: the phone's (Wi-Fi, Bluetooth, display,
+  battery, storage...) and Win Settings' own.
+- **Lock hidden apps**: Win Settings > hidden apps > lock hidden apps. Search and the hidden apps page then need
+  the phone's fingerprint, face or PIN, and lock again when you leave Win Launcher.
 - **Close button on an open folder**: an × next to edit closes it (tapping the folder tile still works too).
 
 ## v0.8.1

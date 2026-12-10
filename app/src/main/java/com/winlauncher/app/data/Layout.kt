@@ -59,6 +59,29 @@ const val SETTINGS_TILE = "w:settings"
  */
 const val SHORTCUT_PREFIX = "s:"
 
+/** An Android widget as a tile: "g:" + its widget id (from Win Launcher's widget host). */
+const val WIDGET_PREFIX = "g:"
+
+fun widgetKey(id: Int): String = WIDGET_PREFIX + id
+
+fun parseWidget(key: String): Int? = if (key.startsWith(WIDGET_PREFIX)) key.substring(WIDGET_PREFIX.length).toIntOrNull() else null
+
+/** One person as a tile: "c:" + their lookup URI (URL-encoded) + "|" + their name. */
+const val CONTACT_PREFIX = "c:"
+
+fun contactKey(lookup: String, name: String): String =
+    CONTACT_PREFIX + java.net.URLEncoder.encode(lookup, "UTF-8") + "|" + name
+
+/** The person on a contact tile, or null for any other key. */
+fun parseContact(key: String): Person? {
+    if (!key.startsWith(CONTACT_PREFIX)) return null
+    val body = key.substring(CONTACT_PREFIX.length)
+    val bar = body.indexOf('|')
+    if (bar <= 0) return null
+    val lookup = runCatching { java.net.URLDecoder.decode(body.substring(0, bar), "UTF-8") }.getOrNull() ?: return null
+    return Person(lookup, body.substring(bar + 1).ifBlank { "Contact" })
+}
+
 data class ShortcutRef(val appKey: String, val id: String, val label: String)
 
 fun shortcutKey(appKey: String, id: String, label: String): String =

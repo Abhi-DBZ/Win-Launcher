@@ -87,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.AppItem
 import com.winlauncher.app.core.AppShortcut
+import com.winlauncher.app.data.Person
 import com.winlauncher.app.data.TileSize
 import com.winlauncher.app.data.shortcutKey
 import com.winlauncher.app.core.AppRepository
@@ -131,7 +132,10 @@ fun AppListScreen(
     onVoice: () -> Unit,
     onWebSearch: (String) -> Unit,
     /** A new version is waiting: "update" beside Win Settings. */
-    updateReady: Boolean
+    updateReady: Boolean,
+    onOpenContact: (Person) -> Unit = {},
+    onOpenIntent: (android.content.Intent) -> Unit = {},
+    onOpenWinSettings: (String) -> Unit = {}
 ) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
@@ -175,8 +179,11 @@ fun AppListScreen(
     }
     // Hidden apps are left out of the list; a search still finds them
     val hidden = state.hidden
-    val filtered = remember(sorted, q, hidden) {
-        if (q.isEmpty()) sorted.filter { it.key !in hidden } else sorted.filter { matches(nameOf(it), q) || matches(it.label, q) }
+    // With the lock on, a search finds hidden apps only after the phone's lock confirmed it is you
+    val hiddenVisible = state.hiddenVisible
+    val filtered = remember(sorted, q, hidden, hiddenVisible) {
+        if (q.isEmpty()) sorted.filter { it.key !in hidden }
+        else sorted.filter { (matches(nameOf(it), q) || matches(it.label, q)) && (hiddenVisible || it.key !in hidden) }
     }
     val now = remember(apps, active) { System.currentTimeMillis() }
     val opened = state.opened
@@ -187,9 +194,17 @@ fun AppListScreen(
     }
     // Win Settings is the list's first row (and turns up when searching for it)
     val settingsShown = !selecting && (q.isEmpty() || matches("win settings", q))
+    // Recent apps: a row of icons above the list (not while searching or selecting); hidden apps stay out
+    val byKey = remember(apps) { apps.associateBy { it.key } }
+    val recentApps = if (q.isEmpty() && !selecting && state.showRecents) state.recents.mapNotNull { byKey[it] }.filter { it.key !in hidden }.take(5) else emptyList()
+    // A search also finds people and settings pages
+    val contacts by produceState(emptyList<Person>(), q) {
+        value = if (q.length >= 2) { kotlinx.coroutines.delay(150); repo.searchContacts(q) } else emptyList()
+    }
+    val settingHits = remember(q) { if (q.length >= 2) SettingsSearch.filter { s -> matches(s.name, q) || s.words.any { matches(it, q) } }.take(6) else emptyList() }
     // Index of each letter box in the list, for the jump grid
-    val headerIndex = remember(groups, settingsShown, selecting) {
-        var i = (if (settingsShown) 1 else 0) + (if (selecting) 1 else 0)
+    val headerIndex = remember(groups, settingsShown, selecting, recentApps.isNotEmpty()) {
+        var i = (if (settingsShown) 1 else 0) + (if (selecting) 1 else 0) + (if (recentApps.isNotEmpty()) 1 else 0)
         groups.associate { (letter, list) -> (letter to i).also { i += 1 + list.size } }
     }
 
@@ -262,6 +277,9 @@ fun AppListScreen(
                 if (settingsShown) {
                     item(key = "settings") { SettingsRow(state.rounded, updateReady, onOpenSettings) }
                 }
+                if (recentApps.isNotEmpty()) {
+                    item(key = "recent") { RecentRow(recentApps, repo, state) { onLaunch(it) } }
+                }
                 if (filtered.isEmpty()) {
                     item(key = "empty") {
                         BasicText("No apps match that search.", style = textStyle(16, color = p.muted), modifier = Modifier.padding(vertical = 8.dp))
@@ -314,6 +332,24 @@ fun AppListScreen(
                                 else { state.pin(k, TileSize.Small); repo.keepShortcut(sc.app, sc.id) }
                             }
                         )
+                    }
+                }
+                if (contacts.isNotEmpty()) {
+                    item(key = "h:people") { SearchHeader("people") }
+                    contacts.forEach { person ->
+                        item(key = "c:${person.lookup}") {
+                            SearchRow(person.name, Glyphs.people, state.rounded) { onOpenContact(person) }
+                        }
+                    }
+                }
+                if (settingHits.isNotEmpty()) {
+                    item(key = "h:settings") { SearchHeader("settings") }
+                    settingHits.forEach { s ->
+                        item(key = "s:${s.name}") {
+                            SearchRow(s.name, Glyphs.gear, state.rounded) {
+                                if (s.winPage != null) onOpenWinSettings(s.winPage) else s.intent()?.let(onOpenIntent)
+                            }
+                        }
                     }
                 }
                 if (q.isNotEmpty()) {
@@ -388,6 +424,83 @@ private fun LetterBox(letter: String, rounded: Boolean, modifier: Modifier, onCl
 }
 
 /** Win Settings, at the top of the app list like an app of its own. */
+/** Up to five apps opened lately, as icons in a row under Win Settings. */
+@Composable
+private fun RecentRow(apps: List<AppItem>, repo: AppRepository, state: LauncherState, onLaunch: (AppItem) -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
+        BasicText("recent", style = textStyle(15, FontWeight.SemiBold, p.muted), modifier = Modifier.padding(bottom = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            apps.forEach { app ->
+                val icon by produceState<ImageBitmap?>(null, app.key, state.whiteIcons, state.iconPack) {
+                    value = repo.icon(app, state.whiteIcons, 160, state.iconPack, state.customs[app.key]?.icon)
+                }
+                val tint = state.customs[app.key]?.tileColor?.let { Color(it) } ?: p.accent
+                Box(
+                    Modifier.size(52.dp).background(tint, shapeOf(state.rounded)).plainClick("Open ${app.label}") { onLaunch(app) },
+                    contentAlignment = Alignment.Center
+                ) { icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(34.dp)) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchHeader(text: String) {
+    val p = LocalPalette.current
+    BasicText(text, style = textStyle(15, FontWeight.SemiBold, p.muted), modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun SearchRow(text: String, glyph: androidx.compose.ui.graphics.vector.ImageVector, rounded: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().plainClick(text, onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).border(2.dp, p.fg, shapeOf(rounded)), contentAlignment = Alignment.Center) { Glyph(glyph, p.fg, 24.dp) }
+        Spacer(Modifier.width(14.dp))
+        BasicText(text, style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A settings page the app list's search can find: the phone's own ([intent]) or a Win Settings page. */
+private class SettingHit(val name: String, val words: List<String>, val winPage: String? = null, val intent: () -> android.content.Intent? = { null })
+
+private fun phone(action: String) = { android.content.Intent(action) }
+
+private val SettingsSearch: List<SettingHit> = listOf(
+    SettingHit("Wi-Fi", listOf("wifi", "wireless", "internet", "network"), intent = phone(android.provider.Settings.ACTION_WIFI_SETTINGS)),
+    SettingHit("Bluetooth", listOf("pair", "headphones"), intent = phone(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)),
+    SettingHit("Mobile network", listOf("sim", "data", "roaming", "cellular"), intent = phone(android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS)),
+    SettingHit("Data usage", listOf("data", "mobile data"), intent = phone(android.provider.Settings.ACTION_DATA_USAGE_SETTINGS)),
+    SettingHit("Airplane mode", listOf("flight", "aeroplane"), intent = phone(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS)),
+    SettingHit("Display", listOf("brightness", "screen", "dark", "font size", "refresh"), intent = phone(android.provider.Settings.ACTION_DISPLAY_SETTINGS)),
+    SettingHit("Sound", listOf("volume", "ringtone", "vibrate", "silent"), intent = phone(android.provider.Settings.ACTION_SOUND_SETTINGS)),
+    SettingHit("Battery", listOf("power", "battery saver", "charging"), intent = phone(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)),
+    SettingHit("Storage", listOf("space", "memory", "files"), intent = phone(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)),
+    SettingHit("Apps", listOf("applications", "app info", "permissions"), intent = phone(android.provider.Settings.ACTION_APPLICATION_SETTINGS)),
+    SettingHit("Default apps", listOf("home app", "browser", "launcher"), intent = phone(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)),
+    SettingHit("Notifications", listOf("alerts", "do not disturb"), intent = phone(android.provider.Settings.ACTION_SETTINGS)),
+    SettingHit("Location", listOf("gps", "maps"), intent = phone(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)),
+    SettingHit("Security", listOf("lock", "fingerprint", "password", "pin", "face"), intent = phone(android.provider.Settings.ACTION_SECURITY_SETTINGS)),
+    SettingHit("Privacy", listOf("permissions"), intent = phone(android.provider.Settings.ACTION_PRIVACY_SETTINGS)),
+    SettingHit("Date and time", listOf("clock", "time zone"), intent = phone(android.provider.Settings.ACTION_DATE_SETTINGS)),
+    SettingHit("Language", listOf("keyboard", "input"), intent = phone(android.provider.Settings.ACTION_LOCALE_SETTINGS)),
+    SettingHit("Accessibility", listOf("talkback", "magnify"), intent = phone(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)),
+    SettingHit("NFC", listOf("tap to pay", "contactless"), intent = phone(android.provider.Settings.ACTION_NFC_SETTINGS)),
+    SettingHit("Developer options", listOf("usb debugging", "developer"), intent = phone(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)),
+    SettingHit("About phone", listOf("android version", "model", "device"), intent = phone(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)),
+    SettingHit("Wallpaper", listOf("background"), intent = { android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER) }),
+    // Win Launcher's own pages
+    SettingHit("Win Settings: start+theme", listOf("accent", "colour", "color", "theme", "background", "dark"), winPage = "start+theme"),
+    SettingHit("Win Settings: tiles", listOf("tiles per row", "columns", "spacing", "icon pack", "rounded"), winPage = "tiles"),
+    SettingHit("Win Settings: add a tile", listOf("folder", "new folder", "tile"), winPage = "add a tile"),
+    SettingHit("Win Settings: live tiles", listOf("live", "unread", "flip"), winPage = "live tiles"),
+    SettingHit("Win Settings: gestures+animations", listOf("animations", "refresh rate", "double tap", "lock"), winPage = "gestures+animations"),
+    SettingHit("Win Settings: permissions", listOf("permission", "allow"), winPage = "permissions"),
+    SettingHit("Win Settings: hidden apps", listOf("hide", "hidden"), winPage = "hidden apps"),
+    SettingHit("Win Settings: backup", listOf("restore", "export"), winPage = "backup"),
+    SettingHit("Win Settings: updates", listOf("update", "version", "download"), winPage = "updates")
+)
+
 @Composable
 private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current

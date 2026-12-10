@@ -340,10 +340,73 @@ fun PeopleScreen(
                 person.name,
                 listOf(
                     "remove from people" to { state.removePerson(person.lookup); menuFor = null },
+                    "pin to Start as own tile" to { state.pin(com.winlauncher.app.data.contactKey(person.lookup, person.name), TileSize.Medium); menuFor = null },
                     "cancel" to { menuFor = null }
                 ),
                 onDismiss = { menuFor = null }
             )
         }
     }
+}
+
+/** A strip at the bottom after a tile is unpinned: undo puts it back. It goes by itself after 5 seconds. */
+@Composable
+fun UndoBar(state: LauncherState) {
+    val p = LocalPalette.current
+    val u = state.lastUnpinned
+    androidx.compose.runtime.LaunchedEffect(u) {
+        if (u != null) { kotlinx.coroutines.delay(5000); if (state.lastUnpinned === u) state.lastUnpinned = null }
+    }
+    val last = remember { arrayOfNulls<com.winlauncher.app.data.Unpinned>(1) }
+    if (u != null) last[0] = u
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = u != null,
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()
+        ) {
+            val shown = u ?: last[0]
+            Column(Modifier.fillMaxWidth().background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD)).pointerInput(Unit) { detectTapGestures { } }) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        "unpinned " + (shown?.label?.ifBlank { null }?.lowercase(Locale.getDefault()) ?: "tile"),
+                        style = textStyle(16, color = p.fg),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    BasicText(
+                        "undo",
+                        style = textStyle(16, FontWeight.SemiBold, p.accent),
+                        modifier = Modifier.plainClick("Undo unpin") { state.undoUnpin() }.padding(horizontal = 20.dp, vertical = 16.dp)
+                    )
+                }
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            }
+        }
+    }
+}
+
+/** A contact tile's menu: call and message (with a number), WhatsApp when it is installed, their card. */
+@Composable
+fun ContactMenu(person: Person, state: LauncherState, repo: AppRepository, actions: LauncherActions) {
+    val number by produceState<String?>(null, person.lookup) { value = repo.contactNumber(person.lookup) }
+    val close = { state.contactMenu = null }
+    BackHandler { close() }
+    val items = buildList<Pair<String, () -> Unit>> {
+        number?.let { n ->
+            add("call" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(n)))); close() })
+            add("message" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(n)))); close() })
+            if (repo.isInstalled("com.whatsapp")) {
+                val digits = n.filter { it.isDigit() }
+                add("whatsapp" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$digits"))); close() })
+            }
+        }
+        add("contact card" to { actions.openPerson(person); close() })
+        if (number == null && !repo.hasContactsPermission()) {
+            add("allow contacts (for call and message)" to { actions.requestPermission(android.Manifest.permission.READ_CONTACTS); close() })
+        }
+        add("cancel" to close)
+    }
+    BottomMenu(person.name, items, onDismiss = close)
 }

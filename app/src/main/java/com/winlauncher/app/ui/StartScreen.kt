@@ -108,6 +108,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -148,6 +151,7 @@ import com.winlauncher.app.data.TileSize
 import com.winlauncher.app.service.LatestNote
 import com.winlauncher.app.service.NotificationHub
 import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.clipToBounds
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -171,6 +175,10 @@ sealed interface Face {
     data class Folder(val apps: List<AppItem>, val count: Int) : Face
     /** The people tile: favourite contacts' photos. */
     data class People(val people: List<Person>) : Face
+    /** One person's tile: their photo (or initials); tap for call, message and their card. */
+    data class Contact(val person: Person) : Face
+    /** An Android widget, drawn by its app. */
+    data class Widget(val id: Int) : Face
     /** A music app's tile while it plays (or is paused): album art, song, and controls. */
     data class Music(val title: String, val artist: String, val playing: Boolean, val art: ImageBitmap?) : Face
 }
@@ -200,7 +208,9 @@ data class TileModel(
     /** The user turned this tile's live updates off: no flip, no photo cycling. */
     val still: Boolean = false,
     /** The newest message, when it can be answered from Start. */
-    val reply: LatestNote? = null
+    val reply: LatestNote? = null,
+    /** How the other side comes in: null = flip, "slide" or "peek" (see AppCustom.anim). */
+    val anim: String? = null
 )
 
 /** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
@@ -791,6 +801,17 @@ private fun TileView(
     val sink by animateFloatAsState(if (pr == null) 1f else if (flat) 0.95f else 0.98f, tween(120), label = "sink")
 
     val flip by animateFloatAsState(if (flipped) 180f else 0f, tween(800, easing = FastOutSlowInEasing), label = "flip")
+    // Slide: the other side slides up and stays until the next turn. Peek: it slides up, then back
+    // down after a moment, at every turn.
+    val sliding = (m.anim == "slide" || m.anim == "peek") && m.back != null && !small
+    var peekUp by remember { mutableStateOf(false) }
+    val firstTurn = remember { booleanArrayOf(true) }
+    LaunchedEffect(flipped, m.anim) {
+        if (firstTurn[0]) { firstTurn[0] = false; return@LaunchedEffect }
+        if (m.anim == "peek") { peekUp = true; delay(2600); peekUp = false } else peekUp = false
+    }
+    val slideOn = when (m.anim) { "slide" -> flipped; "peek" -> peekUp; else -> false }
+    val slide by animateFloatAsState(if (sliding && slideOn) 1f else 0f, tween(650, easing = FastOutSlowInEasing), label = "slide")
     val rootPos = remember { mutableStateOf(Offset.Zero) }
     val white = state.whiteIcons
     val pack = state.iconPack
@@ -908,7 +929,7 @@ private fun TileView(
                     .fillMaxSize()
                     .graphicsLayer {
                         // No back face: never shown turned over, even mid-flip
-                        rotationX = if (m.back == null) 0f else flip
+                        rotationX = if (m.back == null || sliding) 0f else flip
                         cameraDistance = 14f * density.density
                     }
             ) {
@@ -920,16 +941,27 @@ private fun TileView(
                         seed = m.tile.id
                     )
                 } else {
-                    val showBack = flip > 90f && m.back != null && !small
+                    val showBack = !sliding && flip > 90f && m.back != null && !small
                     val front = m.front
                     val face = when {
                         // A small music tile keeps its play/pause ring
-                        small && (front is Face.Folder || front is Face.People || front is Face.Music) -> front
+                        small && (front is Face.Folder || front is Face.People || front is Face.Music || front is Face.Contact) -> front
                         small -> Face.Iconic((front as? Face.Iconic)?.count ?: 0)
                         showBack -> m.back!!
                         else -> front
                     }
-                    Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
+                    if (sliding) {
+                        Box(Modifier.fillMaxSize().clipToBounds()) {
+                            Box(Modifier.fillMaxSize().graphicsLayer { translationY = -slide * size.height }) {
+                                FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
+                            }
+                            if (slide > 0f) {
+                                Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - slide) * size.height }) {
+                                    FaceView(m.back!!, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
+                                }
+                            }
+                        }
+                    } else Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
                         FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
                     }
                 }
@@ -958,7 +990,7 @@ private fun TileView(
                 state.editKey = m.tile.key
             }
             EditButton(Glyphs.close, "Unpin ${m.label}", btn, Modifier.align(Alignment.TopEnd).padding(3.dp)) {
-                state.unpin(m.tile.id)
+                state.unpin(m.tile.id, m.label)
             }
             // Opens the size picker (every size at once, instead of stepping through them)
             EditButton(Glyphs.resize, "Change the size of ${m.label}", btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
@@ -1364,7 +1396,10 @@ private fun FaceView(
     val ink = m.textColor
     // Photo and Wallpaper looks: how much of the accent colour lies over the picture (Settings)
     val tint = state.tileTint / 100f
-    val bgModifier = if (m.tileColor != null) {
+    val bgModifier = if (face is Face.Widget) {
+        // A widget brings its own background (a tile colour picked for it still shows behind)
+        if (m.tileColor != null) Modifier.background(m.tileColor) else Modifier
+    } else if (m.tileColor != null) {
         Modifier.background(m.tileColor)
     } else if (state.background == com.winlauncher.app.data.Background.Wallpaper) {
         // The wallpaper shows through; a light shade keeps white text readable
@@ -1439,6 +1474,8 @@ private fun FaceView(
             }
             is Face.Folder -> FolderFace(face, m.tile.size, small, ink, state, repo)
             is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
+            is Face.Contact -> PersonSquare(face.person, ink, state, repo, initialsSp = if (small) 18 else 34)
+            is Face.Widget -> WidgetFace(face.id, wDp, hDp, ink, editing = state.editingId != null) { state.editingId = m.tile.id }
             is Face.Music -> MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
             is Face.Text -> {
                 val lineSize = if (hDp > 150f) 14 else 12
@@ -1465,8 +1502,8 @@ private fun FaceView(
                 }
             }
         }
-        // A music tile uses the bottom for its controls
-        if (!small && face !is Face.Music) {
+        // A music tile uses the bottom for its controls; a widget has no name line
+        if (!small && face !is Face.Music && face !is Face.Widget) {
             BasicText(
                 m.label,
                 style = textStyle(13, SemiLight, ink),
@@ -1625,9 +1662,67 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: Lau
     }
 }
 
+/**
+ * A widget tile: the widget's own view. It keeps its own taps; holding it starts edit mode like any
+ * tile, and in edit mode a cover over it lets the tile be dragged and resized instead.
+ */
+@Composable
+private fun WidgetFace(id: Int, wDp: Float, hDp: Float, ink: Color, editing: Boolean, onLongPress: () -> Unit) {
+    val make = LocalWidgetHost.current
+    val view = remember(id) { make?.invoke(id) }
+    if (view == null) {
+        Column(Modifier.fillMaxSize().padding(10.dp)) {
+            Glyph(Glyphs.toggles, ink, 26.dp)
+            Spacer(Modifier.height(6.dp))
+            BasicText("This widget is no longer available. Hold to unpin.", style = textStyle(12, color = ink), maxLines = 3)
+        }
+        return
+    }
+    val longPressNow by rememberUpdatedState(onLongPress)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(id) {
+                // Watches before the widget does, so a hold still opens edit mode
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val slop = viewConfiguration.touchSlop
+                    val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed || (c.position - down.position).getDistance() > slop) break
+                        }
+                        false
+                    } ?: true
+                    if (held) {
+                        longPressNow()
+                        // The rest of this touch belongs to edit mode, not to the widget
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            e.changes.forEach { it.consume() }
+                            if (e.changes.none { it.pressed }) break
+                        }
+                    }
+                }
+            }
+    ) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view },
+            modifier = Modifier.fillMaxSize(),
+            update = { v ->
+                @Suppress("DEPRECATION")
+                (v as? android.appwidget.AppWidgetHostView)?.updateAppWidgetSize(null, wDp.toInt(), hDp.toInt(), wDp.toInt(), hDp.toInt())
+            }
+        )
+        // Edit mode: the widget gets no touches, so the tile can be moved
+        if (editing) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+    }
+}
+
 /** A contact's photo, or their initials when there is no photo (or no contacts access). */
 @Composable
-fun PersonSquare(person: Person, ink: Color, state: LauncherState, repo: AppRepository) {
+fun PersonSquare(person: Person, ink: Color, state: LauncherState, repo: AppRepository, initialsSp: Int = 18) {
     val photo by produceState<ImageBitmap?>(null, person.lookup, state.resumeSignal) { value = repo.contactPhoto(person.lookup) }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
         val ph = photo
@@ -1635,7 +1730,7 @@ fun PersonSquare(person: Person, ink: Color, state: LauncherState, repo: AppRepo
             Image(ph, contentDescription = person.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             val initials = person.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-            BasicText(initials.ifBlank { "?" }, style = textStyle(18, FontWeight.Light, ink))
+            BasicText(initials.ifBlank { "?" }, style = textStyle(initialsSp, FontWeight.Light, ink))
         }
     }
 }
@@ -1699,6 +1794,7 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
         textColor = c.labelColor?.let { Color(it) } ?: Color.White,
         iconScale = c.iconScale ?: 1f,
         still = liveOff,
+        anim = c.anim,
         back = if (liveOff) null else m.back,
         reply = if (liveOff) null else m.reply,
         // A still folder or people tile shows its plain icon instead of the little pictures
@@ -1835,6 +1931,14 @@ private fun buildModel(
             }
             return TileModel(t, null, "Storage", front, back, Glyphs.storage)
         }
+    }
+    // A widget: drawn by its own app, never live
+    com.winlauncher.app.data.parseWidget(t.key)?.let { id ->
+        return TileModel(t, null, "Widget", Face.Widget(id), null, null)
+    }
+    // One person: their photo fills the tile, their name at the bottom
+    com.winlauncher.app.data.parseContact(t.key)?.let { person ->
+        return TileModel(t, null, person.name, Face.Contact(person), null, Glyphs.people)
     }
     // An app shortcut: the app's tile look, with the shortcut's name and icon; never live
     parseShortcut(t.key)?.let { sc ->

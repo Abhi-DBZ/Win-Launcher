@@ -73,6 +73,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 private const val MAX_TILE_PHOTOS = 10
+private const val WIDGET_HOST_ID = 1024
+private const val REQ_WIDGET_CONFIG = 7311
 
 class MainActivity : ComponentActivity(), LauncherActions {
     private lateinit var state: LauncherState
@@ -123,6 +125,82 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private val contactPicker = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         if (uri != null) addPicked(uri)
     }
+    private val contactTilePicker = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+        if (uri != null) addPicked(uri, asTile = true)
+    }
+
+    // Widgets: Win Launcher hosts them itself; the phone's own widget list picks (and allows) one
+    private val widgetManager by lazy { android.appwidget.AppWidgetManager.getInstance(this) }
+    private val widgetHost by lazy { android.appwidget.AppWidgetHost(this, WIDGET_HOST_ID) }
+    private val widgetViews = HashMap<Int, android.appwidget.AppWidgetHostView>()
+    private var pendingWidget = -1
+    private val widgetPick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val asked = pendingWidget
+        val id = r.data?.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, asked) ?: asked
+        if (r.resultCode != RESULT_OK || id < 0) {
+            if (asked >= 0) runCatching { widgetHost.deleteAppWidgetId(asked) }
+            pendingWidget = -1
+            return@registerForActivityResult
+        }
+        val info = widgetManager.getAppWidgetInfo(id)
+        if (info?.configure != null) {
+            // The widget has its own setup screen first
+            pendingWidget = id
+            runCatching { widgetHost.startAppWidgetConfigureActivityForResult(this, id, 0, REQ_WIDGET_CONFIG, null) }
+                .onFailure { pendingWidget = -1; addWidgetTile(id) }
+        } else {
+            pendingWidget = -1
+            addWidgetTile(id)
+        }
+    }
+
+    @Deprecated("Widget setup screens still answer through onActivityResult")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_WIDGET_CONFIG) return
+        val id = pendingWidget
+        pendingWidget = -1
+        if (id < 0) return
+        if (resultCode == RESULT_OK) addWidgetTile(id) else runCatching { widgetHost.deleteAppWidgetId(id) }
+    }
+
+    override fun pickWidget() {
+        val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast("Widgets are not available")
+        pendingWidget = id
+        val intent = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_PICK)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        runCatching { widgetPick.launch(intent) }.onFailure {
+            runCatching { widgetHost.deleteAppWidgetId(id) }
+            pendingWidget = -1
+            toast("This phone has no widget list")
+        }
+    }
+
+    /** Puts a picked widget on Start, sized from the room it asks for (about 70 dp a block). */
+    private fun addWidgetTile(id: Int) {
+        val info = widgetManager.getAppWidgetInfo(id)
+        val d = resources.displayMetrics.density
+        val wBlocks = ((info?.minWidth ?: 0) / d / 70f).toInt() + 1
+        val hBlocks = ((info?.minHeight ?: 0) / d / 70f).toInt() + 1
+        val size = when {
+            hBlocks >= 4 -> com.winlauncher.app.data.TileSize.Large
+            hBlocks >= 3 -> com.winlauncher.app.data.TileSize.Wide43
+            wBlocks <= 2 && hBlocks <= 2 -> com.winlauncher.app.data.TileSize.Medium
+            else -> com.winlauncher.app.data.TileSize.Wide
+        }
+        state.pin(com.winlauncher.app.data.widgetKey(id), size)
+    }
+
+    override fun widgetView(id: Int): android.view.View? {
+        widgetViews[id]?.let { return it }
+        val info = widgetManager.getAppWidgetInfo(id) ?: return null
+        return runCatching { widgetHost.createView(applicationContext, id, info) }.getOrNull()?.also { widgetViews[id] = it }
+    }
+
+    override fun pickContactTile() {
+        runCatching { contactTilePicker.launch(null) }.onFailure { toast("No contacts app found") }
+    }
     private val backupSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) writeBackup(uri)
     }
@@ -133,6 +211,50 @@ class MainActivity : ComponentActivity(), LauncherActions {
         val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
         if (!said.isNullOrEmpty()) state.voiceQuery = said
     }
+    // Android 8-9: the phone's own lock screen confirms it is you (newer phones use the biometric prompt)
+    private var unlockDone: (() -> Unit)? = null
+    private val credentialAsk = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) unlockDone?.invoke()
+        unlockDone = null
+    }
+
+    override fun unlockHidden(onOk: () -> Unit) {
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java)
+        // No screen lock on the phone: nothing to ask for
+        if (keyguard == null || !keyguard.isDeviceSecure) { onOk(); return }
+        if (Build.VERSION.SDK_INT >= 29) {
+            val builder = android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Hidden apps")
+                .setSubtitle("Confirm it is you")
+            if (Build.VERSION.SDK_INT >= 30) {
+                builder.setAllowedAuthenticators(
+                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                builder.setDeviceCredentialAllowed(true)
+            }
+            runCatching {
+                builder.build().authenticate(
+                    android.os.CancellationSignal(),
+                    mainExecutor,
+                    object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                            onOk()
+                        }
+                    }
+                )
+            }.onFailure { toast("Could not ask for the screen lock") }
+        } else {
+            @Suppress("DEPRECATION")
+            val intent = keyguard.createConfirmDeviceCredentialIntent("Hidden apps", "Confirm it is you")
+            if (intent == null) { onOk(); return }
+            unlockDone = onOk
+            runCatching { credentialAsk.launch(intent) }.onFailure { unlockDone = null }
+        }
+    }
+
     private val adminAsk = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         state.doubleTapLock = isLockAdmin()
     }
@@ -149,6 +271,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         setDarkBars(state.background.resolved(nightNow) != Background.Light)
         setShowWallpaper(state.background == Background.Wallpaper)
+        // Widgets whose tile is gone (unpinned earlier) are given back to the phone
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 26) widgetHost.appWidgetIds
+                .filter { id -> state.tiles.none { it.key == com.winlauncher.app.data.widgetKey(id) } }
+                .forEach { widgetHost.deleteAppWidgetId(it) }
+        }
         // The screen-lock permission was taken away in the phone's settings
         if (state.doubleTapLock && !isLockAdmin()) state.doubleTapLock = false
 
@@ -185,12 +313,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onStart() {
         super.onStart()
+        runCatching { widgetHost.startListening() }
         state.visible = true
         live.start()
     }
 
     override fun onStop() {
+        runCatching { widgetHost.stopListening() }
         state.visible = false
+        // Hidden apps lock again once Win Launcher leaves the screen
+        state.hiddenUnlocked = false
         live.stop()
         super.onStop()
     }
@@ -305,8 +437,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
             if (state.people.isEmpty()) pickPerson() else state.peopleOpen = true
             true
         }
-        // A folder opens (or closes) in place, under its row
-        else -> if (isFolderKey(m.tile.key)) { state.openFolder = if (state.openFolder == m.tile.key) null else m.tile.key; true } else false
+        // A contact tile opens its call / message menu; a folder opens (or closes) in place, under its row;
+        // a widget takes its own taps (nothing opens)
+        else -> when {
+            com.winlauncher.app.data.parseWidget(m.tile.key) != null -> true
+            com.winlauncher.app.data.parseContact(m.tile.key) != null -> { state.contactMenu = com.winlauncher.app.data.parseContact(m.tile.key); true }
+            isFolderKey(m.tile.key) -> { state.openFolder = if (state.openFolder == m.tile.key) null else m.tile.key; true }
+            else -> false
+        }
     }
 
     override fun openTile(m: TileModel): Boolean {
@@ -318,6 +456,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
         m.app?.let { app ->
             state.markOpened(app.packageName)
+            state.noteLaunch(app.key)
             return runCatching { repo.launch(app, repo.launchOptions()); true }.getOrDefault(false)
         }
         return when (m.tile.key) {
@@ -400,6 +539,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun openApp(app: AppItem) {
         state.markOpened(app.packageName)
+        state.noteLaunch(app.key)
         runCatching { repo.launch(app, repo.launchOptions()) }
     }
 
@@ -456,7 +596,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     /** The picked contact's name and lasting lookup link; the picker's grant allows this one read. */
-    private fun addPicked(uri: Uri) {
+    private fun addPicked(uri: Uri, asTile: Boolean = false) {
         lifecycleScope.launch {
             val person = withContext(Dispatchers.IO) {
                 runCatching {
@@ -474,6 +614,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 }.getOrNull()
             }
             if (person == null) { toast("Could not read that contact"); return@launch }
+            if (asTile) {
+                state.pin(com.winlauncher.app.data.contactKey(person.lookup, person.name), com.winlauncher.app.data.TileSize.Medium)
+                if (!repo.hasContactsPermission()) requestPermission(Manifest.permission.READ_CONTACTS)
+                return@launch
+            }
             state.addPerson(person)
             if (!state.isPinned(PEOPLE_TILE)) state.pin(PEOPLE_TILE, com.winlauncher.app.data.TileSize.Medium)
             // Photos need contacts access; names and calling work without it

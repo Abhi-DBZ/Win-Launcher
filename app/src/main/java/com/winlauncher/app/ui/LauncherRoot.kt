@@ -65,6 +65,12 @@ interface LauncherActions {
     /** Adds a favourite contact to the people tile (contact picker). */
     fun pickPerson()
     fun openPerson(person: Person)
+    /** Opens the phone's widget list; the widget picked goes on Start as a tile. */
+    fun pickWidget()
+    /** The view of a widget tile (made once, then reused), or null if the widget is gone. */
+    fun widgetView(id: Int): android.view.View?
+    /** Picks one contact and pins them to Start as their own tile. */
+    fun pickContactTile()
     fun exportBackup()
     fun importBackup()
     /** Turns double-tap-to-lock on (asks for the screen-lock admin) or off (gives it back). */
@@ -75,6 +81,8 @@ interface LauncherActions {
     /** The launcher's own app behind a tile (weather, battery, steps, calendar), or null. */
     fun innerAppFor(m: TileModel): InnerApp?
     /** Starts an activity; false when nothing on the phone can handle it. */
+    /** Asks for the phone's fingerprint, face or PIN (none set: at once), then runs [onOk]. */
+    fun unlockHidden(onOk: () -> Unit)
     fun startIntent(intent: android.content.Intent): Boolean
     fun openCalendarApp()
     /** Speech to text; the words land in the app list's search. */
@@ -196,7 +204,9 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         }
     }
 
-    CompositionLocalProvider(LocalPalette provides palette) {
+    // Made once: a new function on each redraw would redraw all of Start (and cost battery)
+    val widgetHost = remember(actions) { { id: Int -> actions.widgetView(id) } }
+    CompositionLocalProvider(LocalPalette provides palette, LocalWidgetHost provides widgetHost) {
         // Wallpaper mode: the window is see-through and Start paints black around its tiles itself
         BoxWithConstraints(Modifier.fillMaxSize().background(if (wallpaper) Color.Transparent else palette.bg)) {
             val screen = IntSize(constraints.maxWidth, constraints.maxHeight)
@@ -237,10 +247,17 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             onOpenSettings = { state.settingsOpen = true },
                             onVoice = actions::voiceSearch,
                             onWebSearch = actions::webSearch,
-                            updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded }
+                            updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded },
+                            onOpenContact = actions::openPerson,
+                            onOpenIntent = { actions.startIntent(it) },
+                            onOpenWinSettings = { page -> state.settingsPage = page; state.settingsOpen = true }
                         )
                     }
                 }
+                // "unpinned ... undo" for a few seconds after a tile leaves Start
+                UndoBar(state)
+                // A contact tile was tapped: call, message, WhatsApp or their card
+                state.contactMenu?.let { person -> key(person.lookup) { ContactMenu(person, state, repo, actions) } }
                 // The people tile opened
                 AnimatedVisibility(visible = state.peopleOpen, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
                     PeopleScreen(

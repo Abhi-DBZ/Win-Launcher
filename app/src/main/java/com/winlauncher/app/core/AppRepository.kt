@@ -318,6 +318,43 @@ class AppRepository(private val context: Context) {
 
     fun clearPhotoCache() = photoCache.evictAll()
 
+    /** The person's main (else first) phone number, or null (none, or no contacts access). */
+    suspend fun contactNumber(lookup: String): String? = withContext(Dispatchers.IO) {
+        if (!hasContactsPermission()) return@withContext null
+        runCatching {
+            val cr = context.contentResolver
+            val contact = ContactsContract.Contacts.lookupContact(cr, Uri.parse(lookup)) ?: return@runCatching null
+            val id = contact.lastPathSegment ?: return@runCatching null
+            cr.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY),
+                "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?", arrayOf(id),
+                "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC"
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()
+    }
+
+    fun isInstalled(pkg: String): Boolean = _apps.value.any { it.packageName == pkg }
+
+    /** Contacts whose name matches [q] (6 at most), for the app list's search; empty without contacts access. */
+    suspend fun searchContacts(q: String): List<com.winlauncher.app.data.Person> = withContext(Dispatchers.IO) {
+        if (q.isBlank() || !hasContactsPermission()) return@withContext emptyList()
+        runCatching {
+            val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(q))
+            val cols = arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+            val out = ArrayList<com.winlauncher.app.data.Person>()
+            context.contentResolver.query(uri, cols, null, null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)?.use { c ->
+                while (c.moveToNext() && out.size < 6) {
+                    val id = c.getLong(0)
+                    val key = c.getString(1) ?: continue
+                    val name = c.getString(2)?.trim().orEmpty().ifEmpty { continue }
+                    out.add(com.winlauncher.app.data.Person(ContactsContract.Contacts.getLookupUri(id, key).toString(), name))
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
     fun openIntent(intent: Intent): Boolean = runCatching {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), launchOptions())
         true

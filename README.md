@@ -36,6 +36,13 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Tile settings on the edit page**: the pencil on a tile shows its own options too (pictures, people, place,
   step goal...), the same as its Win Settings page.
 - **Photos tile**: up to 10 pictures; add more at any time, tap a thumbnail to take one off.
+- **Widgets as tiles**: any app's widget, picked from the phone's widget list (add a tile > widget). Hold to move,
+  resize or unpin.
+- **Contact tiles**: one person per tile with their photo; tap for call, message, WhatsApp or their card.
+- **Undo** for a few seconds after unpinning a tile or folder.
+- **Live tile motion** per tile: flip, slide up or peek (on the tile's edit page).
+- **Recent apps** row and search for **people** and **settings pages** in the app list.
+- **Lock hidden apps** behind the phone's fingerprint, face or PIN.
 - **Edit mode**: hold a tile, then **drag** it to a new place, **resize** it or **unpin** it. Tap empty space to finish.
   While you drag, the other tiles make room under your finger, and Start scrolls when you hold a tile near the top
   or bottom edge.
@@ -260,7 +267,6 @@ with that version's notes from `CHANGELOG.md`.
 
 ## Roadmap
 
-- Android widgets as tiles
 - In-app updates from the private repository need a GitHub access key: Win Settings > updates > GitHub access key
   (a fine-grained token with Contents read-only on Win-Launcher).
 

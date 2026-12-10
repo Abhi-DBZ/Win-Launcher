@@ -190,7 +190,7 @@ internal fun SettingsPageContent(
         "add a tile" -> AddTilePage(state, live, actions)
         "live tiles" -> LiveTilesPage(state, live, actions)
         "gestures+animations" -> GesturesPage(state, actions)
-        "hidden apps" -> HiddenAppsPage(state, repo)
+        "hidden apps" -> HiddenAppsPage(state, repo, actions)
         "permissions" -> PermissionsPage(state, repo, live, weather, actions)
         "backup" -> BackupPage(actions)
         "updates" -> UpdatesPage(state, actions)
@@ -300,6 +300,9 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
 
 @Composable
 private fun TilesPage(state: LauncherState, repo: AppRepository) {
+    SwitchRow("Recent apps in the app list", "A row of the last apps you opened, at the top of the app list.", state.showRecents, state.rounded) {
+        state.showRecents = it
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Tiles per row")
         ChipRow(listOf("4 per row" to 4, "5 per row" to 5, "6 per row" to 6), state.columns, state.rounded) { state.columns = it }
@@ -371,6 +374,8 @@ private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherA
     }
     // A new folder: name, size and apps on a page of its own (folders are not made by dragging)
     ActionRow("New folder", "Give it a name, a size and its apps. It goes at the end of Start.") { state.pickFolder = NEW_FOLDER }
+    ActionRow("Widget", "Any app's widget as a tile. Hold it to move, resize or unpin it like other tiles.", actions::pickWidget)
+    ActionRow("Contact tile", "One person on their own tile, with their photo. Tap it to call, message or see their card.", actions::pickContactTile)
     SectionTitle("Tiles on Start", "${extra.count { state.isPinned(it) }} of ${extra.size} on")
     // A switch per tile: on means it is on Start, so it is plain to see what is already there
     extra.forEach { key ->
@@ -448,7 +453,20 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
 }
 
 @Composable
-private fun HiddenAppsPage(state: LauncherState, repo: AppRepository) {
+private fun HiddenAppsPage(state: LauncherState, repo: AppRepository, actions: LauncherActions) {
+    if (!state.hiddenVisible) {
+        Hint("Hidden apps are locked. Confirm it is you with the phone's fingerprint, face or PIN to see and change them.")
+        MetroButton("unlock", state.rounded) { actions.unlockHidden { state.hiddenUnlocked = true } }
+        return
+    }
+    SwitchRow(
+        "Lock hidden apps",
+        if (state.lockHidden) "Search and this page need your fingerprint, face or PIN first. They lock again when you leave Win Launcher."
+        else "Ask for the phone's fingerprint, face or PIN before hidden apps show in search or on this page.",
+        state.lockHidden, state.rounded
+    ) { on ->
+        if (on) actions.unlockHidden { state.lockHidden = true; state.hiddenUnlocked = true } else state.lockHidden = false
+    }
     val apps by repo.apps.collectAsState()
     var query by remember { mutableStateOf("") }
     fun nameOf(app: AppItem) = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label

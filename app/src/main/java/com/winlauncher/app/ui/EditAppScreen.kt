@@ -79,7 +79,8 @@ fun builtInName(key: String): String? = when (key) {
     com.winlauncher.app.data.QUICK_TILE -> "Quick settings"
     com.winlauncher.app.data.NOTES_TILE -> "Notes"
     com.winlauncher.app.data.CALC_TILE -> "Calculator"
-    else -> if (isFolderKey(key)) "Folder" else com.winlauncher.app.data.parseShortcut(key)?.label
+    else -> if (isFolderKey(key)) "Folder" else if (com.winlauncher.app.data.parseWidget(key) != null) "Widget"
+        else com.winlauncher.app.data.parseShortcut(key)?.label ?: com.winlauncher.app.data.parseContact(key)?.name
 }
 
 /** Icon sizes offered on the edit page; 1.0 is stored as "no change". */
@@ -225,6 +226,22 @@ fun EditAppScreen(
                 custom?.live != false,
                 state.rounded
             ) { on -> state.editCustom(key) { it.copy(live = if (on) null else false) } }
+
+            if (!folder && key != com.winlauncher.app.data.PHOTOS_TILE && com.winlauncher.app.data.parseWidget(key) == null && com.winlauncher.app.data.parseContact(key) == null && custom?.live != false) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle("Live tile motion")
+                    ChipRow(listOf("Flip" to "", "Slide up" to "slide", "Peek" to "peek"), custom?.anim ?: "", state.rounded) { v ->
+                        state.editCustom(key) { it.copy(anim = v.ifEmpty { null }) }
+                    }
+                    Hint(
+                        when (custom?.anim) {
+                            "slide" -> "The other side slides up from below and stays until the next turn."
+                            "peek" -> "The other side slides up for a moment, then the tile slides back."
+                            else -> "The tile turns over, Windows Phone style."
+                        }
+                    )
+                }
+            }
 
             if (app != null || folder) {
                 SwitchRow("Unread count", "The number of unread messages beside the icon.", custom?.badge != false, state.rounded) { on ->

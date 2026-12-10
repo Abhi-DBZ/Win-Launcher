@@ -18,6 +18,9 @@ enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, 
  * Everything the screens read. Settings write through to [Prefs] when set;
  * the rest (edit mode, animation phase, open pages) lives only while the launcher runs.
  */
+/** A tile just unpinned: where it was, and (for a folder) its apps and look, so undo can restore it. */
+data class Unpinned(val tile: Tile, val index: Int, val folderApps: List<String>?, val custom: AppCustom?, val label: String)
+
 class LauncherState(private val prefs: Prefs) {
     private val _accent = mutableIntStateOf(prefs.accent)
     var accent: Int
@@ -181,6 +184,20 @@ class LauncherState(private val prefs: Prefs) {
     var hidden by mutableStateOf(prefs.hidden)
         private set
 
+    private val _lockHidden = mutableStateOf(prefs.lockHidden)
+    var lockHidden: Boolean
+        get() = _lockHidden.value
+        set(v) { _lockHidden.value = v; prefs.lockHidden = v }
+
+    /** A contact tile was tapped: its call / message menu is open. */
+    var contactMenu by mutableStateOf<Person?>(null)
+
+    /** Unlocked with the phone's lock since Win Launcher came to the front; locks again when it leaves. */
+    var hiddenUnlocked by mutableStateOf(false)
+
+    /** Hidden apps may be shown now (search results, the hidden apps page). */
+    val hiddenVisible: Boolean get() = !lockHidden || hiddenUnlocked
+
     fun setHidden(key: String, hide: Boolean) {
         hidden = if (hide) hidden + key else hidden - key
         prefs.hidden = hidden
@@ -189,6 +206,22 @@ class LauncherState(private val prefs: Prefs) {
     /** Recently installed packages opened from the launcher (no more "new" label). */
     var opened by mutableStateOf(prefs.opened)
         private set
+
+    /** Apps opened lately, newest first, 8 at most. */
+    var recents by mutableStateOf(prefs.recents)
+        private set
+
+    fun noteLaunch(key: String) {
+        val next = (listOf(key) + recents.filter { it != key }).take(8)
+        if (next == recents) return
+        recents = next
+        prefs.recents = next
+    }
+
+    private val _showRecents = mutableStateOf(prefs.showRecents)
+    var showRecents: Boolean
+        get() = _showRecents.value
+        set(v) { _showRecents.value = v; prefs.showRecents = v }
 
     fun markOpened(packageName: String) {
         if (packageName in opened) return
@@ -276,10 +309,25 @@ class LauncherState(private val prefs: Prefs) {
     }
 
     /** Unpinning a folder removes it; the apps that were inside stay in the app list. */
-    fun unpin(id: Long) {
+    /** The tile last unpinned from Start, with what is needed to put it back; null once undo is gone. */
+    var lastUnpinned by mutableStateOf<Unpinned?>(null)
+
+    /** Puts the last unpinned tile back where it was, with its folder apps and its name and colours. */
+    fun undoUnpin() {
+        val u = lastUnpinned ?: return
+        lastUnpinned = null
+        if (tiles.any { it.key == u.tile.key }) return
+        tiles.add(u.index.coerceIn(0, tiles.size), u.tile)
+        u.folderApps?.let { folders[u.tile.key] = it; saveFolders() }
+        u.custom?.let { customs[u.tile.key] = it; prefs.customs = customs.toMap() }
+        save()
+    }
+
+    fun unpin(id: Long, label: String = "") {
         val i = tiles.indexOfFirst { it.id == id }
         if (i < 0) return
         val t = tiles.removeAt(i)
+        lastUnpinned = Unpinned(t, i, folders[t.key], customs[t.key], label)
         if (isFolderKey(t.key)) {
             folders.remove(t.key)
             customs.remove(t.key)

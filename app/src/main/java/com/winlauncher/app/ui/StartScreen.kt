@@ -426,7 +426,8 @@ fun StartScreen(
                             live = live,
                             photo = photo,
                             screen = screen,
-                            flipped = flips[m.tile.id] == true && state.liveTiles,
+                            // A tile that lost its back face (a music app started playing) must not stay turned over
+                            flipped = flips[m.tile.id] == true && state.liveTiles && m.back != null,
                             active = active,
                             replyOpen = replyId == m.tile.id,
                             onReply = { replyId = if (replyId == m.tile.id) null else m.tile.id },
@@ -677,7 +678,8 @@ private fun TileView(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        rotationX = flip
+                        // No back face: never shown turned over, even mid-flip
+                        rotationX = if (m.back == null) 0f else flip
                         cameraDistance = 14f * density.density
                     }
             ) {

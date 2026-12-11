@@ -2,8 +2,8 @@
 
 ## v0.9.4
 
-- **Folder tiles show more apps**: six on a medium folder (three across, two down), twelve on a wide one and
-  twelve on a large one, each in its outlined box (back to full size; 0.9.3 made them too small).
+- **Folder tiles show more apps as they grow**: one app per block of the tile, so 2x2 shows four, 2x3 six,
+  4x2 eight, 3x3 nine and 4x4 sixteen, each in its outlined box (back to full size; 0.9.3 made them too small).
 
 ## v0.9.3
 

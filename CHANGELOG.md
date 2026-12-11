@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.4
+
+- **Folder tiles**: the apps' outlined boxes are back to their full size (0.9.3 made them too small).
+
 ## v0.9.3
 
 - **Action center**, as on Windows Phone 8.1: pull Start down from the top. The time, date and battery; four

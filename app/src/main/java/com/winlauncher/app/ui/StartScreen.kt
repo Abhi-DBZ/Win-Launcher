@@ -1671,17 +1671,16 @@ private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: C
     val (cols, rows) = mosaicGrid(size)
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().padding(start = 9.dp, end = 9.dp, top = 9.dp, bottom = if (small) 9.dp else 28.dp)
+            Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = if (small) 6.dp else 24.dp)
         ) {
             for (r in 0 until rows) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     for (c in 0 until cols) {
                         val app = face.apps.getOrNull(r * cols + c)
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(3.dp), contentAlignment = Alignment.Center) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(2.dp), contentAlignment = Alignment.Center) {
                             if (app != null) {
-                                // Each app in a small box of its own: an outline only, no fill, with room
-                                // around it so the folder's name has space like any other tile's
-                                val side = min(maxWidth.value, maxHeight.value).dp * 0.84f
+                                // Each app in a little box of its own: an outline only, no fill
+                                val side = min(maxWidth.value, maxHeight.value).dp
                                 Box(
                                     Modifier
                                         .size(side)

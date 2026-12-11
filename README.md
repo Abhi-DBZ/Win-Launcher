@@ -85,7 +85,7 @@ Live tiles flip now and then to show more:
 | A music app playing or paused * | Album art, song and artist, play/pause and next (previous on wide tiles) | |
 | Music * | The song playing (any player) with its controls; opens the music page | |
 | Notifications * | Unread total and the newest notification | The newest few, by app |
-| Quick settings | Icon; opens the quick settings page | |
+| Quick settings | Icon; opens the action center | |
 | Notes | The newest note | |
 
 \* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>
@@ -113,13 +113,12 @@ swing back when you leave it.
 | App | Pivots |
 |---|---|
 | Weather | now (feels like, humidity, wind, UV, rain chance, sunrise, sunset), hourly (24 h), daily (7 days) |
-| Battery | now (level, charging, time to full), details (temperature, health, voltage, type, cycles, capacity) |
+| Battery | now (level, charging, time to full or time left at this rate, current in mA and watts), details (temperature, health, voltage, type, cycles, capacity, charge left, power source), options (battery usage, battery saver, background apps, screen, tips) |
 | Steps | today (against your goal, distance, calories, steps by hour), history (last 7 days and every recorded day) |
 | Calendar | agenda (next 30 days), month; tap an event to open it, or add one |
 | Clock | alarms (the next one; new alarm and the full list open your clock app), world (cities you add), timer (rings even with Win Launcher closed), stopwatch (laps) |
 | Music * | now playing (big art, seek bar, previous/play/next), queue (tap a song to jump to it) |
-| Notifications * | by app, newest; tap to open, dismiss one, or clear all |
-| Quick settings | flashlight (switched directly), Wi-Fi, Bluetooth, mobile data, flight mode, do not disturb, location, battery saver, rotation, brightness, volume |
+| Action center * | pull Start down from the top (or tap the notifications or quick settings tile): time, date and battery; four quick settings, eight more under expand (flashlight switched directly, Wi-Fi, Bluetooth, rotation, mobile data, flight mode, quiet hours, location, battery saver, brightness, volume, settings); notifications by app, tap to open, dismiss one, or clear all |
 | Storage | phone (free and used space, free up space, apps by size, files), memory |
 | Notes | your notes; new, edit, delete; the newest shows on the tile |
 | Phone | history (calls grouped by number, contact button), speed dial (starred contacts as tiles, people you call most); keypad and search in the app bar. Calls go straight to the phone's own call screen. Opened by your phone app's tile |
@@ -258,7 +257,7 @@ with that version's notes from `CHANGELOG.md`.
 | `.../ui/SettingsScreen.kt` | Win Settings: system and applications lists, each page |
 | `.../ui/Metro.kt` | The Windows Phone page: app name, pivots, app bar, list items |
 | `.../ui/MiniApps.kt` | Weather, battery, steps and calendar apps |
-| `.../ui/MoreApps.kt` | Clock, storage, music, notifications, quick settings and notes apps |
+| `.../ui/MoreApps.kt` | Clock, storage, music and notes apps, and the action center |
 | `.../core/Clock.kt` | Stopwatch and timer (saved times), the timer alarm and its "time's up" alert |
 | `.../core/QuickControls.kt` | Flashlight and the states quick settings shows |
 | `.../core/Updater.kt` | Update check, download and install from GitHub releases |

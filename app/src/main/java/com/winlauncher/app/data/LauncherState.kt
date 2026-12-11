@@ -272,6 +272,8 @@ class LauncherState(private val prefs: Prefs) {
     var settingsOpen by mutableStateOf(false)
     /** The small app open over Start (its tile swung away to open it). */
     var innerApp by mutableStateOf<InnerApp?>(null)
+    /** The action center (quick settings and notifications), pulled down over Start. */
+    var actionCenterOpen by mutableStateOf(false)
     /** Win Settings page to open straight away (e.g. "weather" from the weather app), or null. */
     var settingsPage by mutableStateOf<String?>(null)
     /** Key of the app or tile whose edit page is open. */

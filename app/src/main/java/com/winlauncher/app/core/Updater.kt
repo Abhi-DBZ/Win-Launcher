@@ -214,6 +214,31 @@ class Updater(private val context: Context) {
         }
     }
 
+    /** The newest [n] releases' versions and notes, newest first (for "what changed lately"). */
+    suspend fun recentReleases(n: Int = 3): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val conn = URL("https://api.github.com/repos/$REPO/releases?per_page=$n").openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 15_000
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        conn.setRequestProperty("User-Agent", "WinLauncher-Android")
+        conn.auth()
+        try {
+            when (val code = runCatching { conn.responseCode }.getOrElse { error("No connection to GitHub. Try again when you are online.") }) {
+                200 -> Unit
+                404 -> error(if (token == null) "Can't see the releases: the repository is private. Add a GitHub access key below." else "Can't see the releases with this key.")
+                401 -> error("GitHub refused the access key. Add a new one below.")
+                else -> error("GitHub answered $code. Try again later.")
+            }
+            val arr = org.json.JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+            (0 until arr.length()).map { arr.getJSONObject(it) }
+                .filter { !it.optBoolean("draft") }
+                .map { it.optString("tag_name").removePrefix("v") to it.optString("body") }
+                .take(n)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun latest(): ReleaseInfo? {
         val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000

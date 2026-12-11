@@ -355,9 +355,23 @@ class LiveInfo(private val context: Context) : SensorEventListener {
     /** Opens the player's own screen: the page it offers, else the app. False when neither works. */
     fun openPlayer(): Boolean {
         val c = controller ?: return false
-        c.sessionActivity?.let { pi -> if (runCatching { pi.send(); true }.getOrDefault(false)) return true }
-        val launch = context.packageManager.getLaunchIntentForPackage(c.packageName) ?: return false
-        return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+        val opts = android.app.ActivityOptions.makeBasic().apply {
+            @Suppress("DEPRECATION")
+            when {
+                Build.VERSION.SDK_INT >= 36 -> setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
+                Build.VERSION.SDK_INT >= 34 -> setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            }
+        }.toBundle()
+        // The app's own screen first (its launch intent always works from the launcher in front);
+        // the session's page as a fallback for players with no launcher entry
+        context.packageManager.getLaunchIntentForPackage(c.packageName)?.let { launch ->
+            val ok = runCatching {
+                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+                true
+            }.getOrDefault(false)
+            if (ok) return true
+        }
+        return c.sessionActivity?.let { pi -> runCatching { pi.send(context, 0, null, null, null, null, opts); true }.getOrDefault(false) } ?: false
     }
 
     /** Memory in use and in total, bytes. */

@@ -173,7 +173,9 @@ fun EditAppScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Tile settings")
                     if (folder) ActionRow("Apps in this folder", "Tick the apps to keep in it.") { state.pickFolder = key }
-                    else SettingsPageContent(ownPage!!, state, repo, live, weather, actions)
+                    else androidx.compose.runtime.CompositionLocalProvider(LocalInEditPage provides true) {
+                        SettingsPageContent(ownPage!!, state, repo, live, weather, actions)
+                    }
                 }
             }
 
@@ -265,7 +267,7 @@ fun EditAppScreen(
                 ChipRow(listOf("Use accent" to 0, "My own colour" to 1), if (ownColour) 1 else if (custom?.tileColor == null) 0 else -1, state.rounded) { v ->
                     if (v == 0) { ownColour = false; state.editCustom(key) { it.copy(tileColor = null) } } else ownColour = !ownColour
                 }
-                if (ownColour) {
+                Unfold(ownColour) {
                     ColourPicker(custom?.tileColor ?: p.accent.toArgb(), state.rounded) { c ->
                         state.editCustom(key) { it.copy(tileColor = c) }
                         ownColour = false

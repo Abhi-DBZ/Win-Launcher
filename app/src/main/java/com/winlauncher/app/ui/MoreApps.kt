@@ -10,6 +10,15 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -526,50 +535,168 @@ private fun SeekBar(at: Long, length: Long, onSeek: (Long) -> Unit) {
 
 // ---------------------------------------------------------------- notifications
 
+/**
+ * The action center, as on Windows Phone 8.1: pulled down over Start (or opened by the notifications or
+ * quick settings tile). The time, date and battery; quick settings (four, more under "expand"); and the
+ * notifications by app. Back, the bar at the bottom or a drag up puts it away. It reads nothing once closed.
+ */
 @Composable
-fun NotificationsApp(state: LauncherState, repo: AppRepository, actions: LauncherActions, onClose: () -> Unit) {
+fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, actions: LauncherActions, onClose: () -> Unit) {
     val p = LocalPalette.current
+    val context = LocalContext.current
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    val quick = remember { QuickControls(context) }
+    DisposableEffect(Unit) {
+        quick.start()
+        onDispose { quick.stop() }
+    }
+    var torchFailed by remember { mutableStateOf(false) }
+    var allQuick by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Coming back from one of Android's panels (a resume) reads the states again
+    val tick = state.resumeSignal
+    val wifi = remember(tick) { quick.wifiOn() }
+    val dnd = remember(tick) { quick.doNotDisturbOn() }
+    val plane = remember(tick) { quick.airplaneOn() }
+    val location = remember(tick) { quick.locationOn() }
+    val saver = remember(tick) { quick.batterySaverOn() }
+    val rotate = remember(tick) { quick.autoRotateOn() }
+    val bright = remember(tick) { quick.brightness() }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(15_000L)
+        }
+    }
     val items by NotificationHub.items.collectAsState()
     val apps by repo.apps.collectAsState()
     val byPkg = remember(apps) { apps.filter { it.isMainUser }.associateBy { it.packageName } }
-    val now = remember(items, state.resumeSignal) { System.currentTimeMillis() }
     fun label(pkg: String) = byPkg[pkg]?.let { state.customs[it.key]?.label?.takeIf { l -> l.isNotBlank() } ?: it.label } ?: pkg
-
-    MetroPage(
-        app = "notifications",
-        pivots = listOf("by app", "newest"),
-        onBack = onClose,
-        turnstile = state.animations,
-        actions = listOf(
-            BarAction(Glyphs.trash, "clear all") { NotificationHub.dismissAll() },
-            BarAction(Glyphs.gear, "access") { actions.openNotificationAccess() }
-        )
-    ) { page ->
-        if (!state.notificationAccess) {
-            Hint("Win Launcher needs notification access to list your notifications here. Nothing leaves your phone.")
-            MetroButton("allow", state.rounded) { actions.openNotificationAccess() }
-            return@MetroPage
-        }
-        if (items.isEmpty()) {
-            Big("all clear", 48)
-            Muted("No notifications.")
-            return@MetroPage
-        }
-        if (page == 0) {
-            items.groupBy { it.packageName }.forEach { (pkg, list) ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        byPkg[pkg]?.let { AppIcon(it, state, repo, 28) }
-                        Spacer(Modifier.width(10.dp))
-                        BasicText(label(pkg).lowercase(), style = textStyle(22, FontWeight.Light, p.accent), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        BasicText("${list.size}", style = textStyle(16, color = p.muted))
+    fun open(vararg intents: Intent) { if (intents.any { actions.startIntent(it) }) onClose() }
+    fun panel(action: String, fallback: String) =
+        if (Build.VERSION.SDK_INT >= 29) open(Intent(action), Intent(fallback)) else open(Intent(fallback))
+    fun onOff(on: Boolean?) = when (on) { true -> "on"; false -> "off"; null -> "" }
+    val squares: List<QuickSquareInfo> = listOf(
+        QuickSquareInfo(Glyphs.torch, "flashlight", if (!quick.hasTorch) "none" else onOff(quick.torchOn), quick.torchOn) {
+            torchFailed = !quick.toggleTorch()
+        },
+        QuickSquareInfo(Glyphs.wifi, "wi-fi", onOff(wifi), wifi == true) { panel(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS) },
+        QuickSquareInfo(Glyphs.bluetooth, "bluetooth", "", false) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+        QuickSquareInfo(Glyphs.rotate, "rotation", onOff(rotate), rotate) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
+        QuickSquareInfo(Glyphs.signal, "mobile data", "", false) { panel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS) },
+        QuickSquareInfo(Glyphs.plane, "flight mode", onOff(plane), plane) { open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
+        QuickSquareInfo(Glyphs.moon, "quiet hours", onOff(dnd), dnd) {
+            open(Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_SOUND_SETTINGS))
+        },
+        QuickSquareInfo(Glyphs.location, "location", onOff(location), location == true) { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
+        QuickSquareInfo(Glyphs.battery, "battery saver", onOff(saver), saver) {
+            open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
+        },
+        QuickSquareInfo(Glyphs.sun, "brightness", bright?.let { "${(it * 100).roundToInt()}%" } ?: "", false) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
+        QuickSquareInfo(Glyphs.volume, "volume", "", false) { panel(Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS) },
+        QuickSquareInfo(Glyphs.gear, "settings", "", false) { open(Intent(Settings.ACTION_SETTINGS)) }
+    )
+    // A drag up on the clock or the bar at the bottom puts it away
+    var drag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val dragUp = Modifier.draggable(
+        state = androidx.compose.foundation.gestures.rememberDraggableState { d -> drag = (drag + d).coerceAtMost(0f) },
+        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+        onDragStopped = { v -> if (drag < -120f || v < -1500f) onClose(); drag = 0f }
+    )
+    val is24 = DateFormat.is24HourFormat(context)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = drag }
+            .background(p.bg)
+            // Taps on empty parts must not reach Start underneath
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Column(Modifier.fillMaxWidth().then(dragUp).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                BasicText(fmtTime(if (is24) "HH:mm" else "h:mm", now), style = textStyle(52, FontWeight.Light, p.fg))
+                Spacer(Modifier.weight(1f))
+                live.battery?.let { b ->
+                    Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Glyph(if (b.charging) Glyphs.bolt else Glyphs.battery, p.fg, 18.dp)
+                        Spacer(Modifier.width(4.dp))
+                        BasicText("${b.level}%", style = textStyle(16, color = p.fg))
                     }
-                    list.forEach { NotifRow(it, null, now, actions) }
                 }
             }
-        } else {
-            items.forEach { NotifRow(it, label(it.packageName), now, actions) }
+            BasicText(fmtTime("EEEE, d MMMM", now), style = textStyle(16, color = p.fg))
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                if (allQuick) "COLLAPSE" else "EXPAND",
+                style = textStyle(13, FontWeight.SemiBold, p.fg),
+                modifier = Modifier.plainClick(if (allQuick) "Fewer quick settings" else "All quick settings") { allQuick = !allQuick }.padding(vertical = 10.dp)
+            )
+            Spacer(Modifier.weight(1f))
+            BasicText(
+                "ALL SETTINGS",
+                style = textStyle(13, FontWeight.SemiBold, p.fg),
+                modifier = Modifier.plainClick("All settings") { open(Intent(Settings.ACTION_SETTINGS)) }.padding(vertical = 10.dp)
+            )
+        }
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickRow(squares.take(4), state.rounded)
+            Unfold(allQuick, 8.dp) { squares.drop(4).chunked(4).forEach { QuickRow(it, state.rounded) } }
+            if (torchFailed) Hint("The flashlight could not be switched. Another app may be using the camera.")
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.fg.copy(alpha = 0.15f)))
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            when {
+                !state.notificationAccess -> {
+                    Hint("Win Launcher needs notification access to show your notifications here. Nothing leaves your phone.")
+                    MetroButton("allow", state.rounded) { actions.openNotificationAccess() }
+                }
+                items.isEmpty() -> BasicText("No new notifications", style = textStyle(20, FontWeight.Light, p.muted))
+                else -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GroupLabel("notifications")
+                        Spacer(Modifier.weight(1f))
+                        if (items.any { it.clearable }) BasicText(
+                            "clear all",
+                            style = textStyle(15, FontWeight.SemiBold, p.accent),
+                            modifier = Modifier.plainClick("Clear all notifications") { NotificationHub.dismissAll() }.padding(vertical = 4.dp)
+                        )
+                    }
+                    items.groupBy { it.packageName }.forEach { (pkg, list) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                byPkg[pkg]?.let { AppIcon(it, state, repo, 24) }
+                                Spacer(Modifier.width(10.dp))
+                                BasicText(label(pkg).lowercase(), style = textStyle(20, FontWeight.Light, p.accent), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                BasicText("${list.size}", style = textStyle(14, color = p.muted))
+                            }
+                            list.forEach { NotifRow(it, null, now, actions) }
+                        }
+                    }
+                }
+            }
+        }
+        // The handle: tap or drag up to put the action center away
+        Box(
+            Modifier.fillMaxWidth().height(34.dp).then(dragUp).plainClick("Close the action center", onClose),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.size(width = 44.dp, height = 4.dp).background(p.fg.copy(alpha = 0.5f), CircleShape))
+        }
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+@Composable
+private fun QuickRow(row: List<QuickSquareInfo>, rounded: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        row.forEach { QuickSquare(it, rounded, Modifier.weight(1f)) }
+        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -600,69 +727,6 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
 
 // ---------------------------------------------------------------- quick settings
 
-@Composable
-fun QuickApp(state: LauncherState, actions: LauncherActions, onClose: () -> Unit) {
-    val context = LocalContext.current
-    val quick = remember { QuickControls(context) }
-    DisposableEffect(Unit) {
-        quick.start()
-        onDispose { quick.stop() }
-    }
-    var torchFailed by remember { mutableStateOf(false) }
-    // Coming back from one of Android's panels (a resume) reads the states again
-    val tick = state.resumeSignal
-    val wifi = remember(tick) { quick.wifiOn() }
-    val dnd = remember(tick) { quick.doNotDisturbOn() }
-    val plane = remember(tick) { quick.airplaneOn() }
-    val location = remember(tick) { quick.locationOn() }
-    val saver = remember(tick) { quick.batterySaverOn() }
-    val rotate = remember(tick) { quick.autoRotateOn() }
-    val bright = remember(tick) { quick.brightness() }
-    fun open(vararg intents: Intent) { intents.firstOrNull { actions.startIntent(it) } }
-    fun panel(action: String, fallback: String) =
-        if (Build.VERSION.SDK_INT >= 29) open(Intent(action), Intent(fallback)) else open(Intent(fallback))
-    fun onOff(on: Boolean?) = when (on) { true -> "on"; false -> "off"; null -> "" }
-
-    MetroPage(
-        app = "quick settings",
-        pivots = listOf("quick settings"),
-        onBack = onClose,
-        turnstile = state.animations,
-        actions = listOf(BarAction(Glyphs.gear, "all settings") { open(Intent(Settings.ACTION_SETTINGS)) })
-    ) {
-        val squares: List<QuickSquareInfo> = listOf(
-            QuickSquareInfo(Glyphs.torch, "flashlight", if (!quick.hasTorch) "none" else onOff(quick.torchOn), quick.torchOn) {
-                torchFailed = !quick.toggleTorch()
-            },
-            QuickSquareInfo(Glyphs.wifi, "wi-fi", onOff(wifi), wifi == true) { panel(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS) },
-            QuickSquareInfo(Glyphs.bluetooth, "bluetooth", "", false) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-            QuickSquareInfo(Glyphs.signal, "mobile data", "", false) { panel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS) },
-            QuickSquareInfo(Glyphs.plane, "flight mode", onOff(plane), plane) { open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
-            QuickSquareInfo(Glyphs.moon, "do not disturb", onOff(dnd), dnd) {
-                open(Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_SOUND_SETTINGS))
-            },
-            QuickSquareInfo(Glyphs.location, "location", onOff(location), location == true) { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-            QuickSquareInfo(Glyphs.battery, "battery saver", onOff(saver), saver) {
-                open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
-            },
-            QuickSquareInfo(Glyphs.rotate, "auto-rotate", onOff(rotate), rotate) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
-            QuickSquareInfo(Glyphs.sun, "brightness", bright?.let { "${(it * 100).roundToInt()}%" } ?: "", false) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
-            QuickSquareInfo(Glyphs.volume, "volume", "", false) { panel(Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS) },
-            QuickSquareInfo(Glyphs.gear, "settings", "", false) { open(Intent(Settings.ACTION_SETTINGS)) }
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            squares.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { QuickSquare(it, state.rounded, Modifier.weight(1f)) }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-        if (torchFailed) Hint("The flashlight could not be switched. Another app may be using the camera.")
-        Hint("The flashlight switches here. Android lets only its own panels switch the others, so they open those.")
-    }
-}
-
 private class QuickSquareInfo(val icon: ImageVector, val label: String, val status: String, val on: Boolean, val onClick: () -> Unit)
 
 @Composable
@@ -674,12 +738,12 @@ private fun QuickSquare(q: QuickSquareInfo, rounded: Boolean, modifier: Modifier
             .aspectRatio(1f)
             .background(if (q.on) p.accent else p.fg.copy(alpha = 0.10f), shapeOf(rounded))
             .plainClick(q.label + if (q.status.isNotEmpty()) ", ${q.status}" else "", q.onClick)
-            .padding(10.dp)
+            .padding(8.dp)
     ) {
-        Glyph(q.icon, ink, 28.dp)
+        Glyph(q.icon, ink, 24.dp)
         Column(Modifier.align(Alignment.BottomStart)) {
-            BasicText(q.label, style = textStyle(13, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (q.status.isNotEmpty()) BasicText(q.status, style = textStyle(12, color = ink.copy(alpha = 0.8f)), maxLines = 1)
+            BasicText(q.label, style = textStyle(11, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (q.status.isNotEmpty()) BasicText(q.status, style = textStyle(10, color = ink.copy(alpha = 0.8f)), maxLines = 1)
         }
     }
 }

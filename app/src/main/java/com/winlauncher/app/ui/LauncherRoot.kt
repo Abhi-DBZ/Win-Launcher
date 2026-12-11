@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -121,6 +122,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     // Registered first, so the screens' own back handlers (jump grid, settings pages) win
     BackHandler {
         when {
+            state.actionCenterOpen -> state.actionCenterOpen = false
             state.editKey != null -> state.editKey = null
             state.pickFolder != null -> state.pickFolder = null
             state.openFolder != null -> state.openFolder = null
@@ -146,6 +148,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.openFolder = null
         state.pickFolder = null
         state.peopleOpen = false
+        state.actionCenterOpen = false
         if (state.innerApp != null) closeInner()
         // Home while Start was in front: back to the top. Coming back from an app: Start stays where it was.
         if (state.homeToTop) {
@@ -164,6 +167,11 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         if (actions.tapInPlace(m)) return
         // The launcher's own apps: the tiles swing away and stay away while the app is open
         actions.innerAppFor(m)?.let { app ->
+            // The notifications and quick settings tiles open the action center, over Start
+            if (app == com.winlauncher.app.data.InnerApp.Notifications || app == com.winlauncher.app.data.InnerApp.Quick) {
+                state.actionCenterOpen = true
+                return
+            }
             scope.launch {
                 try {
                     if (state.animations) {
@@ -225,7 +233,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             // Live tiles and photos move only while Start is really on screen
                             active = state.visible && state.onboarded && pager.currentPage == 0 &&
                                 !state.settingsOpen && state.editKey == null &&
-                                state.pickFolder == null && !state.peopleOpen && state.innerApp == null,
+                                state.pickFolder == null && !state.peopleOpen && state.innerApp == null && !state.actionCenterOpen,
                             repo = repo,
                             live = live,
                             weather = weather,
@@ -235,7 +243,12 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             onOpenApp = actions::openApp,
                             onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
                             onOpenHomeSettings = actions::openHomeSettings,
-                            onDoubleTapEmpty = actions::lockScreen
+                            onDoubleTapEmpty = actions::lockScreen,
+                            onPullDown = {
+                                if (state.isOn(com.winlauncher.app.data.InnerApp.Notifications) && state.editingId == null &&
+                                    state.phase == Phase.Idle && state.innerApp == null
+                                ) state.actionCenterOpen = true
+                            }
                         )
                     } else {
                         AppListScreen(
@@ -274,6 +287,14 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 // Weather, battery, steps, calendar: the launcher's own small apps (they swing in themselves)
                 state.innerApp?.let { app ->
                     key(app) { InnerAppScreen(app, state, repo, live, weather, actions) { closeInner() } }
+                }
+                // The action center slides down from the top, as on Windows Phone 8.1
+                AnimatedVisibility(
+                    visible = state.actionCenterOpen,
+                    enter = slideInVertically(tween(240)) { -it },
+                    exit = slideOutVertically(tween(200)) { -it }
+                ) {
+                    ActionCenter(state, repo, live, actions) { state.actionCenterOpen = false }
                 }
                 // Win Settings turnstiles in and out by itself
                 if (state.settingsOpen) WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }

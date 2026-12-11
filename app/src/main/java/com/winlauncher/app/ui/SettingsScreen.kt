@@ -133,8 +133,7 @@ fun WinSettingsScreen(
                 MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
                 MetroItem("clock", if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") { page = "clock" }
                 MetroItem("music", if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") { page = "music" }
-                MetroItem("notifications", if (state.isOn(InnerApp.Notifications)) "notifications by app" + (if (state.notificationAccess) "" else " · no access yet") else "off · tile hidden") { page = "notifications" }
-                MetroItem("quick settings", if (state.isOn(InnerApp.Quick)) "flashlight, wi-fi, bluetooth, do not disturb" else "off · tile hidden") { page = "quick settings" }
+                MetroItem("action center", if (state.isOn(InnerApp.Notifications)) "pull Start down: quick settings and notifications" + (if (state.notificationAccess) "" else " · no access yet") else "off") { page = "action center" }
                 MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
                 MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
                 MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
@@ -216,19 +215,7 @@ internal fun SettingsPageContent(
             SwitchRow("Album art on the tile", "The song's picture fills the music tile, darkened so the song and buttons stay readable.", state.tileArt, state.rounded) { state.tileArt = it }
             if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to see and control the music playing.", actions::openNotificationAccess)
         }
-        "notifications" -> {
-            SmallAppPage(
-                state, InnerApp.Notifications, ME_TILE, TileSize.Medium, "Notifications app",
-                "A tile with your unread total and the newest notification. Tapping it lists them by app: tap one to open it, or dismiss it.",
-                "The notifications tile is hidden from Start."
-            )
-            if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to list your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
-        }
-        "quick settings" -> SmallAppPage(
-            state, InnerApp.Quick, QUICK_TILE, TileSize.Medium, "Quick settings",
-            "A tile with the flashlight (switched right there), Wi-Fi, Bluetooth, mobile data, do not disturb and more.",
-            "The quick settings tile is hidden from Start."
-        )
+        "action center", "notifications", "quick settings" -> ActionCenterPage(state, actions)
         "storage" -> SmallAppPage(
             state, InnerApp.Storage, STORAGE_TILE, TileSize.Medium, "Storage app",
             "The storage tile opens free space, memory and clean-up shortcuts, here in Win Launcher.",
@@ -256,8 +243,8 @@ internal fun tileSettingsPage(key: String, repo: AppRepository): String? = when 
     STEPS_TILE -> "steps"
     CLOCK_TILE -> "clock"
     MUSIC_TILE -> "music"
-    ME_TILE -> "notifications"
-    QUICK_TILE -> "quick settings"
+    ME_TILE -> "action center"
+    QUICK_TILE -> "action center"
     STORAGE_TILE -> "storage"
     NOTES_TILE -> "notes"
     CALC_TILE -> "calculator"
@@ -271,7 +258,7 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle("Accent colour", Accents.firstOrNull { it.second == state.accent }?.first ?: "Custom")
         ChipRow(listOf("choose my own colour" to true), pickerOpen, state.rounded) { pickerOpen = !pickerOpen }
-        if (pickerOpen) {
+        Unfold(pickerOpen) {
             ColourPicker(state.accent, state.rounded) { state.accent = it; pickerOpen = false }
         }
         SwatchGrid(Accents, state.accent, state.rounded) { state.accent = it }
@@ -322,7 +309,7 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Space above the tiles")
-        ChipRow(listOf("None" to 0, "Small" to 12, "Normal" to 28, "Large" to 56), state.topSpace, state.rounded) { state.topSpace = it }
+        ChipRow(listOf("None" to 0, "Tight" to 6, "Small" to 12, "Normal" to 28, "Large" to 56), state.topSpace, state.rounded) { state.topSpace = it }
         Hint("Below the status bar, before the first row.")
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -340,8 +327,18 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
         when {
             packs == null -> MetroLoading("Looking for icon packs...")
             packs!!.isEmpty() -> Hint("No icon pack installed. Any pack made for Nova, ADW or Lawnchair works.")
-            else -> ChipRow(listOf("None" to "") + packs!!.map { it.label to it.packageName }, state.iconPack, state.rounded) {
-                state.iconPack = it
+            else -> {
+                // Three at first (the one in use always among them); the rest unfold under "more"
+                val all = listOf("None" to "") + packs!!.map { it.label to it.packageName }
+                val inUse = all.firstOrNull { it.second == state.iconPack }
+                val first = all.take(3).let { f -> if (inUse != null && inUse !in f) f.dropLast(1) + inUse else f }
+                val rest = all.filter { it !in first }
+                var morePacks by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                ChipRow(first, state.iconPack, state.rounded) { state.iconPack = it }
+                if (rest.isNotEmpty()) {
+                    Unfold(morePacks, 10.dp) { ChipRow(rest, state.iconPack, state.rounded) { state.iconPack = it } }
+                    MoreToggle(morePacks, if (morePacks) "fewer packs" else "${rest.size} more icon packs") { morePacks = !morePacks }
+                }
             }
         }
         Hint("To change one tile's name, icon, icon size or colour, hold it and tap the pencil.")
@@ -353,7 +350,7 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
 private fun SmallAppPage(state: LauncherState, app: InnerApp, tileKey: String, size: TileSize, title: String, onText: String, offText: String) {
     val on = state.isOn(app)
     SwitchRow(title, if (on) onText else offText, on, state.rounded) { state.setOn(app, it) }
-    if (on || app in TILE_STAYS_WHEN_OFF) {
+    if (!LocalInEditPage.current && (on || app in TILE_STAYS_WHEN_OFF)) {
         if (state.isPinned(tileKey)) ActionRow("Tile is on Start", "Tap to take it off Start.") { state.unpinKey(tileKey) }
         else ActionRow("Add the tile to Start", "It goes at the end of Start. Hold it to move or resize it.") { state.pin(tileKey, size) }
     }
@@ -384,12 +381,37 @@ private fun PhonePage(state: LauncherState, repo: AppRepository, actions: Launch
     }
 }
 
+/** The action center (Windows Phone 8.1): one switch for it, and its two tiles. */
+@Composable
+private fun ActionCenterPage(state: LauncherState, actions: LauncherActions) {
+    val on = state.isOn(InnerApp.Notifications)
+    SwitchRow(
+        "Action center",
+        if (on) "Pull Start down from the top for quick settings and your notifications, as on Windows Phone 8.1. The notifications and quick settings tiles open it too."
+        else "Off: pulling Start down does nothing, and the notifications and quick settings tiles are hidden.",
+        on, state.rounded
+    ) {
+        state.setOn(InnerApp.Notifications, it)
+        state.setOn(InnerApp.Quick, it)
+    }
+    if (on && !LocalInEditPage.current) {
+        listOf(ME_TILE to "Notifications tile", QUICK_TILE to "Quick settings tile").forEach { (key, name) ->
+            if (state.isPinned(key)) ActionRow("$name is on Start", "Tap to take it off Start.") { state.unpinKey(key) }
+            else ActionRow("Add the ${name.lowercase()} to Start", "It goes at the end of Start.") { state.pin(key, TileSize.Medium) }
+        }
+    }
+    if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to show your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
+}
+
+/** True inside a tile's edit page, where its settings are shown without the "on Start" rows. */
+internal val LocalInEditPage = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Tiles that still work with their small app off (they open the phone's own app instead). */
 private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerApp.Music, InnerApp.Calc)
 
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
-    val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Quick, NOTES_TILE to InnerApp.Notes)
+    val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Notifications, NOTES_TILE to InnerApp.Notes)
     val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
         .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
     fun pinTile(key: String, on: Boolean) {
@@ -602,7 +624,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
         }
         is UpdateState.Available -> {
             SectionTitle("Version ${st.release.version} is ready")
-            if (st.release.notes.isNotBlank()) FoldText(st.release.notes.take(1500))
+            if (st.release.notes.isNotBlank()) ReleaseNotes(st.release.notes.take(4000))
             MetroButton("download", state.rounded) { u.download(st.release) }
         }
         is UpdateState.Downloading -> {
@@ -613,7 +635,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
         is UpdateState.Downloaded -> {
             SectionTitle("Version ${st.release.version} downloaded")
             st.note?.let { Hint(it) }
-            if (st.release.notes.isNotBlank()) FoldText(st.release.notes.take(1500))
+            if (st.release.notes.isNotBlank()) ReleaseNotes(st.release.notes.take(4000))
             MetroButton("install", state.rounded) { u.install(st.release) }
         }
         is UpdateState.Installing -> MetroLoading("Android is installing the update. Win Launcher restarts when it is done.")
@@ -628,6 +650,30 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
     val autoWifi by u.autoWifi.collectAsState()
     SwitchRow("Download on Wi-Fi", if (autoWifi) "A new version downloads by itself on Wi-Fi; you still tap install." else "Nothing is downloaded until you tap download.", autoWifi, state.rounded) {
         u.setAutoWifi(it)
+    }
+    // The last three releases' notes, read from GitHub only when asked for
+    var lately by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("What changed lately")
+        MoreToggle(lately, if (lately) "hide" else "see the last 3 updates") { lately = !lately }
+        Unfold(lately, 16.dp) {
+            val recent by produceState<Result<List<Pair<String, String>>>?>(null) { value = runCatching { u.recentReleases(3) } }
+            val r = recent
+            when {
+                r == null -> MetroLoading("Reading the release notes...")
+                r.isFailure -> Hint(r.exceptionOrNull()?.message ?: "Could not read the release notes.")
+                r.getOrNull().isNullOrEmpty() -> Hint("No releases yet.")
+                else -> r.getOrNull()!!.forEach { (version, notes) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BasicText(
+                            "version $version" + if (version == actions.version) " (yours)" else "",
+                            style = textStyle(20, androidx.compose.ui.text.font.FontWeight.Light, p.accent)
+                        )
+                        if (notes.isBlank()) Hint("No notes for this version.") else ReleaseNotes(notes, shown = 3)
+                    }
+                }
+            }
+        }
     }
     ActionRow("All releases", "Opens the release page on GitHub.") { actions.openUrl("$SOURCE_URL/releases") }
     AccessKeySection(state, actions)

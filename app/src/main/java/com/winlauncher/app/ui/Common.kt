@@ -1,5 +1,6 @@
 package com.winlauncher.app.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -147,18 +148,47 @@ fun ActionRow(title: String, sub: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Shows [content] by unfolding it downwards (and folds it back up), instead of popping it in:
+ * every "more" and expanding part of the settings uses it.
+ */
+@Composable
+fun Unfold(visible: Boolean, spacing: androidx.compose.ui.unit.Dp = 12.dp, content: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(260), expandFrom = Alignment.Top) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(200), shrinkTowards = Alignment.Top) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) { content() }
+    }
+}
+
 /** A grid of colour squares, five to a row; [selected] gets a ring. */
 @Composable
 fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolean, rows: Int = 2, onPick: (Int) -> Unit) {
-    val p = LocalPalette.current
-    // Only the first [rows] rows until "more colours" is tapped
+    // Only the first [rows] rows until "more colours" is tapped; the rest unfold under them
     val fold = rows * 5
     var more by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    val shown = if (more || colours.size <= fold) colours else {
-        val first = colours.take(fold)
+    val first = if (colours.size <= fold) colours else {
+        val head = colours.take(fold)
         val inUse = colours.firstOrNull { it.second == selected }
-        if (inUse != null && inUse !in first) first.dropLast(1) + inUse else first
+        if (inUse != null && inUse !in head) head.dropLast(1) + inUse else head
     }
+    val rest = colours.filter { it !in first }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SwatchRows(first, selected, rounded, onPick)
+        if (rest.isNotEmpty()) {
+            Unfold(more) { SwatchRows(rest, selected, rounded, onPick) }
+            MoreToggle(more, if (more) "fewer colours" else "${rest.size} more colours") { more = !more }
+        }
+    }
+}
+
+@Composable
+private fun SwatchRows(shown: List<Pair<String, Int>>, selected: Int?, rounded: Boolean, onPick: (Int) -> Unit) {
+    val p = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         shown.chunked(5).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -178,7 +208,6 @@ fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolea
                 repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        if (colours.size > fold) MoreToggle(more, if (more) "fewer colours" else "${colours.size - fold} more colours") { more = !more }
     }
 }
 
@@ -198,8 +227,67 @@ fun FoldText(text: String, lines: Int = 6) {
     var open by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(false) }
     val long = text.lines().size > lines || text.length > lines * 60
     if (!long) { Hint(text); return }
-    Hint(if (open) text else text.lines().take(lines).joinToString("\n").take(lines * 60).trimEnd() + "...")
+    Column(Modifier.animateContentSize(androidx.compose.animation.core.tween(250))) {
+        Hint(if (open) text else text.lines().take(lines).joinToString("\n").take(lines * 60).trimEnd() + "...")
+    }
     MoreToggle(open, if (open) "less" else "more") { open = !open }
+}
+
+/** One change in the release notes: its bold name (if any) and what it does. */
+data class NoteItem(val title: String?, val body: String)
+
+/** GitHub release notes (markdown bullets, "**Name**: text", lines wrapped) as a list of changes. */
+fun parseReleaseNotes(text: String): List<NoteItem> {
+    val raw = ArrayList<StringBuilder>()
+    for (line in text.lines()) {
+        val t = line.trim()
+        if (t.isEmpty() || t.startsWith("#") || t.startsWith("Co-Authored-By", ignoreCase = true)) continue
+        if (t.startsWith("- ") || t.startsWith("* ")) raw.add(StringBuilder(t.drop(2).trim()))
+        else if (raw.isEmpty()) raw.add(StringBuilder(t))
+        else raw.last().append(' ').append(t)
+    }
+    val bold = Regex("""^\*\*(.+?)\*\*:?\s*(.*)$""")
+    return raw.map { sb ->
+        val s = sb.toString()
+        val m = bold.find(s)
+        if (m != null) NoteItem(m.groupValues[1].trim().trimEnd(':'), m.groupValues[2].replace("**", "").trim())
+        else NoteItem(null, s.replace("**", ""))
+    }
+}
+
+/** Release notes as bullet points: the first few, the rest unfolding under "more changes". */
+@Composable
+fun ReleaseNotes(text: String, shown: Int = 4) {
+    val items = androidx.compose.runtime.remember(text) { parseReleaseNotes(text) }
+    var open by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.take(shown).forEach { NoteBullet(it) }
+        if (items.size > shown) {
+            Unfold(open, 8.dp) { items.drop(shown).forEach { NoteBullet(it) } }
+            MoreToggle(open, if (open) "fewer" else "${items.size - shown} more changes") { open = !open }
+        }
+    }
+}
+
+@Composable
+private fun NoteBullet(n: NoteItem) {
+    val p = LocalPalette.current
+    Row {
+        BasicText("\u2022", style = textStyle(15, FontWeight.Bold, p.accent), modifier = Modifier.width(16.dp))
+        val body = textStyle(14, color = p.fg.copy(alpha = 0.8f))
+        BasicText(
+            androidx.compose.ui.text.buildAnnotatedString {
+                if (n.title != null) {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = p.fg))
+                    append(n.title)
+                    pop()
+                    if (n.body.isNotEmpty()) append(": ")
+                }
+                append(n.body)
+            },
+            style = body.copy(lineHeight = body.fontSize * 1.4f)
+        )
+    }
 }
 
 /**
@@ -214,6 +302,7 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
     Column(
         Modifier
             .fillMaxWidth()
+            .animateContentSize(androidx.compose.animation.core.tween(220))
             .border(2.dp, if (open) p.accent else p.outline, shapeOf(rounded))
     ) {
         if (!open) {

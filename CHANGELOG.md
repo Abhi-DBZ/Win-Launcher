@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.9.3
+
+- **Action center**, as on Windows Phone 8.1: pull Start down from the top. The time, date and battery; four
+  quick settings with eight more under expand; all settings; and your notifications by app, with clear all.
+  It replaces the separate notifications and quick settings apps (their tiles open it). Drag it up, tap the
+  bar at the bottom or press back to put it away. One switch in Win Settings > applications > action center.
+- **"All apps" beside the arrow** at the bottom of Start.
+- **Message tiles**: the newest message is in smaller text and the icon keeps clear of it, even with big icons.
+- **Folder tiles**: each app inside sits on its own little tile, so a folder looks like a folder.
+- **Music**: the player button opens the playing app reliably.
+- **Battery app**: the current in mA and watts, time left at this rate, charge left, battery saver, power
+  source, and a new options page (battery usage, battery saver, background apps, screen, tips).
+- **Settings**: "Tight" space above the tiles; icon packs show three, the rest under "more"; a tile's edit
+  page no longer offers to take it off Start.
+- **Smooth unfolding**: more colours, colour pickers, icon packs, drop-down lists and release notes unfold
+  with an animation instead of popping open.
+- **Release notes as bullet points**, and Win Settings > updates > "see the last 3 updates" shows what
+  changed in the latest three versions.
+
 ## v0.9.2
 
 - **Phone app in the Windows Phone 8.1 layout**: history and speed dial pivots. History groups calls in a row

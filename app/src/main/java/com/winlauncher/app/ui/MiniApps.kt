@@ -70,8 +70,7 @@ fun InnerAppScreen(app: InnerApp, state: LauncherState, repo: com.winlauncher.ap
         InnerApp.Clock -> ClockApp(state, live, actions, onClose)
         InnerApp.Storage -> StorageApp(state, live, actions, onClose)
         InnerApp.Music -> MusicApp(state, live, actions, onClose)
-        InnerApp.Notifications -> NotificationsApp(state, repo, actions, onClose)
-        InnerApp.Quick -> QuickApp(state, actions, onClose)
+        InnerApp.Notifications, InnerApp.Quick -> ActionCenter(state, repo, live, actions, onClose)
         InnerApp.Notes -> NotesApp(state, onClose)
         InnerApp.Calc -> CalculatorApp(state, onClose)
         InnerApp.Phone -> PhoneApp(state, repo, actions, onClose)
@@ -241,9 +240,17 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
     val context = LocalContext.current
     val is24 = DateFormat.is24HourFormat(context)
     val b = live.battery
+    // The current flowing in or out, read every few seconds, only while this page is open
+    var flow by remember { mutableStateOf(readBatteryFlow(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(3_000L)
+            flow = readBatteryFlow(context)
+        }
+    }
     MetroPage(
         app = "battery",
-        pivots = listOf("now", "details"),
+        pivots = listOf("now", "details", "options"),
         onBack = onClose,
         turnstile = state.animations,
         // One button: the phone's own battery page in Settings (usage, saver and the rest are there)
@@ -279,15 +286,52 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
             val left = remember(b.level, b.charging) { if (b.charging) live.chargeTimeLeftMs() else -1L }
             if (left > 0) {
                 PageLine("Full in ${duration(left)}, at about ${fmt(if (is24) "HH:mm" else "h:mm a", System.currentTimeMillis() + left)}", 16, p.muted)
-            } else if (!b.charging && b.level <= 20) {
-                PageLine("Battery is low. Battery saver helps it last.", 16, p.muted)
+            } else if (!b.charging) {
+                // Time left at the rate the phone is using power right now (a rough guide)
+                val ma = flow.currentMa?.let { kotlin.math.abs(it) }
+                val mah = flow.chargeMah
+                if (ma != null && mah != null && ma >= 30) {
+                    val ms = (mah.toDouble() / ma * 3_600_000.0).toLong()
+                    PageLine("About ${duration(ms)} left at this rate", 16, p.muted)
+                }
+                if (b.level <= 20) PageLine("Battery is low. Battery saver helps it last.", 16, p.muted)
+            }
+            flow.currentMa?.let { ma ->
+                val a = kotlin.math.abs(ma)
+                val watts = if (b.voltageMv > 0) String.format(Locale.getDefault(), " · %.1f W", a * b.voltageMv / 1_000_000f) else ""
+                PageLine((if (b.charging) "Charging at " else "Using ") + num(a) + " mA" + watts, 16, p.muted)
             }
             StatSquares(
-                listOf(
-                    "Temperature" to String.format(Locale.getDefault(), "%.1f°C", b.tempC),
-                    "Health" to healthName(b.health)
-                ),
+                buildList {
+                    add("Temperature" to String.format(Locale.getDefault(), "%.1f°C", b.tempC))
+                    add("Health" to healthName(b.health))
+                    add("Battery saver" to if (flow.saver) "On" else "Off")
+                    flow.chargeMah?.let { add("Charge left" to "≈ ${num(it)} mAh") }
+                },
                 state.rounded
+            )
+        } else if (page == 2) {
+            ActionRow("Battery usage", "Which apps have used the most battery since the last charge.") {
+                actions.startIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) || actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+            }
+            ActionRow("Battery saver", if (flow.saver) "On. Tap to change when it turns on." else "Off. Turn it on, or set it to turn on by itself.") {
+                actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) || actions.startIntent(Intent(Settings.ACTION_SETTINGS))
+            }
+            ActionRow("Apps allowed to run in the background", "Battery optimisation for each app: the fewer that are unrestricted, the longer it lasts.") {
+                actions.startIntent(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            ActionRow("Screen timeout and brightness", "The screen uses the most power: a shorter timeout and lower brightness help most.") {
+                actions.startIntent(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+            }
+            ActionRow("Win Launcher's own battery use", "Its page in Android's app settings.") {
+                actions.startIntent(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName)))
+            }
+            GroupLabel("make it last")
+            Hint(
+                "• A dark background (Win Settings > start+theme) saves power on OLED screens.\n" +
+                    "• Live tiles rest by themselves when you have not touched the phone for a while.\n" +
+                    "• Keep the phone out of the heat: above 35°C the battery wears faster.\n" +
+                    "• Charging between about 20% and 80% is kindest to the battery."
             )
         } else {
             val cap = remember(b.level) { live.capacityMah() }
@@ -299,12 +343,42 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
                     if (b.technology.isNotBlank()) add("Type" to b.technology)
                     if (b.cycles >= 0) add("Charge cycles" to num(b.cycles))
                     cap?.let { add("Capacity" to "≈ ${num(it)} mAh") }
+                    flow.chargeMah?.let { add("Charge left" to "≈ ${num(it)} mAh") }
+                    flow.currentMa?.let { add(if (b.charging) "Charging current" to "${num(kotlin.math.abs(it))} mA" else "Current draw" to "${num(kotlin.math.abs(it))} mA") }
+                    add("Power source" to when (b.plugged) {
+                        BatteryManager.BATTERY_PLUGGED_AC -> "Charger"
+                        BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+                        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
+                        else -> "Battery"
+                    })
                 },
                 state.rounded
             )
             Hint("Capacity is worked out from the charge counter, so it is only a guide. Some phones do not report every value.")
         }
     }
+}
+
+/** The battery's current (mA, plus while charging on most phones), charge left (mAh) and battery saver. */
+private class BatteryFlow(val currentMa: Int?, val chargeMah: Int?, val saver: Boolean)
+
+private fun readBatteryFlow(context: android.content.Context): BatteryFlow {
+    val bm = context.getSystemService(BatteryManager::class.java)
+    // Phones disagree on units: most give microamps, some milliamps
+    val raw = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }.getOrNull()
+    val ma = when {
+        raw == null || raw == Int.MIN_VALUE || raw == 0 -> null
+        kotlin.math.abs(raw) > 20_000 -> raw / 1000
+        else -> raw
+    }
+    val counter = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) }.getOrNull()
+    val mah = when {
+        counter == null || counter == Int.MIN_VALUE || counter <= 0 -> null
+        counter > 100_000 -> counter / 1000
+        else -> counter
+    }
+    val saver = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+    return BatteryFlow(ma, mah, saver)
 }
 
 private fun healthName(h: Int) = when (h) {

@@ -108,6 +108,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -261,7 +262,9 @@ fun StartScreen(
     onOpenApps: () -> Unit,
     onOpenHomeSettings: () -> Unit,
     /** Double-tap on empty space (locks the phone when that is turned on). */
-    onDoubleTapEmpty: () -> Unit
+    onDoubleTapEmpty: () -> Unit,
+    /** Start pulled down while at the top: the action center. */
+    onPullDown: () -> Unit = {}
 ) {
     val p = LocalPalette.current
     val context = LocalContext.current
@@ -498,6 +501,29 @@ fun StartScreen(
         val gridHeight = with(density) { max(0f, max(contentBottom, panelEnd)).toDp() }
         // Height of the size picker, so the last tiles can still be scrolled up above it
         val pickerH = remember { mutableIntStateOf(0) }
+        // A drag down that Start cannot scroll (it is at the top) adds up; far enough opens the action center
+        val pullDownAt = with(density) { 90.dp.toPx() }
+        val onPull by androidx.compose.runtime.rememberUpdatedState(onPullDown)
+        val pullDown = remember {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                var pulled = 0f
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                ): Offset {
+                    if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f && consumed.y == 0f) {
+                        pulled += available.y
+                        if (pulled > pullDownAt) { pulled = 0f; onPull() }
+                    } else pulled = 0f
+                    return Offset.Zero
+                }
+                override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                    pulled = 0f
+                    return androidx.compose.ui.unit.Velocity.Zero
+                }
+            }
+        }
 
         Column(
             Modifier
@@ -509,6 +535,7 @@ fun StartScreen(
                         onTap = { if (state.editingId != null) state.editingId = null }
                     )
                 }
+                .nestedScroll(pullDown)
                 .verticalScroll(scroll, enabled = state.phase == Phase.Idle)
         ) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
@@ -632,7 +659,12 @@ fun StartScreen(
             }
             // All apps, bottom right, as on Windows Phone (Win Settings is at the top of the app list)
             Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 22.dp), horizontalArrangement = Arrangement.End) {
-                Box(Modifier.size(48.dp).plainClick("All apps", onOpenApps), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.plainClick("All apps", onOpenApps).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicText("All apps", style = textStyle(18, FontWeight.Light, p.fg))
+                    Spacer(Modifier.width(10.dp))
                     Glyph(Glyphs.arrowCircle, p.fg, 40.dp)
                 }
             }
@@ -1452,6 +1484,8 @@ private fun FaceView(
                 // A small tile with a count makes room for the number beside the icon, as on Windows Phone
                 val iconDp = ((if (small) wDp * (if (face.count > 0) 0.38f else 0.46f) else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
                     .coerceAtMost(min(wDp, hDp) * 0.86f)
+                    // With a message preview the icon keeps clear of the text (big icon sizes made them overlap)
+                    .let { d -> if (!hasPreview) d else d.coerceAtMost(if (wide) hDp * 0.45f else hDp * 0.84f - 64f).coerceAtLeast(16f) }
                 val iconAlign = when {
                     hasPreview && wide -> Alignment.CenterStart
                     hasPreview -> Alignment.TopCenter
@@ -1470,12 +1504,12 @@ private fun FaceView(
                     ) {
                         BasicText(
                             face.from.orEmpty(),
-                            style = textStyle(if (wide) 15 else 12, FontWeight.SemiBold, ink),
+                            style = textStyle(if (wide) 13 else 11, FontWeight.SemiBold, ink),
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         if (!face.text.isNullOrBlank()) BasicText(
                             face.text,
-                            style = textStyle(if (wide) 14 else 12, color = ink.copy(alpha = 0.9f)),
+                            style = textStyle(if (wide) 12 else 11, color = ink.copy(alpha = 0.85f)),
                             maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1643,8 +1677,21 @@ private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: C
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     for (c in 0 until cols) {
                         val app = face.apps.getOrNull(r * cols + c)
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (app != null) MiniAppIcon(app, state, repo, min(maxWidth.value, maxHeight.value).dp * 0.66f)
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(2.dp), contentAlignment = Alignment.Center) {
+                            if (app != null) {
+                                // Each app on a little tile of its own (its tile colour if it has one), as on Windows Phone
+                                val side = min(maxWidth.value, maxHeight.value).dp
+                                val own = state.customs[app.key]?.tileColor?.let { Color(it) }
+                                Box(
+                                    Modifier
+                                        .size(side)
+                                        .background(own ?: ink.copy(alpha = 0.16f), shapeOf(state.rounded, 3))
+                                        .border(1.dp, ink.copy(alpha = 0.45f), shapeOf(state.rounded, 3)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    MiniAppIcon(app, state, repo, side * 0.6f)
+                                }
+                            }
                         }
                     }
                 }

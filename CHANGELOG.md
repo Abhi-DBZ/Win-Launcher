@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.12
+
+- **The swing-in now shows when you swipe home**: Android brings Start back as soon as the swipe begins,
+  still under the app, so the tiles swung in unseen. They now wait until Start is really in front.
+
 ## v0.9.11
 
 - **Tiles swing in every time you come back to Start**: from any app, however it was opened (a notification,

@@ -317,6 +317,8 @@ class LauncherState(private val prefs: Prefs) {
     var voiceQuery by mutableStateOf<String?>(null)
     /** Bumped on every onResume, to play the return turnstile and refresh the clock. */
     var resumeSignal by mutableIntStateOf(0)
+    /** Bumped each time the launcher's window gets the focus: Start really is in front then. */
+    var focusSignal by mutableIntStateOf(0)
     /** Length of the swing-in, worked out by Start from the current layout. */
     var inTotalMs = 400f
     var isDefaultHome by mutableStateOf(true)

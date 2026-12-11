@@ -373,6 +373,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
         boostRefresh(1200L)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // With gesture navigation Start is resumed as soon as the swipe begins, still under the app;
+        // the focus comes only once the app has gone, which is when the tiles should swing in
+        if (hasFocus) state.focusSignal++
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Home pressed, or the home gesture. It closes whatever is open over Start; while Start was

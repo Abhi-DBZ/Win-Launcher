@@ -156,11 +156,21 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         } else if (pager.currentPage != 0) pager.scrollToPage(0)
     }
 
-    // Back from an app opened by a tile: the tiles swing back in
-    LaunchedEffect(state.resumeSignal) {
+    // Back from an app: the tiles swing back in once Start is really in front (it has the focus). A home
+    // swipe resumes Start while the app still covers it, so swinging on resume played unseen.
+    LaunchedEffect(state.focusSignal) {
         if (!state.returnPending) return@LaunchedEffect
         state.returnPending = false
         swingIn(state)
+    }
+    // Safety net: should the focus never come, Start does not stay swung away and untouchable
+    LaunchedEffect(state.resumeSignal) {
+        if (!state.returnPending) return@LaunchedEffect
+        delay(2500)
+        if (state.returnPending && state.visible) {
+            state.returnPending = false
+            swingIn(state)
+        }
     }
 
     fun launchTile(m: TileModel, outTotal: Float) {

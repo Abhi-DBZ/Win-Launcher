@@ -337,6 +337,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.visible = false
         // Hidden apps lock again once Win Launcher leaves the screen
         state.hiddenUnlocked = false
+        // Locking the phone puts the action center away, as on Windows Phone (a panel opened from it keeps it)
+        if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) state.actionCenterOpen = false
         live.stop()
         super.onStop()
     }

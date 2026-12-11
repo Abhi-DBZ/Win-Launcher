@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.9.7
+
+- **Bluetooth and mobile data show their state**: their quick tiles say on or off and light up in the
+  accent colour when on, like wi-fi and the others.
+- **Slimmer accent bar** at the bottom of the action center; the gesture area under it stays black.
+- **Less battery while locked**: the clock, battery and action center pages stop refreshing while the screen
+  is off and catch up when you unlock (the stopwatch and timers keep exact time). Locking the phone also
+  closes the action center.
+
 ## v0.9.6
 
 - **Action center looks like Windows Phone's**: the date and battery on one small line, two rows of four

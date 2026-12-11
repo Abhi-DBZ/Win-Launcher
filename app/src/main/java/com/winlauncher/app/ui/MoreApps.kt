@@ -175,8 +175,9 @@ fun ClockApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
     val clock = remember { ClockData(context) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // Fast while the stopwatch runs (hundredths), else four times a second for the timer
-    LaunchedEffect(clock.swRunning) {
-        while (true) {
+    // Paused while the launcher is off screen; the stopwatch keeps its start time, so it never loses any
+    LaunchedEffect(clock.swRunning, state.visible) {
+        while (state.visible) {
             now = System.currentTimeMillis()
             delay(if (clock.swRunning) 41L else 250L)
         }
@@ -557,6 +558,8 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     // Coming back from one of Android's panels (a resume) reads the states again
     val tick = state.resumeSignal
     val wifi = remember(tick) { quick.wifiOn() }
+    val bluetooth = remember(tick) { quick.bluetoothOn() }
+    val data = remember(tick) { quick.mobileDataOn() }
     val dnd = remember(tick) { quick.doNotDisturbOn() }
     val plane = remember(tick) { quick.airplaneOn() }
     val location = remember(tick) { quick.locationOn() }
@@ -564,8 +567,8 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     val rotate = remember(tick) { quick.autoRotateOn() }
     val bright = remember(tick) { quick.brightness() }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    LaunchedEffect(state.visible) {
+        while (state.visible) {
             now = System.currentTimeMillis()
             delay(15_000L)
         }
@@ -583,9 +586,9 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             torchFailed = !quick.toggleTorch()
         },
         QuickSquareInfo(Glyphs.wifi, "wi-fi", onOff(wifi), wifi == true) { panel(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS) },
-        QuickSquareInfo(Glyphs.bluetooth, "bluetooth", "", false) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+        QuickSquareInfo(Glyphs.bluetooth, "bluetooth", onOff(bluetooth), bluetooth == true) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
         QuickSquareInfo(Glyphs.rotate, "rotation", onOff(rotate), rotate) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
-        QuickSquareInfo(Glyphs.signal, "mobile data", "", false) { panel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS) },
+        QuickSquareInfo(Glyphs.signal, "mobile data", onOff(data), data == true) { panel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS) },
         QuickSquareInfo(Glyphs.plane, "flight mode", onOff(plane), plane) { open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
         QuickSquareInfo(Glyphs.moon, "quiet hours", onOff(dnd), dnd) {
             open(Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_SOUND_SETTINGS))
@@ -708,18 +711,15 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             }
         }
         // The accent bar with its handle, as on Windows Phone: tap or drag it up to put the action center away
-        Box(
-            Modifier.fillMaxWidth().background(p.accent).then(handleDrag).plainClick("Close the action center") { close() }
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Box(Modifier.size(width = 22.dp, height = 2.dp).background(Color.White))
-                        Box(Modifier.size(width = 22.dp, height = 2.dp).background(Color.White))
-                    }
+        // A slim strip; the gesture area under it stays the page colour but still takes the drag and the tap
+        Column(Modifier.fillMaxWidth().then(handleDrag).plainClick("Close the action center") { close() }) {
+            Box(Modifier.fillMaxWidth().height(16.dp).background(p.accent), contentAlignment = Alignment.Center) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.size(width = 16.dp, height = 1.5.dp).background(Color.White))
+                    Box(Modifier.size(width = 16.dp, height = 1.5.dp).background(Color.White))
                 }
-                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }

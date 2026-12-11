@@ -242,10 +242,11 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
     val b = live.battery
     // The current flowing in or out, read every few seconds, only while this page is open
     var flow by remember { mutableStateOf(readBatteryFlow(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(3_000L)
+    LaunchedEffect(state.visible) {
+        // Paused while the launcher is off screen (locked, or another app in front)
+        while (state.visible) {
             flow = readBatteryFlow(context)
+            kotlinx.coroutines.delay(3_000L)
         }
     }
     MetroPage(

@@ -5,6 +5,8 @@ import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -51,6 +53,19 @@ class QuickControls(context: Context) {
     }
 
     fun wifiOn(): Boolean? = runCatching { app.getSystemService(WifiManager::class.java)?.isWifiEnabled }.getOrNull()
+
+    /** Read from the global setting, which needs no Bluetooth permission. */
+    fun bluetoothOn(): Boolean? = runCatching { Settings.Global.getInt(app.contentResolver, Settings.Global.BLUETOOTH_ON) != 0 }.getOrNull()
+
+    /** On when the phone is using mobile data now, else from the data switch's setting (null when unknown). */
+    fun mobileDataOn(): Boolean? {
+        val cellular = runCatching {
+            val cm = app.getSystemService(ConnectivityManager::class.java)
+            cm?.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        }.getOrDefault(false)
+        if (cellular) return true
+        return runCatching { Settings.Global.getInt(app.contentResolver, "mobile_data") == 1 }.getOrNull()
+    }
 
     fun doNotDisturbOn(): Boolean = runCatching {
         (app.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL) >

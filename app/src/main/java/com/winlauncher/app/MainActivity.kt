@@ -338,7 +338,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // Hidden apps lock again once Win Launcher leaves the screen
         state.hiddenUnlocked = false
         // Locking the phone puts the action center away, as on Windows Phone (a panel opened from it keeps it)
-        if (getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) state.actionCenterOpen = false
+        val screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+        if (!screenOn) state.actionCenterOpen = false
+        // Another app came in front (not the screen going off): Start swings back in whenever it returns, however
+        // the app was opened, as on Windows Phone. ColorOS and others play no home animation for other launchers.
+        // The tiles wait swung away, so the first frame back is not a still Start.
+        if (screenOn && state.animations && state.onboarded && state.innerApp == null && !state.settingsOpen && state.editKey == null) {
+            state.returnPending = true
+            state.phase = com.winlauncher.app.data.Phase.In
+            lifecycleScope.launch { state.turnstile.snapTo(0f) }
+        }
         live.stop()
         super.onStop()
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.11
+
+- **Tiles swing in every time you come back to Start**: from any app, however it was opened (a notification,
+  recents, another app), not only after a tile. Phones such as ColorOS play no home animation for other
+  launchers; this gives Start its Windows Phone one. Unlocking the phone stays instant.
+
 ## v0.9.10
 
 - **Folder tiles look like Windows Phone 8.1 live folders**: each app is a small solid tile (in its own

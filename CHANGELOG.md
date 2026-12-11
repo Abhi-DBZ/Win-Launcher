@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.9
+
+- **Brightness bar hint fixed**: "tap to allow brightness control" was cut in half; it now sits on its own
+  line under the bar.
+
 ## v0.9.8
 
 - **Quick tiles keep up**: turn bluetooth, wi-fi, flight mode and the rest on or off anywhere and the open

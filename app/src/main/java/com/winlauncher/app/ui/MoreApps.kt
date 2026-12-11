@@ -854,6 +854,22 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
     val shown = if (dragging) local else position
     var width by remember { androidx.compose.runtime.mutableIntStateOf(1) }
     fun at(x: Float) = (x / width).coerceIn(0f, 1f)
+    val track = if (p.dark) Color(0xFF2B2B2B) else Color(0xFFD6D6D6)
+    if (!allowed) {
+        // Not allowed yet: the empty bar with its hint on a line of its own under it, the whole row a tap target
+        Row(
+            Modifier.fillMaxWidth().plainClick("Allow brightness control", onAllow).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Glyph(Glyphs.sun, p.fg, 18.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(track))
+                BasicText("tap to allow brightness control", style = textStyle(12, color = p.muted), maxLines = 1)
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Glyph(Glyphs.sun, p.fg, 18.dp)
         Spacer(Modifier.width(10.dp))
@@ -863,8 +879,7 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
                 .height(28.dp)
                 .onSizeChanged { width = it.width.coerceAtLeast(1) }
                 .then(
-                    if (!allowed) Modifier.plainClick("Allow brightness control", onAllow)
-                    else Modifier
+                    Modifier
                         .semantics { contentDescription = "Brightness ${(shown * 100).roundToInt()}%" }
                         .pointerInput(Unit) { detectTapGestures { o -> onMove(at(o.x)) } }
                         .pointerInput(Unit) {
@@ -877,25 +892,21 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
                 ),
             contentAlignment = Alignment.CenterStart
         ) {
-            val track = if (p.dark) Color(0xFF2B2B2B) else Color(0xFFD6D6D6)
             Box(Modifier.fillMaxWidth().height(4.dp).background(track))
-            Box(Modifier.fillMaxWidth(if (allowed) shown else 0f).height(4.dp).background(p.accent))
-            if (allowed) Box(
+            Box(Modifier.fillMaxWidth(shown).height(4.dp).background(p.accent))
+            Box(
                 Modifier
                     .graphicsLayer { translationX = shown * (width - 10.dp.toPx()) }
                     .size(width = 10.dp, height = 24.dp)
                     .background(p.fg)
             )
-            else BasicText("tap to allow brightness control", style = textStyle(12, color = p.muted), modifier = Modifier.padding(top = 18.dp))
         }
-        if (allowed) {
-            Spacer(Modifier.width(12.dp))
-            BasicText(
-                "auto",
-                style = textStyle(13, FontWeight.SemiBold, if (auto) p.accent else p.muted),
-                modifier = Modifier.plainClick(if (auto) "Automatic brightness on" else "Automatic brightness off", onAuto).padding(vertical = 6.dp)
-            )
-        }
+        Spacer(Modifier.width(12.dp))
+        BasicText(
+            "auto",
+            style = textStyle(13, FontWeight.SemiBold, if (auto) p.accent else p.muted),
+            modifier = Modifier.plainClick(if (auto) "Automatic brightness on" else "Automatic brightness off", onAuto).padding(vertical = 6.dp)
+        )
     }
 }
 

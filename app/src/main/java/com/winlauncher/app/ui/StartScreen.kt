@@ -1529,7 +1529,7 @@ private fun FaceView(
                     }
                 }
             }
-            is Face.Folder -> FolderFace(face, m.tile.size, small, ink, state, repo)
+            is Face.Folder -> FolderFace(face, m.tile.size, small, ink, m.tileColor ?: p.accent, state, repo)
             is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
             is Face.Contact -> PersonSquare(face.person, ink, state, repo, initialsSp = if (small) 18 else 34)
             is Face.Widget -> WidgetFace(face.id, wDp, hDp, ink, editing = state.editingId != null) { state.editingId = m.tile.id }
@@ -1667,7 +1667,7 @@ private fun mosaicGrid(size: TileSize): Pair<Int, Int> = when (size.look) {
 }
 
 @Composable
-private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: Color, state: LauncherState, repo: AppRepository) {
+private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: Color, fill: Color, state: LauncherState, repo: AppRepository) {
     // One app per block of the tile: 2x2 shows four, 2x3 six, 4x2 eight, 3x3 nine, 4x4 sixteen.
     // A 1x1 folder keeps its four small ones; a one-row bar shows two per block, a one-wide tile one per row.
     val (cols, rows) = when {
@@ -1676,7 +1676,8 @@ private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: C
         size.w == 1 -> 1 to size.h
         else -> size.w to size.h
     }
-    Box(Modifier.fillMaxSize()) {
+    // Windows Phone 8.1 live folder: the folder a darker shade, each app a small solid tile on it (no outlines)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f))) {
         Column(
             Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = if (small) 6.dp else 24.dp)
         ) {
@@ -1686,15 +1687,11 @@ private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: C
                         val app = face.apps.getOrNull(r * cols + c)
                         BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(2.dp), contentAlignment = Alignment.Center) {
                             if (app != null) {
-                                // Each app in a little box of its own: an outline only, filled with the
-                                // app's own tile colour when it has one (as its tile in the open folder)
+                                // A mini tile in the app's own tile colour, else the folder's colour (as in the open folder)
                                 val side = min(maxWidth.value, maxHeight.value).dp
                                 val own = state.customs[app.key]?.tileColor?.let { Color(it) }
                                 Box(
-                                    Modifier
-                                        .size(side)
-                                        .then(if (own != null) Modifier.background(own, shapeOf(state.rounded, 3)) else Modifier)
-                                        .border(1.dp, ink.copy(alpha = 0.55f), shapeOf(state.rounded, 3)),
+                                    Modifier.fillMaxSize().background(own ?: fill, shapeOf(state.rounded, 3)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     MiniAppIcon(app, state, repo, side * 0.6f)

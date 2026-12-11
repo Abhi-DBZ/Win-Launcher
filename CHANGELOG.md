@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.10
+
+- **Folder tiles look like Windows Phone 8.1 live folders**: each app is a small solid tile (in its own
+  tile colour, else the folder's) on a darker shade of the folder, with no outlines.
+
 ## v0.9.9
 
 - **Brightness bar hint fixed**: "tap to allow brightness control" was cut in half; it now sits on its own

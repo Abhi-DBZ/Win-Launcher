@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.17
+
+- **Smooth straight after updating**: the launcher now ships a speed-up profile for its own code, so Android
+  compiles it at install and Start scrolls at full speed right away, not only after days of background work.
+- **Live tiles flip where you can see them**: only tiles on screen flip, so you see more flips and no frames are
+  spent on tiles scrolled out of sight.
+- **Photo tile rests out of sight**: its slow zoom and slideshow pause while it is scrolled off screen.
+
 ## v0.9.16
 
 - **Portrait only** (Settings > start+theme > Screen rotation, on by default): Start and the launcher's own apps

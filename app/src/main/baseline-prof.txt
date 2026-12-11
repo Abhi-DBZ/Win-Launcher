@@ -1,0 +1,5 @@
+# Speed-up profile for Win Launcher's own code: Android compiles it at install, so Start, All apps and the
+# launcher's screens run at full speed straight after each update instead of after days of background compiling.
+# (Compose and the other libraries ship their own profiles; ProfileInstaller installs all of them.)
+HSPLcom/winlauncher/app/**->**(**)**
+Lcom/winlauncher/app/**;

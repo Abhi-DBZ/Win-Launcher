@@ -292,6 +292,9 @@ fun StartScreen(
     val flips = remember { mutableStateMapOf<Long, Boolean>() }
     val flippable = models.filter { it.second.back != null && it.second.tile.size.look != TileSize.Small }.map { it.second.tile.id }
     val flippableNow = rememberUpdatedState(flippable)
+    // Tiles at least partly on screen (each tile reports it as it moves): only these flip, so a flip is never
+    // spent, and drawn, on a tile scrolled out of sight
+    val onScreenIds = remember { HashSet<Long>() }
     LaunchedEffect(state.liveTiles) { if (!state.liveTiles) flips.clear() }
     LaunchedEffect(state.liveTiles, active) {
         if (!state.liveTiles || !active) return@LaunchedEffect
@@ -301,7 +304,7 @@ fun StartScreen(
             if (state.phase != Phase.Idle || state.editingId != null) continue
             // Battery saver on, or under 15% and not charging: the tiles stay still
             if (lowPower(context) || Idle.resting()) continue
-            val ids = flippableNow.value
+            val ids = flippableNow.value.filter { it in onScreenIds }
             if (ids.isEmpty()) continue
             val id = ids.filter { it != last || ids.size == 1 }.random()
             last = id
@@ -566,6 +569,7 @@ fun StartScreen(
                             // A tile that lost its back face (a music app started playing) must not stay turned over
                             flipped = flips[m.tile.id] == true && state.liveTiles && m.back != null,
                             active = active,
+                            onVisible = { seen -> if (seen) onScreenIds.add(m.tile.id) else onScreenIds.remove(m.tile.id) },
                             replyOpen = replyId == m.tile.id,
                             folderOpen = folderId == m.tile.id && state.editingId == null,
                             onReply = { state.openFolder = null; replyId = if (replyId == m.tile.id) null else m.tile.id },
@@ -794,6 +798,8 @@ private fun TileView(
     screen: IntSize,
     flipped: Boolean,
     active: Boolean,
+    /** Called when the tile comes on screen or goes out of sight. */
+    onVisible: (Boolean) -> Unit,
     replyOpen: Boolean,
     folderOpen: Boolean,
     onReply: () -> Unit,
@@ -819,7 +825,10 @@ private fun TileView(
     val dragMoveNow by rememberUpdatedState(onDragMove)
     val dragEndNow by rememberUpdatedState(onDragEnd)
     val boundsNow by rememberUpdatedState(onBounds)
-    DisposableEffect(Unit) { onDispose { boundsNow(null) } }
+    val visibleNow by rememberUpdatedState(onVisible)
+    // On screen right now (any part of it): the photo tile's slow zoom and slideshow run only then
+    var seen by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { visibleNow(true); onDispose { boundsNow(null); visibleNow(false) } }
     val wallpaperNow = state.background == com.winlauncher.app.data.Background.Wallpaper
     val lastRect = remember { arrayOfNulls<Rect>(1) }
     // Switching to the Wallpaper look: report where this tile already is (nothing moved, so no layout pass)
@@ -884,6 +893,9 @@ private fun TileView(
                 val at = it.positionInRoot()
                 // Read only by the Photo look's drawing, so a write with no reader costs nothing
                 rootPos.value = at
+                // Written only when it changes, so scrolling costs no recomposition
+                val vis = screen.height <= 0 || (at.y + it.size.height > 0f && at.y < screen.height)
+                if (vis != seen) { seen = vis; visibleNow(vis) }
                 val rect = Rect(at, Size(it.size.width.toFloat(), it.size.height.toFloat()))
                 lastRect[0] = rect
                 // Holes are needed only for the Wallpaper look: no map writes per frame otherwise
@@ -983,8 +995,8 @@ private fun TileView(
                 if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
                     PhotoCycle(
                         state.tilePhotos, m, shape, small,
-                        cycle = state.liveTiles && active && !m.still,
-                        zoom = state.animations && state.photoMotion && active,
+                        cycle = state.liveTiles && active && seen && !m.still,
+                        zoom = state.animations && state.photoMotion && active && seen,
                         seed = m.tile.id
                     )
                 } else {

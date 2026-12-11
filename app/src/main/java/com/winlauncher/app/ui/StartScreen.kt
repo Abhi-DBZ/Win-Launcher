@@ -1679,14 +1679,12 @@ private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: C
                         val app = face.apps.getOrNull(r * cols + c)
                         BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(2.dp), contentAlignment = Alignment.Center) {
                             if (app != null) {
-                                // Each app on a little tile of its own (its tile colour if it has one), as on Windows Phone
+                                // Each app in a little box of its own: an outline only, no fill
                                 val side = min(maxWidth.value, maxHeight.value).dp
-                                val own = state.customs[app.key]?.tileColor?.let { Color(it) }
                                 Box(
                                     Modifier
                                         .size(side)
-                                        .background(own ?: ink.copy(alpha = 0.16f), shapeOf(state.rounded, 3))
-                                        .border(1.dp, ink.copy(alpha = 0.45f), shapeOf(state.rounded, 3)),
+                                        .border(1.dp, ink.copy(alpha = 0.55f), shapeOf(state.rounded, 3)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     MiniAppIcon(app, state, repo, side * 0.6f)

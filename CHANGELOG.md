@@ -8,7 +8,7 @@
   bar at the bottom or press back to put it away. One switch in Win Settings > applications > action center.
 - **"All apps" beside the arrow** at the bottom of Start.
 - **Message tiles**: the newest message is in smaller text and the icon keeps clear of it, even with big icons.
-- **Folder tiles**: each app inside sits on its own little tile, so a folder looks like a folder.
+- **Folder tiles**: each app inside sits in its own outlined box, so a folder looks like a folder.
 - **Music**: the player button opens the playing app reliably.
 - **Battery app**: the current in mA and watts, time left at this rate, charge left, battery saver, power
   source, and a new options page (battery usage, battery saver, background apps, screen, tips).

@@ -166,6 +166,7 @@ object Glyphs {
     val prevSolid = solid("M5 5h2.5v14H5z M19 5L9 12l10 7z")
     val calculator = line("M6 3h12v18H6z M9 7h6 M9 11h.01 M12 11h.01 M15 11h.01 M9 14.5h.01 M12 14.5h.01 M15 14.5h.01 M9 18h.01 M12 18h.01 M15 18h.01")
     val down = line("M6 9l6 6 6-6", 1.8f)
+    val keypad = line("M6 5h.01 M12 5h.01 M18 5h.01 M6 10h.01 M12 10h.01 M18 10h.01 M6 15h.01 M12 15h.01 M18 15h.01 M12 20h.01", 2.8f)
     val phone = line("M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z", 1.6f)
     val swap = line("M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4", 1.8f)
     val reply = line("M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 6 6v3", 2.2f)

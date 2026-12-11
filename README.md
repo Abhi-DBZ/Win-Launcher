@@ -122,7 +122,7 @@ swing back when you leave it.
 | Quick settings | flashlight (switched directly), Wi-Fi, Bluetooth, mobile data, flight mode, do not disturb, location, battery saver, rotation, brightness, volume |
 | Storage | phone (free and used space, free up space, apps by size, files), memory |
 | Notes | your notes; new, edit, delete; the newest shows on the tile |
-| Phone | keypad (calls at once on the phone's own call screen), history (recent calls; tap to call back). Opened by your phone app's tile |
+| Phone | history (calls grouped by number, contact button), speed dial (starred contacts as tiles, people you call most); keypad and search in the app bar. Calls go straight to the phone's own call screen. Opened by your phone app's tile |
 | Calculator | standard, scientific (deg/rad, sin, cos, tan, ln, log, √, powers, brackets, 1/x, n!, π, e), converter (length, weight, temperature, area, volume, speed, time, data, energy, angle) |
 
 Each one can be turned off in Win Settings > applications. Off, the clock, storage, music and calculator tiles open

@@ -138,7 +138,7 @@ fun WinSettingsScreen(
                 MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
                 MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
                 MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
-                MetroItem("phone", if (state.isOn(InnerApp.Phone)) "keypad and recent calls" else "off · tile opens your phone app") { page = "phone" }
+                MetroItem("phone", if (state.isOn(InnerApp.Phone)) "history, speed dial, keypad" else "off · tile opens your phone app") { page = "phone" }
             }
         }
         page?.let { name ->
@@ -364,7 +364,7 @@ private fun PhonePage(state: LauncherState, repo: AppRepository, actions: Launch
     val on = state.isOn(InnerApp.Phone)
     SwitchRow(
         "Phone app",
-        if (on) "Your phone app's tile opens a keypad and your recent calls here in Win Launcher. Calls go straight through, on the phone's own call screen."
+        if (on) "Your phone app's tile opens your call history, speed dial (starred contacts) and a keypad here in Win Launcher. Calls go straight through, on the phone's own call screen."
         else "Your phone app's tile opens your phone app.",
         on, state.rounded
     ) { state.setOn(InnerApp.Phone, it) }

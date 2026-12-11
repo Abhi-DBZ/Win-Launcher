@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.9.2
+
+- **Phone app in the Windows Phone 8.1 layout**: history and speed dial pivots. History groups calls in a row
+  with the same number ("Home (3)"), says outgoing/incoming/missed, the number's kind (Mobile, Work) and when,
+  and has a round person button for the contact card (or to save a new number). Speed dial shows your starred
+  contacts as tiles with their photos (one tap calls) and the people you call most. The keypad is no longer
+  always on screen: it slides up from the keypad button in the app bar. Search finds calls and people.
+- **Slimmer app bar** in every small app: smaller round buttons, names hidden until you tap "···", as on
+  Windows Phone 8.1.
+- **Music player buttons always show**: the album art takes only the room left above the song, seek bar and
+  buttons, so previous, play and next are never cut off.
+
 ## v0.9.1
 
 - **Phone app**: your phone app's tile opens a keypad and your recent calls (history) inside Win Launcher. Tap

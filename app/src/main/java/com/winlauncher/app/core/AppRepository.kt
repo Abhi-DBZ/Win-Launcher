@@ -379,6 +379,34 @@ class AppRepository(private val context: Context) {
         return digits.takeIf { it.length >= 7 }
     }
 
+    /** Starred contacts with a phone number (24 at most), for the phone app's speed dial; empty without contacts access. */
+    suspend fun favourites(): List<Favourite> = withContext(Dispatchers.IO) {
+        if (!hasContactsPermission()) return@withContext emptyList()
+        runCatching {
+            val cr = context.contentResolver
+            val out = ArrayList<Favourite>()
+            cr.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                "${ContactsContract.Contacts.STARRED} = 1 AND ${ContactsContract.Contacts.HAS_PHONE_NUMBER} = 1", null,
+                ContactsContract.Contacts.DISPLAY_NAME_PRIMARY
+            )?.use { c ->
+                while (c.moveToNext() && out.size < 24) {
+                    val id = c.getLong(0)
+                    val key = c.getString(1) ?: continue
+                    val name = c.getString(2)?.trim().orEmpty().ifEmpty { continue }
+                    val number = cr.query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                        "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?", arrayOf(id.toString()),
+                        "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC"
+                    )?.use { p -> if (p.moveToFirst()) p.getString(0) else null } ?: continue
+                    out.add(Favourite(ContactsContract.Contacts.getLookupUri(id, key).toString(), name, number))
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
     fun hasCallLogPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
 
@@ -388,16 +416,23 @@ class AppRepository(private val context: Context) {
         runCatching {
             val cols = arrayOf(
                 android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.CACHED_NAME,
-                android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION
+                android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION,
+                android.provider.CallLog.Calls.CACHED_LOOKUP_URI, android.provider.CallLog.Calls.CACHED_NUMBER_TYPE,
+                android.provider.CallLog.Calls.CACHED_NUMBER_LABEL
             )
             val out = ArrayList<CallEntry>()
             context.contentResolver.query(
                 android.provider.CallLog.Calls.CONTENT_URI, cols, null, null, "${android.provider.CallLog.Calls.DATE} DESC"
             )?.use { c ->
-                while (c.moveToNext() && out.size < 60) {
+                while (c.moveToNext() && out.size < 150) {
                     val num = c.getString(0)?.trim().orEmpty()
                     if (num.isEmpty()) continue
-                    out.add(CallEntry(num, c.getString(1)?.trim()?.ifEmpty { null }, c.getInt(2), c.getLong(3), c.getLong(4)))
+                    val name = c.getString(1)?.trim()?.ifEmpty { null }
+                    // "Mobile", "Work"... only for saved numbers (unsaved ones have no type)
+                    val label = if (name == null) null else runCatching {
+                        ContactsContract.CommonDataKinds.Phone.getTypeLabel(context.resources, c.getInt(6), c.getString(7)).toString()
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                    out.add(CallEntry(num, name, c.getInt(2), c.getLong(3), c.getLong(4), c.getString(5)?.ifEmpty { null }, label))
                 }
             }
             out
@@ -470,4 +505,17 @@ class AppRepository(private val context: Context) {
 }
 
 /** One call in the phone's call log: [type] is a CallLog.Calls type (incoming, outgoing, missed...). */
-data class CallEntry(val number: String, val name: String?, val type: Int, val time: Long, val seconds: Long)
+data class CallEntry(
+    val number: String,
+    val name: String?,
+    val type: Int,
+    val time: Long,
+    val seconds: Long,
+    /** The saved contact's lookup URI, or null for a number not in contacts. */
+    val lookup: String? = null,
+    /** The number's kind in the contact ("Mobile", "Work"...), or null. */
+    val label: String? = null
+)
+
+/** A starred contact on the phone app's speed dial. */
+data class Favourite(val lookup: String, val name: String, val number: String)

@@ -1,10 +1,19 @@
 package com.winlauncher.app.ui
 
 import android.Manifest
+import android.content.Intent
 import android.provider.CallLog
-import android.text.format.DateUtils
+import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +24,26 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,7 +52,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,28 +71,320 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.core.CallEntry
+import com.winlauncher.app.core.Favourite
 import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.data.Person
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Date
+import java.util.Locale
 
 /**
- * The launcher's own phone app (the dialer's tile opens it): a keypad and the recent calls.
- * Calls go through the phone's own call screen; nothing here runs once the page is closed.
+ * The launcher's own phone app (the dialer's tile opens it), laid out as Windows Phone 8.1's: history and
+ * speed dial pivots, and an app bar with the keypad, contacts and search. The keypad slides up over the page
+ * only when asked for. Calls go through the phone's own call screen; nothing here runs once it is closed.
  */
 @Composable
 fun PhoneApp(state: LauncherState, repo: AppRepository, actions: LauncherActions, onClose: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
+    var keypad by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
     // Read once per opening (and again after a permission answer): no listener left running
     val calls by produceState<List<CallEntry>?>(null, state.resumeSignal) { value = repo.recentCalls() }
-    MetroPage(app = "phone", pivots = listOf("keypad", "history"), onBack = onClose, turnstile = state.animations, fill = true) { page ->
-        if (page == 0) {
-            Keypad(
-                typed = typed,
-                match = calls.orEmpty().firstOrNull { typed.length >= 3 && it.number.filter(Char::isDigit).contains(typed.filter(Char::isDigit)) },
-                onType = { typed = it },
-                onCall = { actions.callNumber(typed) }
+    val favourites by produceState<List<Favourite>?>(null, state.resumeSignal) { value = repo.favourites() }
+    val call: (String) -> Unit = { n -> actions.callNumber(n) }
+    val openContact: (CallEntry) -> Unit = { c ->
+        if (c.lookup != null) actions.openPerson(Person(c.lookup, c.name ?: c.number))
+        else actions.startIntent(
+            Intent(ContactsContract.Intents.Insert.ACTION)
+                .setType(ContactsContract.RawContacts.CONTENT_TYPE)
+                .putExtra(ContactsContract.Intents.Insert.PHONE, c.number)
+        )
+    }
+    Box(Modifier.fillMaxSize()) {
+        MetroPage(
+            app = "phone",
+            pivots = listOf("history", "speed dial"),
+            onBack = onClose,
+            turnstile = state.animations,
+            fill = true,
+            actions = listOf(
+                BarAction(Glyphs.keypad, "keypad") { keypad = true },
+                BarAction(Glyphs.people, "contacts") { actions.startIntent(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)) },
+                BarAction(Glyphs.search, "search") { query = if (query == null) "" else null }
             )
-        } else {
-            History(calls, repo.hasCallLogPermission(), onAsk = { actions.requestPermission(Manifest.permission.READ_CALL_LOG) }) { actions.callNumber(it.number) }
+        ) { page ->
+            query?.let { q -> SearchBox(q, state.rounded) { query = it } }
+            val q = query.orEmpty().trim()
+            if (page == 0) {
+                History(
+                    calls?.let { list -> if (q.isEmpty()) list else list.filter { matches(it.name, it.number, q) } },
+                    repo.hasCallLogPermission(),
+                    onAsk = { actions.requestPermission(Manifest.permission.READ_CALL_LOG) },
+                    onCall = { call(it.number) },
+                    onContact = openContact
+                )
+            } else {
+                SpeedDial(
+                    favourites?.let { list -> if (q.isEmpty()) list else list.filter { matches(it.name, it.number, q) } },
+                    calls.orEmpty(),
+                    repo, state.rounded,
+                    allowed = repo.hasContactsPermission(),
+                    onAsk = { actions.requestPermission(Manifest.permission.READ_CONTACTS) },
+                    onOpenContacts = { actions.startIntent(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)) },
+                    onCall = call
+                )
+            }
         }
+        AnimatedVisibility(
+            visible = keypad,
+            enter = slideInVertically(tween(220)) { it },
+            exit = slideOutVertically(tween(180)) { it }
+        ) {
+            KeypadSheet(
+                typed = typed,
+                match = calls.orEmpty().firstOrNull { typed.length >= 3 && digits(it.number).contains(digits(typed)) },
+                onType = { typed = it },
+                onCall = { call(typed) },
+                onClose = { keypad = false }
+            )
+        }
+    }
+}
+
+private fun digits(s: String) = s.filter(Char::isDigit)
+
+private fun matches(name: String?, number: String, q: String): Boolean =
+    name?.contains(q, ignoreCase = true) == true || (digits(q).isNotEmpty() && digits(number).contains(digits(q)))
+
+/** Same person: the last 9 digits match (so +91 98... and 098... are one number). */
+private fun sameNumber(a: String, b: String) = digits(a).takeLast(9) == digits(b).takeLast(9)
+
+@Composable
+private fun SearchBox(q: String, rounded: Boolean, onChange: (String) -> Unit) {
+    val p = LocalPalette.current
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    BasicTextField(
+        value = q,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = textStyle(18, color = p.fg),
+        cursorBrush = SolidColor(p.accent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .focusRequester(focus)
+            .semantics { contentDescription = "Search calls and people" },
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.muted, shapeOf(rounded, 4)).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (q.isEmpty()) BasicText("name or number", style = textStyle(18, color = p.muted))
+                    inner()
+                }
+                Box(Modifier.size(32.dp).plainClick("Close search") { onChange(""); }, contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.close, p.muted, 14.dp)
+                }
+            }
+        }
+    )
+}
+
+// ---------------------------------------------------------------- history
+
+/** A run of calls with the same number, shown once with a count, as Windows Phone does: "Home (3)". */
+private data class CallGroup(val newest: CallEntry, val count: Int)
+
+private fun grouped(calls: List<CallEntry>): List<CallGroup> {
+    val out = ArrayList<CallGroup>()
+    for (c in calls) {
+        val last = out.lastOrNull()
+        if (last != null && sameNumber(last.newest.number, c.number)) out[out.size - 1] = last.copy(count = last.count + 1)
+        else out.add(CallGroup(c, 1))
+    }
+    return out
+}
+
+private fun kindOf(type: Int) = when (type) {
+    CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
+    CallLog.Calls.MISSED_TYPE -> "Missed"
+    CallLog.Calls.REJECTED_TYPE -> "Declined"
+    CallLog.Calls.BLOCKED_TYPE -> "Blocked"
+    CallLog.Calls.VOICEMAIL_TYPE -> "Voicemail"
+    else -> "Incoming"
+}
+
+/** "1:23pm" today, "yesterday 1:23pm", "Wed 1:23pm" this week, else "3 Dec". */
+private fun whenText(ms: Long, is24: Boolean): String {
+    val zone = ZoneId.systemDefault()
+    val day = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+    val days = ChronoUnit.DAYS.between(day, LocalDate.now(zone))
+    val time = SimpleDateFormat(if (is24) "H:mm" else "h:mma", Locale.getDefault()).format(Date(ms)).lowercase(Locale.getDefault())
+    return when {
+        days <= 0L -> time
+        days == 1L -> "yesterday $time"
+        days < 7L -> SimpleDateFormat("EEE", Locale.getDefault()).format(Date(ms)) + " " + time
+        else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
+    }
+}
+
+@Composable
+private fun ColumnScope.History(
+    calls: List<CallEntry>?,
+    allowed: Boolean,
+    onAsk: () -> Unit,
+    onCall: (CallEntry) -> Unit,
+    onContact: (CallEntry) -> Unit
+) {
+    val p = LocalPalette.current
+    val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    val groups = remember(calls) { grouped(calls.orEmpty()) }
+    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 12.dp)) {
+        when {
+            !allowed -> ActionRow("Allow call history", "Your recent calls show here. Tap one to call back.", onAsk)
+            calls == null -> Unit
+            groups.isEmpty() -> BasicText("nothing here", style = textStyle(22, FontWeight.Light, p.muted))
+            else -> LazyColumn(Modifier.fillMaxSize()) {
+                items(groups) { g ->
+                    val c = g.newest
+                    val missed = c.type == CallLog.Calls.MISSED_TYPE || c.type == CallLog.Calls.REJECTED_TYPE
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).plainClick("Call ${c.name ?: c.number}") { onCall(c) }) {
+                            BasicText(
+                                (c.name ?: c.number) + if (g.count > 1) " (${g.count})" else "",
+                                style = textStyle(24, FontWeight.Light, if (missed) p.accent else p.fg),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                            BasicText(
+                                listOfNotNull(kindOf(c.type), c.label, whenText(c.time, is24)).joinToString(", "),
+                                style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        // The round person button: the contact card, or add the number to contacts
+                        Box(
+                            Modifier.size(44.dp).plainClick(if (c.lookup != null) "Contact card" else "Save to contacts") { onContact(c) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(Modifier.size(32.dp).border(1.5.dp, p.fg, CircleShape), contentAlignment = Alignment.Center) {
+                                Glyph(if (c.lookup != null) Glyphs.people else Glyphs.plus, p.fg, 16.dp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- speed dial
+
+@Composable
+private fun ColumnScope.SpeedDial(
+    favourites: List<Favourite>?,
+    calls: List<CallEntry>,
+    repo: AppRepository,
+    rounded: Boolean,
+    allowed: Boolean,
+    onAsk: () -> Unit,
+    onOpenContacts: () -> Unit,
+    onCall: (String) -> Unit
+) {
+    val p = LocalPalette.current
+    // People you call most, from the history (those not already starred)
+    val frequent = remember(calls, favourites) {
+        calls.filter { it.type == CallLog.Calls.OUTGOING_TYPE }
+            .groupBy { digits(it.number).takeLast(9) }
+            .values.filter { it.size >= 2 }
+            .sortedByDescending { it.size }
+            .map { it.first() to it.size }
+            .filter { (c, _) -> favourites.orEmpty().none { sameNumber(it.number, c.number) } }
+            .take(5)
+    }
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        when {
+            !allowed -> ActionRow("Allow contacts", "Your starred contacts show here, one tap to call.", onAsk)
+            favourites == null -> Unit
+            favourites.isEmpty() -> {
+                Hint("Star people in your contacts app and they show here: one tap calls them.")
+                MetroButton("open contacts", rounded, onClick = onOpenContacts)
+            }
+            else -> favourites.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { f -> FavouriteTile(f, repo, rounded) { onCall(f.number) } }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        if (frequent.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            GroupLabel("called most")
+            frequent.forEach { (c, n) ->
+                Column(Modifier.fillMaxWidth().plainClick("Call ${c.name ?: c.number}") { onCall(c.number) }) {
+                    BasicText(c.name ?: c.number, style = textStyle(24, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(listOfNotNull(c.label, "$n calls").joinToString(", "), style = textStyle(14, color = p.muted), maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun RowScope.FavouriteTile(f: Favourite, repo: AppRepository, rounded: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val photo by produceState<ImageBitmap?>(null, f.lookup) { value = repo.contactPhoto(f.lookup) }
+    Box(
+        Modifier.weight(1f).aspectRatio(1f).background(p.accent, shapeOf(rounded)).plainClick("Call ${f.name}", onClick)
+    ) {
+        val pic = photo
+        if (pic != null) {
+            Image(pic, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
+        } else {
+            BasicText(
+                f.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
+                style = textStyle(30, FontWeight.Light, Color.White),
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        BasicText(
+            f.name, style = textStyle(13, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+        )
+    }
+}
+
+// ---------------------------------------------------------------- keypad
+
+/** The keypad, sliding up over the page; back or the arrow puts it away. */
+@Composable
+private fun KeypadSheet(typed: String, match: CallEntry?, onType: (String) -> Unit, onCall: () -> Unit, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    BackHandler(onBack = onClose)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(p.bg)
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).plainClick("Close the keypad", onClose), contentAlignment = Alignment.Center) {
+                Glyph(Glyphs.down, p.fg, 20.dp)
+            }
+            BasicText("PHONE", style = textStyle(13, FontWeight.SemiBold, p.fg))
+        }
+        Keypad(typed, match, onType, onCall)
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -141,41 +462,6 @@ private fun RowScope.PadKey(label: String, letters: String, height: Dp, descript
             BasicText(label, style = textStyle(28, FontWeight.Light, ink))
             if (letters.isNotEmpty()) {
                 BasicText(letters, style = textStyle(11, color = ink.copy(alpha = 0.6f)), modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.History(calls: List<CallEntry>?, allowed: Boolean, onAsk: () -> Unit, onCall: (CallEntry) -> Unit) {
-    val p = LocalPalette.current
-    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
-        when {
-            !allowed -> ActionRow("Allow call history", "Your recent calls show here. Tap one to call back.", onAsk)
-            calls == null -> Unit
-            calls.isEmpty() -> BasicText("No calls yet", style = textStyle(20, FontWeight.Light, p.muted))
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(calls) { c ->
-                    val missed = c.type == CallLog.Calls.MISSED_TYPE || c.type == CallLog.Calls.REJECTED_TYPE
-                    val kind = when (c.type) {
-                        CallLog.Calls.OUTGOING_TYPE -> "outgoing"
-                        CallLog.Calls.MISSED_TYPE -> "missed"
-                        CallLog.Calls.REJECTED_TYPE -> "declined"
-                        CallLog.Calls.BLOCKED_TYPE -> "blocked"
-                        CallLog.Calls.VOICEMAIL_TYPE -> "voicemail"
-                        else -> "incoming"
-                    }
-                    val ago = DateUtils.getRelativeTimeSpanString(c.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE)
-                    Column(
-                        Modifier.fillMaxWidth().plainClick("Call ${c.name ?: c.number}") { onCall(c) }.padding(vertical = 8.dp)
-                    ) {
-                        BasicText(c.name ?: c.number, style = textStyle(24, FontWeight.Light, if (missed) p.accent else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText(
-                            listOfNotNull(kind, if (c.name != null) c.number else null, ago.toString()).joinToString(" · "),
-                            style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
             }
         }
     }

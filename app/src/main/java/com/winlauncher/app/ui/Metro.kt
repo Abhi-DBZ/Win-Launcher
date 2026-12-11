@@ -85,6 +85,8 @@ fun MetroPage(
     startPivot: Int = 0,
     /** Pages fill the screen and lay themselves out (no scrolling, no side margin), as a calculator does. */
     fill: Boolean = false,
+    /** Like [fill], for some pages only (the music player's now playing page). */
+    fillPage: ((Int) -> Boolean)? = null,
     content: @Composable ColumnScope.(page: Int) -> Unit
 ) {
     val p = LocalPalette.current
@@ -154,10 +156,10 @@ fun MetroPage(
             }
         }
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 0) { page ->
-            if (fill) {
+            if (fill || fillPage?.invoke(page) == true) {
                 Column(Modifier.fillMaxSize()) {
                     content(page)
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                    if (actions.isEmpty()) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             } else {
                 Column(
@@ -177,26 +179,41 @@ fun MetroPage(
     }
 }
 
-/** The app bar: round outlined buttons with their names under them. */
+/**
+ * The app bar, as on Windows Phone 8.1: a slim strip of small round buttons. Their names stay hidden
+ * until the "···" at the right is tapped, so the bar takes little of the page.
+ */
 @Composable
 fun MetroAppBar(actions: List<BarAction>) {
     val p = LocalPalette.current
+    var named by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD))) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            actions.forEach { a ->
-                Column(
-                    Modifier.width(84.dp).plainClick(a.label, a.onClick),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(Modifier.size(44.dp).border(2.dp, p.fg, CircleShape), contentAlignment = Alignment.Center) {
-                        Glyph(a.icon, p.fg, 22.dp)
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = if (named) 4.dp else 6.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                actions.forEach { a ->
+                    Column(
+                        Modifier.width(68.dp).plainClick(a.label) { named = false; a.onClick() },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(Modifier.size(36.dp).border(1.5.dp, p.fg, CircleShape), contentAlignment = Alignment.Center) {
+                            Glyph(a.icon, p.fg, 17.dp)
+                        }
+                        if (named) {
+                            Spacer(Modifier.height(2.dp))
+                            BasicText(a.label, style = textStyle(11, color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    Spacer(Modifier.height(3.dp))
-                    BasicText(a.label, style = textStyle(11, color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(end = 6.dp).size(width = 44.dp, height = 30.dp)
+                    .plainClick(if (named) "Hide button names" else "Show button names") { named = !named },
+                contentAlignment = Alignment.Center
+            ) {
+                BasicText("···", style = textStyle(18, FontWeight.Bold, p.fg))
             }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))

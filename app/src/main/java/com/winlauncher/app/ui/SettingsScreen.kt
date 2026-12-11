@@ -387,15 +387,15 @@ private fun ActionCenterPage(state: LauncherState, actions: LauncherActions) {
     val on = state.isOn(InnerApp.Notifications)
     SwitchRow(
         "Action center",
-        if (on) "Pull Start down from the top for quick settings and your notifications, as on Windows Phone 8.1. The notifications and quick settings tiles open it too."
-        else "Off: pulling Start down does nothing, and the notifications and quick settings tiles are hidden.",
+        if (on) "Pull Start down from the top for quick settings and your notifications, as on Windows Phone 8.1. The notifications tile opens it too."
+        else "Off: pulling Start down does nothing, and the notifications tile is hidden.",
         on, state.rounded
     ) {
         state.setOn(InnerApp.Notifications, it)
         state.setOn(InnerApp.Quick, it)
     }
     if (on && !LocalInEditPage.current) {
-        listOf(ME_TILE to "Notifications tile", QUICK_TILE to "Quick settings tile").forEach { (key, name) ->
+        listOf(ME_TILE to "Notifications tile").forEach { (key, name) ->
             if (state.isPinned(key)) ActionRow("$name is on Start", "Tap to take it off Start.") { state.unpinKey(key) }
             else ActionRow("Add the ${name.lowercase()} to Start", "It goes at the end of Start.") { state.pin(key, TileSize.Medium) }
         }
@@ -412,7 +412,7 @@ private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerA
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Notifications, NOTES_TILE to InnerApp.Notes)
-    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, QUICK_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
+    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
         .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
     fun pinTile(key: String, on: Boolean) {
         if (!on) { state.unpinKey(key); return }

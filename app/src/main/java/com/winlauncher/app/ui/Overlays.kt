@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.AppItem
@@ -407,4 +409,77 @@ fun ContactMenu(person: Person, state: LauncherState, repo: AppRepository, actio
         add("cancel" to close)
     }
     BottomMenu(person.name, items, onDismiss = close)
+}
+
+/**
+ * A new version of Win Launcher, as a Windows Phone reminder: a band at the top with the version, "later"
+ * and "download" (or "install" once it is downloaded). Tapping the band opens the updates page with the
+ * full release notes. Each pop-up shows once; "later" or any button puts it away.
+ */
+@Composable
+fun UpdateBanner(state: LauncherState, actions: LauncherActions) {
+    val p = LocalPalette.current
+    val st by actions.updater.state.collectAsState()
+    val s = st
+    val release = when (s) {
+        is com.winlauncher.app.core.UpdateState.Available -> s.release
+        is com.winlauncher.app.core.UpdateState.Downloaded -> s.release
+        else -> null
+    }
+    val ready = s is com.winlauncher.app.core.UpdateState.Downloaded
+    val key = release?.let { it.version + if (ready) ":install" else ":new" }
+    val show = key != null && key != state.updateSeen && state.onboarded && !state.settingsOpen &&
+        !state.actionCenterOpen && state.innerApp == null && state.editKey == null
+    androidx.compose.animation.AnimatedVisibility(
+        visible = show,
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(260)) { -it },
+        exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it }
+    ) {
+        val r = release ?: return@AnimatedVisibility
+        fun seen() { if (key != null) state.updateSeen = key }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(if (p.dark) androidx.compose.ui.graphics.Color(0xFF1F1F1F) else androidx.compose.ui.graphics.Color(0xFFE6E6E6))
+                .plainClick("Win Launcher ${r.version}: see what is new") {
+                    seen()
+                    state.settingsPage = "updates"
+                    state.settingsOpen = true
+                }
+        ) {
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(36.dp).background(p.accent, CircleShape), contentAlignment = Alignment.Center) {
+                    Glyph(if (ready) Glyphs.check else Glyphs.download, androidx.compose.ui.graphics.Color.White, 18.dp)
+                }
+                BasicText(
+                    if (ready) "Win Launcher ${r.version} is ready to install" else "Win Launcher ${r.version} is here",
+                    style = textStyle(20, color = p.accent)
+                )
+                BasicText(
+                    if (ready) "Downloaded. Tap here to see what's new." else "A new version. Tap here to see what's new.",
+                    style = textStyle(14, color = p.fg)
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BannerButton("later", Modifier.weight(1f)) { seen() }
+                    BannerButton(if (ready) "install" else "download", Modifier.weight(1f)) {
+                        seen()
+                        if (ready) actions.updater.install(r) else actions.updater.download(r)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BannerButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        modifier.height(40.dp).border(2.dp, p.fg).plainClick(text, onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        BasicText(text, style = textStyle(15, FontWeight.SemiBold, p.fg))
+    }
 }

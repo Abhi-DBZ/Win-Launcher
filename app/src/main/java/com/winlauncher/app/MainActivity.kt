@@ -276,6 +276,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = LauncherState(Prefs(this))
+        // The quick settings tile did the same as the notifications tile (both open the action center): gone
+        if (state.isPinned(QUICK_TILE)) state.unpinKey(QUICK_TILE)
         repo = AppRepository(this)
         live = LiveInfo(this)
         weather = WeatherRepository(this)

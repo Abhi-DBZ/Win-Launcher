@@ -271,6 +271,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 }
                 // "unpinned ... undo" for a few seconds after a tile leaves Start
                 UndoBar(state)
+                // A new version: a Windows Phone reminder-style pop-up at the top, once per version
+                UpdateBanner(state, actions)
                 // A contact tile was tapped: call, message, WhatsApp or their card
                 state.contactMenu?.let { person -> key(person.lookup) { ContactMenu(person, state, repo, actions) } }
                 // The people tile opened

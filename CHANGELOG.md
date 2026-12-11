@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.6
+
+- **Action center looks like Windows Phone's**: the date and battery on one small line, two rows of four
+  quick tiles (grey, in the accent colour when on, with all settings among them) and four more under expand,
+  clear all, notifications under each app's icon and name, and the accent bar with its handle at the bottom.
+- **Swipe up to close the action center**: it follows your finger and slides away (or drag the accent bar up).
+- **Update pop-up**: when a new version comes out, a band slides down at the top with later and download
+  (install once it is downloaded). Tap it to see the full release notes on the updates page. Once per version.
+- **The quick settings tile is gone**: it did the same as the notifications tile, which opens the action center.
+
 ## v0.9.5
 
 - **Folder tiles keep each app's colour**: an app you gave its own tile colour shows in that colour on the

@@ -102,6 +102,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _autoUpdate.value
         set(v) { _autoUpdate.value = v; prefs.autoUpdate = v }
 
+    private val _updateSeen = mutableStateOf(prefs.updateSeen)
+    var updateSeen: String
+        get() = _updateSeen.value
+        set(v) { _updateSeen.value = v; prefs.updateSeen = v }
+
     /** Small apps the user turned off in Win Settings. */
     var offApps by mutableStateOf(prefs.offApps.mapNotNull { n -> InnerApp.entries.firstOrNull { it.name == n } }.toSet())
         private set

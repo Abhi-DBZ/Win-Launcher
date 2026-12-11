@@ -135,6 +135,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_update", true)
         set(v) = sp.edit().putBoolean("auto_update", v).apply()
 
+    /** The update pop-up last put away ("<version>:new" or "<version>:install"), so it shows once each. */
+    var updateSeen: String
+        get() = sp.getString("update_seen", "") ?: ""
+        set(v) = sp.edit().putString("update_seen", v).apply()
+
     /** The Win Settings tile was put on Start once (v0.4.0); after that it is the user's to keep. */
     var settingsTileAdded: Boolean
         get() = sp.getBoolean("settings_tile_added", false)

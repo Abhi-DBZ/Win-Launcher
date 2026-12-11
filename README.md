@@ -85,7 +85,6 @@ Live tiles flip now and then to show more:
 | A music app playing or paused * | Album art, song and artist, play/pause and next (previous on wide tiles) | |
 | Music * | The song playing (any player) with its controls; opens the music page | |
 | Notifications * | Unread total and the newest notification | The newest few, by app |
-| Quick settings | Icon; opens the action center | |
 | Notes | The newest note | |
 
 \* Only after you allow notification access. That access is optional, and nothing leaves your phone.<br>

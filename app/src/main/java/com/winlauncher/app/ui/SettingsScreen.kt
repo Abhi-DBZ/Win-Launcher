@@ -401,6 +401,63 @@ private fun ActionCenterPage(state: LauncherState, actions: LauncherActions) {
         }
     }
     if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to show your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
+    if (!on) return
+    QuickActionsList(state)
+    SwitchRow(
+        "Brightness bar",
+        "A brightness slider under the quick tiles, with auto at its end, as on Windows 10 Mobile.",
+        state.brightnessSlider, state.rounded
+    ) { state.brightnessSlider = it }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val quick = remember { com.winlauncher.app.core.QuickControls(context) }
+    val canWrite = remember(state.resumeSignal) { quick.canWrite() }
+    if (!canWrite) ActionRow(
+        "Allow modify system settings",
+        "Lets the rotation tile and the brightness bar switch them directly. Without it, they open Android's display settings."
+    ) { actions.startIntent(quick.writeAccessIntent()) }
+}
+
+/**
+ * Choose and order the quick tiles, as Windows Phone's "choose quick actions": the first eight show in the
+ * action center, the rest are under expand. The arrows move a tile up or down one place.
+ */
+@Composable
+private fun QuickActionsList(state: LauncherState) {
+    val p = LocalPalette.current
+    val order = com.winlauncher.app.core.QuickControls.order(state.quickOrder)
+    val shown = com.winlauncher.app.core.QuickControls.SHOWN
+    fun move(i: Int, by: Int) {
+        val j = i + by
+        if (j !in order.indices) return
+        state.quickOrder = order.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionTitle("Quick actions", "first $shown show")
+        Hint("Move a tile into the first eight to have it on show; the others wait under expand. Long-press a tile in the action center for its full settings page.")
+        Spacer(Modifier.height(6.dp))
+        order.forEachIndexed { i, id ->
+            if (i == shown) BasicText("under expand", style = textStyle(13, color = p.muted), modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp, 30.dp).background(if (i < shown) p.accent else p.muted.copy(alpha = 0.4f)))
+                Spacer(Modifier.width(12.dp))
+                BasicText(
+                    com.winlauncher.app.core.QuickControls.NAMES[id] ?: id,
+                    style = textStyle(16, color = p.fg), modifier = Modifier.weight(1f)
+                )
+                Box(Modifier.size(44.dp).plainClick("Move up") { move(i, -1) }, contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.up, if (i > 0) p.fg else p.muted.copy(alpha = 0.3f), 18.dp)
+                }
+                Box(Modifier.size(44.dp).plainClick("Move down") { move(i, 1) }, contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.down, if (i < order.size - 1) p.fg else p.muted.copy(alpha = 0.3f), 18.dp)
+                }
+            }
+        }
+        if (state.quickOrder.isNotEmpty()) BasicText(
+            "reset order",
+            style = textStyle(14, FontWeight.SemiBold, p.accent),
+            modifier = Modifier.plainClick("Reset the quick tiles' order") { state.quickOrder = emptyList() }.padding(vertical = 10.dp)
+        )
+    }
 }
 
 /** True inside a tile's edit page, where its settings are shown without the "on Start" rows. */

@@ -135,6 +135,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_update", true)
         set(v) = sp.edit().putBoolean("auto_update", v).apply()
 
+    /** The action center's quick tiles in the user's order (ids); empty means the default order. */
+    var quickOrder: List<String>
+        get() = (sp.getString("quick_order", "") ?: "").split(',').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("quick_order", v.joinToString(",")).apply()
+
+    /** The brightness bar under the quick tiles. */
+    var brightnessSlider: Boolean
+        get() = sp.getBoolean("brightness_slider", true)
+        set(v) = sp.edit().putBoolean("brightness_slider", v).apply()
+
     /** The update pop-up last put away ("<version>:new" or "<version>:install"), so it shows once each. */
     var updateSeen: String
         get() = sp.getString("update_seen", "") ?: ""

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.8
+
+- **Quick tiles keep up**: turn bluetooth, wi-fi, flight mode and the rest on or off anywhere and the open
+  action center shows it at once.
+- **Swipe a notification away**: slide it left or right in the action center to dismiss it.
+- **Long-press a quick tile** for its full settings page; a tap still switches it or opens the small panel.
+- **Choose your quick actions**: Settings > Action center lists every tile; move one into the first eight to
+  have it on show, the rest wait under expand.
+- **Brightness bar** under the quick tiles, with auto at its end. Allow "modify system settings" once and it
+  sets the brightness directly; the rotation tile then switches rotation directly too.
+
 ## v0.9.7
 
 - **Bluetooth and mobile data show their state**: their quick tiles say on or off and light up in the

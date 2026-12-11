@@ -31,6 +31,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Quick settings: shows whether Wi-Fi is on -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Optional, granted on Android's "modify system settings" page: the rotation tile and brightness bar -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Updater: downloads a new version by itself only on Wi-Fi (or another unmetered network) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lock hidden apps: the phone's own fingerprint / face / PIN prompt -->

@@ -1,5 +1,7 @@
 package com.winlauncher.app.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -556,7 +558,7 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     var torchFailed by remember { mutableStateOf(false) }
     var allQuick by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Coming back from one of Android's panels (a resume) reads the states again
-    val tick = state.resumeSignal
+    val tick = state.resumeSignal + quick.changes
     val wifi = remember(tick) { quick.wifiOn() }
     val bluetooth = remember(tick) { quick.bluetoothOn() }
     val data = remember(tick) { quick.mobileDataOn() }
@@ -566,6 +568,8 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     val saver = remember(tick) { quick.batterySaverOn() }
     val rotate = remember(tick) { quick.autoRotateOn() }
     val bright = remember(tick) { quick.brightness() }
+    val autoBright = remember(tick) { quick.autoBrightnessOn() }
+    val canWrite = remember(tick) { quick.canWrite() }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.visible) {
         while (state.visible) {
@@ -581,25 +585,43 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     fun panel(action: String, fallback: String) =
         if (Build.VERSION.SDK_INT >= 29) open(Intent(action), Intent(fallback)) else open(Intent(fallback))
     fun onOff(on: Boolean?) = when (on) { true -> "on"; false -> "off"; null -> "" }
+    // A tap switches what can be switched here, else opens Android's small panel; a long press opens the full settings page
+    fun page(vararg names: String): () -> Unit = { open(*names.map { Intent(it) }.toTypedArray()) }
     val squares: List<QuickSquareInfo> = listOf(
-        QuickSquareInfo(Glyphs.torch, "flashlight", if (!quick.hasTorch) "none" else onOff(quick.torchOn), quick.torchOn) {
+        QuickSquareInfo("torch", Glyphs.torch, if (!quick.hasTorch) "none" else onOff(quick.torchOn), quick.torchOn, null) {
             torchFailed = !quick.toggleTorch()
         },
-        QuickSquareInfo(Glyphs.wifi, "wi-fi", onOff(wifi), wifi == true) { panel(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS) },
-        QuickSquareInfo(Glyphs.bluetooth, "bluetooth", onOff(bluetooth), bluetooth == true) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-        QuickSquareInfo(Glyphs.rotate, "rotation", onOff(rotate), rotate) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
-        QuickSquareInfo(Glyphs.signal, "mobile data", onOff(data), data == true) { panel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS) },
-        QuickSquareInfo(Glyphs.plane, "flight mode", onOff(plane), plane) { open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) },
-        QuickSquareInfo(Glyphs.moon, "quiet hours", onOff(dnd), dnd) {
+        QuickSquareInfo("wifi", Glyphs.wifi, onOff(wifi), wifi == true, page(Settings.ACTION_WIFI_SETTINGS)) {
+            panel(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
+        },
+        QuickSquareInfo("bluetooth", Glyphs.bluetooth, onOff(bluetooth), bluetooth == true, page(Settings.ACTION_BLUETOOTH_SETTINGS)) {
+            open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        },
+        QuickSquareInfo("rotation", Glyphs.rotate, onOff(rotate), rotate, page(Settings.ACTION_DISPLAY_SETTINGS)) {
+            if (!quick.setAutoRotate(!rotate)) open(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+        },
+        QuickSquareInfo("data", Glyphs.signal, onOff(data), data == true, page(Settings.ACTION_DATA_USAGE_SETTINGS, Settings.ACTION_DATA_ROAMING_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS)) {
+            panel(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_DATA_ROAMING_SETTINGS)
+        },
+        QuickSquareInfo("plane", Glyphs.plane, onOff(plane), plane, page(Settings.ACTION_AIRPLANE_MODE_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS)) {
+            open(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS))
+        },
+        QuickSquareInfo("dnd", Glyphs.moon, onOff(dnd), dnd, page("android.settings.ZEN_MODE_SETTINGS", Settings.ACTION_SOUND_SETTINGS)) {
             open(Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_SOUND_SETTINGS))
         },
-        QuickSquareInfo(Glyphs.location, "location", onOff(location), location == true) { open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
-        QuickSquareInfo(Glyphs.battery, "battery saver", onOff(saver), saver) {
+        QuickSquareInfo("location", Glyphs.location, onOff(location), location == true, page(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) {
+            open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        },
+        QuickSquareInfo("saver", Glyphs.battery, onOff(saver), saver, page(Settings.ACTION_BATTERY_SAVER_SETTINGS, Intent.ACTION_POWER_USAGE_SUMMARY)) {
             open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
         },
-        QuickSquareInfo(Glyphs.sun, "brightness", bright?.let { "${(it * 100).roundToInt()}%" } ?: "", false) { open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) },
-        QuickSquareInfo(Glyphs.volume, "volume", "", false) { panel(Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS) },
-        QuickSquareInfo(Glyphs.gear, "all settings", "", false) { open(Intent(Settings.ACTION_SETTINGS)) }
+        QuickSquareInfo("brightness", Glyphs.sun, if (autoBright) "auto" else bright?.let { "${(it * 100).roundToInt()}%" } ?: "", false, page(Settings.ACTION_DISPLAY_SETTINGS)) {
+            if (!quick.setAutoBrightness(!autoBright)) open(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+        },
+        QuickSquareInfo("volume", Glyphs.volume, "", false, page(Settings.ACTION_SOUND_SETTINGS)) {
+            panel(Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS)
+        },
+        QuickSquareInfo("settings", Glyphs.gear, "", false, null) { open(Intent(Settings.ACTION_SETTINGS)) }
     )
     // A swipe up anywhere puts it away, the panel following the finger (the list scrolls first when it is long)
     var drag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -665,13 +687,18 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                 }
             }
             // Two rows of four quick tiles (grey, accent when on), "all settings" among them; four more under expand
-            val order = listOf("flashlight", "wi-fi", "bluetooth", "rotation", "mobile data", "flight mode", "location", "all settings")
-            val tiles = squares.sortedBy { q -> order.indexOf(q.label).let { if (it < 0) 100 else it } }
+            val order = QuickControls.order(state.quickOrder)
+            val tiles = squares.sortedBy { q -> order.indexOf(q.id) }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                QuickRow(tiles.take(4), state.rounded)
-                QuickRow(tiles.drop(4).take(4), state.rounded)
-                Unfold(allQuick, 4.dp) { tiles.drop(8).chunked(4).forEach { QuickRow(it, state.rounded) } }
+                tiles.take(QuickControls.SHOWN).chunked(4).forEach { QuickRow(it, state.rounded) }
+                Unfold(allQuick, 4.dp) { tiles.drop(QuickControls.SHOWN).chunked(4).forEach { QuickRow(it, state.rounded) } }
             }
+            if (state.brightnessSlider) BrightnessSlider(
+                position = bright ?: 0.5f, auto = autoBright, allowed = canWrite,
+                onMove = { quick.setBrightness(it) },
+                onAuto = { quick.setAutoBrightness(!autoBright) },
+                onAllow = { actions.startIntent(quick.writeAccessIntent()) }
+            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.notificationAccess && items.any { it.clearable }) BasicText(
                     "Clear all",
@@ -703,7 +730,7 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                                 if (list.size > 1) BasicText("${list.size}", style = textStyle(13, color = p.muted))
                             }
                             Column(Modifier.padding(start = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                list.forEach { NotifRow(it, null, now, actions) }
+                                list.forEach { n -> androidx.compose.runtime.key(n.key) { NotifRow(n, null, now, actions) } }
                             }
                         }
                     }
@@ -743,7 +770,27 @@ private fun AppIcon(app: AppItem, state: LauncherState, repo: AppRepository, siz
 @Composable
 private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: LauncherActions) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.Top) {
+    // Swiped sideways past a third of the width (or flicked) it slides out and is dismissed, as on Windows Phone
+    var dx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var width by remember { androidx.compose.runtime.mutableIntStateOf(1) }
+    val swipe = if (!n.clearable) Modifier else Modifier.draggable(
+        state = androidx.compose.foundation.gestures.rememberDraggableState { d -> dx += d },
+        orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+        onDragStopped = { v ->
+            if (abs(dx) > width / 3f || abs(v) > 1500f) {
+                val out = if (dx + v * 0.05f >= 0f) width.toFloat() else -width.toFloat()
+                androidx.compose.animation.core.animate(dx, out, animationSpec = androidx.compose.animation.core.tween(160)) { x, _ -> dx = x }
+                NotificationHub.dismiss(n.key)
+            } else androidx.compose.animation.core.animate(dx, 0f) { x, _ -> dx = x }
+        }
+    )
+    Row(
+        Modifier
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            .graphicsLayer { translationX = dx; alpha = 1f - (abs(dx) / width).coerceIn(0f, 1f) * 0.8f }
+            .then(swipe),
+        verticalAlignment = Alignment.Top
+    ) {
         Column(Modifier.weight(1f).plainClick(n.title.ifBlank { n.text }) { actions.openNotification(n) }) {
             if (n.title.isNotBlank()) BasicText(n.title, style = textStyle(17, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (n.text.isNotBlank()) BasicText(n.text, style = textStyle(15, color = p.fg.copy(alpha = 0.85f)), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -759,24 +806,95 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
 
 // ---------------------------------------------------------------- quick settings
 
-private class QuickSquareInfo(val icon: ImageVector, val label: String, val status: String, val on: Boolean, val onClick: () -> Unit)
+private class QuickSquareInfo(
+    val id: String, val icon: ImageVector, val status: String, val on: Boolean, val onLong: (() -> Unit)?, val onClick: () -> Unit
+) {
+    val label: String get() = QuickControls.NAMES[id] ?: id
+}
 
 @Composable
 private fun QuickSquare(q: QuickSquareInfo, rounded: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
     // Windows Phone quick tiles: wider than tall, grey, the accent colour when on
     val ink = if (q.on || p.dark) Color.White else p.fg
+    val haptic = LocalHapticFeedback.current
+    val latestTap by androidx.compose.runtime.rememberUpdatedState(q.onClick)
+    val latestLong = q.onLong
     Box(
         modifier
             .aspectRatio(1.3f)
             .background(if (q.on) p.accent else if (p.dark) Color(0xFF2B2B2B) else Color(0xFFD6D6D6), shapeOf(rounded, 2))
-            .plainClick(q.label + if (q.status.isNotEmpty()) ", ${q.status}" else "", q.onClick)
+            .semantics { contentDescription = q.label + if (q.status.isNotEmpty()) ", ${q.status}" else "" }
+            .pointerInput(q.id) {
+                detectTapGestures(
+                    onTap = { latestTap() },
+                    onLongPress = latestLong?.let { long -> { _: androidx.compose.ui.geometry.Offset -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); long() } }
+                )
+            }
             .padding(7.dp)
     ) {
         Glyph(q.icon, ink, 18.dp)
         Column(Modifier.align(Alignment.BottomStart)) {
             BasicText(q.label, style = textStyle(11, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (q.status.isNotEmpty()) BasicText(q.status, style = textStyle(10, color = ink.copy(alpha = 0.8f)), maxLines = 1)
+        }
+    }
+}
+
+/**
+ * Windows 10 Mobile's brightness bar under the quick tiles: drag or tap along it, "auto" at the end. Before
+ * "modify system settings" is allowed, a tap on it opens Android's page to allow it.
+ */
+@Composable
+private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, onMove: (Float) -> Unit, onAuto: () -> Unit, onAllow: () -> Unit) {
+    val p = LocalPalette.current
+    // Follows the finger while dragging; otherwise it follows the phone's setting
+    var dragging by remember { mutableStateOf(false) }
+    var local by remember { androidx.compose.runtime.mutableFloatStateOf(position) }
+    val shown = if (dragging) local else position
+    var width by remember { androidx.compose.runtime.mutableIntStateOf(1) }
+    fun at(x: Float) = (x / width).coerceIn(0f, 1f)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Glyph(Glyphs.sun, p.fg, 18.dp)
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(28.dp)
+                .onSizeChanged { width = it.width.coerceAtLeast(1) }
+                .then(
+                    if (!allowed) Modifier.plainClick("Allow brightness control", onAllow)
+                    else Modifier
+                        .semantics { contentDescription = "Brightness ${(shown * 100).roundToInt()}%" }
+                        .pointerInput(Unit) { detectTapGestures { o -> onMove(at(o.x)) } }
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { o -> dragging = true; local = at(o.x); onMove(local) },
+                                onDragEnd = { dragging = false },
+                                onDragCancel = { dragging = false }
+                            ) { change, _ -> local = at(change.position.x); onMove(local) }
+                        }
+                ),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            val track = if (p.dark) Color(0xFF2B2B2B) else Color(0xFFD6D6D6)
+            Box(Modifier.fillMaxWidth().height(4.dp).background(track))
+            Box(Modifier.fillMaxWidth(if (allowed) shown else 0f).height(4.dp).background(p.accent))
+            if (allowed) Box(
+                Modifier
+                    .graphicsLayer { translationX = shown * (width - 10.dp.toPx()) }
+                    .size(width = 10.dp, height = 24.dp)
+                    .background(p.fg)
+            )
+            else BasicText("tap to allow brightness control", style = textStyle(12, color = p.muted), modifier = Modifier.padding(top = 18.dp))
+        }
+        if (allowed) {
+            Spacer(Modifier.width(12.dp))
+            BasicText(
+                "auto",
+                style = textStyle(13, FontWeight.SemiBold, if (auto) p.accent else p.muted),
+                modifier = Modifier.plainClick(if (auto) "Automatic brightness on" else "Automatic brightness off", onAuto).padding(vertical = 6.dp)
+            )
         }
     }
 }

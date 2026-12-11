@@ -102,6 +102,16 @@ class LauncherState(private val prefs: Prefs) {
         get() = _autoUpdate.value
         set(v) { _autoUpdate.value = v; prefs.autoUpdate = v }
 
+    private val _quickOrder = mutableStateOf(prefs.quickOrder)
+    var quickOrder: List<String>
+        get() = _quickOrder.value
+        set(v) { _quickOrder.value = v; prefs.quickOrder = v }
+
+    private val _brightnessSlider = mutableStateOf(prefs.brightnessSlider)
+    var brightnessSlider: Boolean
+        get() = _brightnessSlider.value
+        set(v) { _brightnessSlider.value = v; prefs.brightnessSlider = v }
+
     private val _updateSeen = mutableStateOf(prefs.updateSeen)
     var updateSeen: String
         get() = _updateSeen.value

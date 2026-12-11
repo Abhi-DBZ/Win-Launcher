@@ -329,12 +329,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
         super.onStart()
         runCatching { widgetHost.startListening() }
         state.visible = true
+        repo.setOnScreen(true)
         live.start()
     }
 
     override fun onStop() {
         runCatching { widgetHost.stopListening() }
         state.visible = false
+        repo.setOnScreen(false)
         // Hidden apps lock again once Win Launcher leaves the screen
         state.hiddenUnlocked = false
         // Locking the phone puts the action center away, as on Windows Phone (a panel opened from it keeps it)

@@ -75,6 +75,9 @@ class IconPacks(private val context: Context) {
 
     fun clear() = parsed.clear()
 
+    /** Drops one pack's parsed list (it was updated or removed). */
+    fun forget(pkg: String) { parsed.remove(pkg) }
+
     private fun pack(pkg: String): ParsedPack? {
         if (pkg.isBlank()) return null
         parsed[pkg]?.let { return it }

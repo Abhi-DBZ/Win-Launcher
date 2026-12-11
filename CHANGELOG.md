@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.14
+
+- **Less work when apps update**: while you are in another app, installs and Play Store updates are only
+  noted and read once when you come back to Start, instead of rebuilding the whole app list for each one.
+  Only the changed apps' icons are redrawn, so Start no longer reloads every icon after an update.
+
 ## v0.9.13
 
 - **No black pause before the swing-in**: going home by gesture, the tiles now swing in as your finger

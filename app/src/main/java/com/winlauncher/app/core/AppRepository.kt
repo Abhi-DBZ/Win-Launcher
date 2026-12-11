@@ -79,18 +79,47 @@ class AppRepository(private val context: Context) {
         private set
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = refresh()
-        override fun onPackageAdded(packageName: String, user: UserHandle) = refresh()
-        override fun onPackageChanged(packageName: String, user: UserHandle) = refresh()
-        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
-        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = packagesChanged(packageName)
+        override fun onPackageAdded(packageName: String, user: UserHandle) = packagesChanged(packageName)
+        override fun onPackageChanged(packageName: String, user: UserHandle) = packagesChanged(packageName)
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = packagesChanged(*packageNames)
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = packagesChanged(*packageNames)
+    }
+
+    // Apps installed, updated or removed. The Play Store can update dozens in a row, often while another
+    // app is in front: then they are only noted, and read once when Start comes back. On screen, a burst
+    // is read once, shortly after its last change.
+    private val changed = java.util.Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var onScreen = true
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val flushChanges = Runnable {
+        val pkgs = synchronized(changed) { changed.toSet().also { changed.clear() } }
+        if (pkgs.isNotEmpty()) refresh(pkgs)
+    }
+
+    private fun packagesChanged(vararg pkgs: String) {
+        changed.addAll(pkgs)
+        if (onScreen) {
+            mainHandler.removeCallbacks(flushChanges)
+            mainHandler.postDelayed(flushChanges, 800L)
+        }
+    }
+
+    /** Called from the activity's onStart/onStop; coming back catches up on app changes at once. */
+    fun setOnScreen(visible: Boolean) {
+        onScreen = visible
+        if (visible && changed.isNotEmpty()) {
+            mainHandler.removeCallbacks(flushChanges)
+            mainHandler.post(flushChanges)
+        }
     }
 
     init {
         runCatching { launcherApps.registerCallback(callback) }
     }
 
-    fun refresh() {
+    /** Reads the app list again. [only]: the packages that changed, whose icons alone are read again. */
+    fun refresh(only: Set<String>? = null) {
         scope.launch {
             val myUser = Process.myUserHandle()
             val profiles = runCatching { userManager.userProfiles }.getOrNull().orEmpty().ifEmpty { listOf(myUser) }
@@ -120,8 +149,14 @@ class AppRepository(private val context: Context) {
             }
             val collator = Collator.getInstance()
             list.sortWith { a, b -> collator.compare(a.label, b.label) }
-            iconCache.clear()
-            packs.clear()
+            if (only == null) {
+                iconCache.clear()
+                packs.clear()
+            } else {
+                // Only icons of the changed apps (or drawn from a changed icon pack) are thrown away
+                iconCache.keys.removeAll { k -> only.any { p -> k.contains(p) } }
+                only.forEach { packs.forget(it) }
+            }
             clockPackage = defaultPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             calendarPackage = defaultPackage(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
             dialerPackage = defaultPackage(Intent(Intent.ACTION_DIAL))

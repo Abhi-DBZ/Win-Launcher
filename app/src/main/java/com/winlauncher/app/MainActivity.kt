@@ -285,6 +285,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         setDarkBars(state.background.resolved(nightNow) != Background.Light)
         setShowWallpaper(state.background == Background.Wallpaper)
+        setPortraitOnly(state.portraitOnly)
         // Widgets whose tile is gone (unpinned earlier) are given back to the phone
         runCatching {
             if (Build.VERSION.SDK_INT >= 26) widgetHost.appWidgetIds
@@ -648,6 +649,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     private fun isLockAdmin() = runCatching { policy.isAdminActive(lockAdmin) }.getOrDefault(false)
+
+    override fun setPortraitOnly(on: Boolean) {
+        // Portrait: Android never offers its rotate button for Start. Unspecified: follows the phone's auto-rotate.
+        val want = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (requestedOrientation != want) requestedOrientation = want
+    }
 
     override fun setShowWallpaper(show: Boolean) {
         if (show) {

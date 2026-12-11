@@ -107,6 +107,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _quickOrder.value
         set(v) { _quickOrder.value = v; prefs.quickOrder = v }
 
+    private val _portraitOnly = mutableStateOf(prefs.portraitOnly)
+    /** Start (and the launcher's own apps) stay upright, as on Windows Phone: no rotate button from Android. */
+    var portraitOnly: Boolean
+        get() = _portraitOnly.value
+        set(v) { _portraitOnly.value = v; prefs.portraitOnly = v }
     private val _brightnessSlider = mutableStateOf(prefs.brightnessSlider)
     var brightnessSlider: Boolean
         get() = _brightnessSlider.value

@@ -292,6 +292,14 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
             Hint("How much of your accent colour covers each tile. Clear shows the whole picture; solid hides it.")
         }
     }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Screen rotation")
+        SwitchRow(
+            "Portrait only",
+            "Start and Win Launcher's own apps stay upright, as on Windows Phone, and Android's rotate button no longer appears. Off: they turn with the phone when auto-rotate is on. Other apps are not affected.",
+            state.portraitOnly, state.rounded
+        ) { state.portraitOnly = it }
+    }
 }
 
 @Composable

@@ -141,6 +141,9 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("quick_order", v.joinToString(",")).apply()
 
     /** The brightness bar under the quick tiles. */
+    var portraitOnly: Boolean
+        get() = sp.getBoolean("portrait_only", true)
+        set(v) = sp.edit().putBoolean("portrait_only", v).apply()
     var brightnessSlider: Boolean
         get() = sp.getBoolean("brightness_slider", true)
         set(v) = sp.edit().putBoolean("brightness_slider", v).apply()

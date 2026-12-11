@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.16
+
+- **Portrait only** (Settings > start+theme > Screen rotation, on by default): Start and the launcher's own apps
+  stay upright, so Android's rotate button no longer pops up when you tilt the phone. Turn it off to let Start
+  turn with the phone. Other apps are not affected.
+
 ## v0.9.15
 
 - **Swing-in after back too**: going back to Start with the back button, or when an app closes itself, the tiles

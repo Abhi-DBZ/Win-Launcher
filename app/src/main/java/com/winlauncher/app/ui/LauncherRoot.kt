@@ -79,6 +79,8 @@ interface LauncherActions {
     fun lockScreen()
     /** Shows the phone's wallpaper behind the launcher window, or a solid colour. */
     fun setShowWallpaper(show: Boolean)
+    /** Portrait only, or turning with the phone. */
+    fun setPortraitOnly(on: Boolean)
     /** The launcher's own app behind a tile (weather, battery, steps, calendar), or null. */
     fun innerAppFor(m: TileModel): InnerApp?
     /** Starts an activity; false when nothing on the phone can handle it. */
@@ -138,6 +140,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     LaunchedEffect(palette.dark) { actions.setDarkBars(palette.dark) }
     val wallpaper = state.background == Background.Wallpaper
     LaunchedEffect(wallpaper) { actions.setShowWallpaper(wallpaper) }
+    LaunchedEffect(state.portraitOnly) { actions.setPortraitOnly(state.portraitOnly) }
 
     // Home pressed while already home: close everything and go to the top of Start
     LaunchedEffect(state.homeSignal) {

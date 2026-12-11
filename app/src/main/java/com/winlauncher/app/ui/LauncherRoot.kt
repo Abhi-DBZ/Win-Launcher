@@ -164,7 +164,15 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
 
     // Back from an app by back (no home intent): the tiles swing back in once Start is really in front (it has
     // the focus). A home swipe resumes Start while the app still covers it, so swinging on resume played unseen.
+    // The focus comes as the app starts closing, so the swing-in waits for the end of the close animation
+    // (or 450 ms at most, should the phone not report it), else it plays unseen under the closing app.
     LaunchedEffect(state.focusSignal) {
+        if (!state.returnPending) return@LaunchedEffect
+        if (!state.enterDone) {
+            val seen = state.enterDoneSignal
+            var waited = 0
+            while (waited < 450 && state.enterDoneSignal == seen && state.returnPending) { delay(15); waited += 15 }
+        }
         if (!state.returnPending) return@LaunchedEffect
         state.returnPending = false
         swingIn(state)

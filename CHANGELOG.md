@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.15
+
+- **Swing-in after back too**: going back to Start with the back button, or when an app closes itself, the tiles
+  now swing in once the app's close animation has finished, instead of playing unseen underneath it.
+
 ## v0.9.14
 
 - **Less work when apps update**: while you are in another app, installs and Play Store updates are only

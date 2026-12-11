@@ -347,6 +347,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // The tiles wait swung away, so the first frame back is not a still Start.
         if (screenOn && state.animations && state.onboarded && state.innerApp == null && !state.settingsOpen && state.editKey == null) {
             state.returnPending = true
+            state.enterDone = false
             state.phase = com.winlauncher.app.data.Phase.In
             lifecycleScope.launch { state.turnstile.snapTo(0f) }
         }
@@ -380,6 +381,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
         // With gesture navigation Start is resumed as soon as the swipe begins, still under the app;
         // the focus comes only once the app has gone, which is when the tiles should swing in
         if (hasFocus) state.focusSignal++
+    }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        // Back from an app: Start gets the focus as soon as the app closes, while the phone still plays the
+        // app's close animation over it. This comes once that animation is over: the moment to swing in.
+        state.enterDone = true
+        state.enterDoneSignal++
     }
 
     override fun onNewIntent(intent: Intent) {

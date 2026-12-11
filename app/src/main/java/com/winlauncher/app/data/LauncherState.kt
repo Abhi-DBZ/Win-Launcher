@@ -319,6 +319,10 @@ class LauncherState(private val prefs: Prefs) {
     var resumeSignal by mutableIntStateOf(0)
     /** Bumped each time the launcher's window gets the focus: Start really is in front then. */
     var focusSignal by mutableIntStateOf(0)
+    /** Bumped when the window's open animation has finished (onEnterAnimationComplete). */
+    var enterDoneSignal by mutableIntStateOf(0)
+    /** The open animation finished since Start last left the screen. */
+    var enterDone = false
     /** Length of the swing-in, worked out by Start from the current layout. */
     var inTotalMs = 400f
     var isDefaultHome by mutableStateOf(true)

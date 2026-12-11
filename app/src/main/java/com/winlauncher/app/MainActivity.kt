@@ -98,11 +98,17 @@ class MainActivity : ComponentActivity(), LauncherActions {
         if (uri != null) saveTilePhotos(listOf(uri), append = true)
     }
     private var pendingPermission: String? = null
+    /** The number to call once the call permission is answered. */
+    private var pendingCall: String? = null
     private val permissionAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val asked = pendingPermission
         pendingPermission = null
         live.refresh()
         if (asked == Manifest.permission.READ_CONTACTS && granted) repo.clearPhotoCache()
+        if (asked == Manifest.permission.CALL_PHONE) {
+            pendingCall?.let { n -> if (granted) placeCall(n) else dial(n) }
+            pendingCall = null
+        }
         if (asked == Manifest.permission.ACCESS_COARSE_LOCATION) {
             if (granted) {
                 lifecycleScope.launch { weather.refresh(force = true) }
@@ -245,7 +251,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
                         }
                     }
                 )
-            }.onFailure { toast("Could not ask for the screen lock") }
+            }.onFailure {
+                // No biometric prompt here: the phone's lock screen asks instead
+                @Suppress("DEPRECATION")
+                val intent = keyguard.createConfirmDeviceCredentialIntent("Hidden apps", "Confirm it is you")
+                if (intent == null) toast("Could not ask for the screen lock")
+                else { unlockDone = onOk; runCatching { credentialAsk.launch(intent) }.onFailure { unlockDone = null } }
+            }
         } else {
             @Suppress("DEPRECATION")
             val intent = keyguard.createConfirmDeviceCredentialIntent("Hidden apps", "Confirm it is you")
@@ -334,6 +346,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun onResume() {
+        com.winlauncher.app.ui.Idle.touched()
         super.onResume()
         state.isDefaultHome = isDefaultHome()
         state.notificationAccess = NotificationHub.isGranted(this)
@@ -367,6 +380,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
      * phone's choice so an LTPO screen can drop low while Start sits still.
      */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) com.winlauncher.app.ui.Idle.touched()
         if (state.refreshMode == RefreshMode.Dynamic) {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -484,10 +498,31 @@ class MainActivity : ComponentActivity(), LauncherActions {
         m.tile.key == NOTES_TILE -> InnerApp.Notes
         m.tile.key == com.winlauncher.app.data.CALC_TILE && state.isOn(InnerApp.Calc) -> InnerApp.Calc
         state.calendarAgenda && m.app != null && m.app.packageName == repo.calendarPackage -> InnerApp.Calendar
+        state.isOn(InnerApp.Phone) && m.app != null && m.app.isMainUser && m.app.packageName == repo.dialerPackage -> InnerApp.Phone
         else -> null
     }
 
     override fun startIntent(intent: Intent): Boolean = repo.openIntent(intent)
+
+    override fun callNumber(number: String) {
+        if (number.isBlank()) return
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) placeCall(number)
+        else {
+            pendingCall = number
+            requestPermission(Manifest.permission.CALL_PHONE)
+        }
+    }
+
+    private fun telUri(number: String) = Uri.fromParts("tel", number, null)
+
+    /** The phone's own call screen takes over from here. */
+    private fun placeCall(number: String) {
+        if (!repo.openIntent(Intent(Intent.ACTION_CALL, telUri(number)))) dial(number)
+    }
+
+    private fun dial(number: String) {
+        if (!repo.openIntent(Intent(Intent.ACTION_DIAL, telUri(number)))) toast("No phone app found")
+    }
 
     override fun openCalendarApp() {
         val app = repo.apps.value.firstOrNull { it.packageName == repo.calendarPackage && it.isMainUser }
@@ -588,7 +623,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            // The wallpaper stays behind (see the theme); the opaque background hides it
             window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
         }
     }

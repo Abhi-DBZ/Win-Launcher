@@ -432,14 +432,20 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
             return@MetroPage
         }
         if (page == 0) {
-            Box(Modifier.fillMaxWidth(0.8f).aspectRatio(1f).background(p.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
-                val art: ImageBitmap? = np.art
-                if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Glyph(Glyphs.music, Color.White, 96.dp)
+            // The art is sized to the screen's height, so the buttons always fit above the app bar
+            val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+            val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            val artDp = minOf(screenW * 0.8f, (screenH - 470).toFloat()).coerceAtLeast(96f)
+            if (state.playerArt) {
+                Box(Modifier.size(artDp.dp).background(p.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
+                    val art: ImageBitmap? = np.art
+                    if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Glyph(Glyphs.music, Color.White, (artDp * 0.35f).dp)
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                BasicText(np.title, style = textStyle(28, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (np.artist.isNotBlank()) Muted(np.artist, 18)
+                BasicText(np.title, style = textStyle(if (state.playerArt) 24 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (np.artist.isNotBlank()) BasicText(np.artist, style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             pos?.let { (at, length) ->
                 if (length > 0) {

@@ -172,8 +172,8 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         if (sensorOn || !hasStepPermission()) return
         val sm = context.getSystemService(SensorManager::class.java) ?: return
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
-        // Batched: the sensor hub reports every 10 s at most instead of waking the phone for each step
-        sensorOn = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 10_000_000)
+        // Batched: the sensor hub reports every 30 s at most instead of waking the phone for each step
+        sensorOn = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 30_000_000)
     }
 
     private fun stopSteps() {
@@ -182,7 +182,9 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         sensorOn = false
         // Saved here, not on every step (writing prefs per sensor event makes a launcher lag)
         stepPrefs.edit().putString("day", stepDay).putLong("base", stepBase).putLong("last", stepLast)
-            .putString("history", historyJson(stepHistory)).apply()
+            .putString("history", historyJson(stepHistory))
+            .putString("hour_day", hourDay).putString("hours", hourSteps.joinToString(","))
+            .putInt("hour_last_steps", hourLastSteps).putLong("hour_last_ms", hourLastMs).apply()
     }
 
     /** Steps per day for the steps app: earlier days plus today. */
@@ -239,8 +241,66 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             stepBase -= stepLast
         }
         stepLast = counter
-        stepsToday = (counter - stepBase).coerceAtLeast(0L).toInt()
+        val today2 = (counter - stepBase).coerceAtLeast(0L).toInt()
+        trackHours(today2, today)
+        stepsToday = today2
     }
+
+    // Today's steps by hour. The counter only gives a running total, so the steps of each reading go
+    // to the current hour while the launcher is open, and are shared over the hours in between when
+    // it was away (the counter is only read while Win Launcher is on screen, to save battery).
+    private var hourDay = stepPrefs.getString("hour_day", "") ?: ""
+    private var hourSteps: IntArray = stepPrefs.getString("hours", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+        ?.takeIf { it.size == 24 }?.toIntArray() ?: IntArray(24)
+    private var hourLastSteps = stepPrefs.getInt("hour_last_steps", -1)
+    private var hourLastMs = stepPrefs.getLong("hour_last_ms", 0L)
+    /** Bumped when [stepsByHour] changes, for the steps app's chart. */
+    var hoursVersion by mutableStateOf(0)
+        private set
+
+    private fun trackHours(steps: Int, day: String) {
+        val now = System.currentTimeMillis()
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        if (hourDay != day) {
+            // A new day: what was walked so far happened since midnight (on the first run: from now on)
+            val fromMidnight = hourDay.isNotEmpty()
+            hourDay = day
+            hourSteps = IntArray(24)
+            hourLastSteps = if (fromMidnight) 0 else steps
+            hourLastMs = if (fromMidnight) dayStart else now
+        }
+        val delta = steps - hourLastSteps
+        if (hourLastSteps < 0 || delta < 0) { hourLastSteps = steps; hourLastMs = now; return }
+        if (delta > 0) {
+            val from = maxOf(hourLastMs, dayStart).coerceAtMost(now)
+            val nowHour = ((now - dayStart) / 3_600_000L).toInt().coerceIn(0, 23)
+            if (now - from < 90_000L) hourSteps[nowHour] += delta
+            else {
+                val span = (now - from).toDouble()
+                var given = 0
+                val firstHour = ((from - dayStart) / 3_600_000L).toInt().coerceIn(0, 23)
+                for (h in firstHour..nowHour) {
+                    val hStart = dayStart + h * 3_600_000L
+                    val overlap = minOf(now, hStart + 3_600_000L) - maxOf(from, hStart)
+                    if (overlap <= 0) continue
+                    val part = if (h == nowHour) delta - given else (delta * (overlap / span)).toInt()
+                    hourSteps[h] += part
+                    given += part
+                }
+            }
+            hoursVersion++
+        }
+        hourLastSteps = steps
+        hourLastMs = now
+    }
+
+    /** Today's steps per hour, 24 values from midnight. */
+    fun stepsByHour(): IntArray = if (hourDay == LocalDate.now().toString()) hourSteps.copyOf() else IntArray(24)
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
@@ -398,12 +458,25 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         runCatching { if (next) c.transportControls.skipToNext() else c.transportControls.skipToPrevious() }
     }
 
+    /**
+     * True while the battery app is open: only then do voltage and temperature changes matter. The
+     * battery broadcast comes every few seconds for those alone, and each new value redrew all of Start.
+     */
+    var batteryDetail = false
+
     private fun readBattery(i: Intent) {
         val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val temp = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f
         if (level < 0) return
+        val old = battery
+        val pct = level * 100 / scale
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        if (!batteryDetail && old != null && old.level == pct && old.charging == charging && old.plugged == plugged &&
+            old.full == (status == BatteryManager.BATTERY_STATUS_FULL)
+        ) return
         battery = BatteryInfo(
             level = level * 100 / scale,
             charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,

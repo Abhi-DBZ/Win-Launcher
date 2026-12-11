@@ -61,6 +61,10 @@ fun permissionsOf(
             add(Perm("Physical activity", "The steps tile reads the phone's step counter.", live.hasStepPermission(), Manifest.permission.ACTIVITY_RECOGNITION, ask(Manifest.permission.ACTIVITY_RECOGNITION)))
         }
         add(Perm("Contacts", "Photos of the people on the people tile.", repo.hasContactsPermission(), Manifest.permission.READ_CONTACTS, ask(Manifest.permission.READ_CONTACTS)))
+        add(Perm("Phone calls", "A tap on call (contact tiles, the phone app) calls at once instead of only filling in the number.",
+            context.checkSelfPermission(Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED,
+            Manifest.permission.CALL_PHONE, ask(Manifest.permission.CALL_PHONE)))
+        add(Perm("Call history", "Your recent calls in the phone app.", repo.hasCallLogPermission(), Manifest.permission.READ_CALL_LOG, ask(Manifest.permission.READ_CALL_LOG)))
         if (Build.VERSION.SDK_INT >= 33) {
             add(Perm("Notifications", "The \"time's up\" alert of the timer.", TimerAlarm.canNotify(context), Manifest.permission.POST_NOTIFICATIONS, ask(Manifest.permission.POST_NOTIFICATIONS)))
         }

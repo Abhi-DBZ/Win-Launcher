@@ -84,7 +84,10 @@ fun builtInName(key: String): String? = when (key) {
 }
 
 /** Icon sizes offered on the edit page; 1.0 is stored as "no change". */
-private val IconSizes = listOf("Small" to 0.8f, "Normal" to 1f, "Large" to 1.2f, "Larger" to 1.4f)
+private val IconSizes = listOf(
+    "Tiny (60%)" to 0.6f, "Small (80%)" to 0.8f, "Normal" to 1f, "Large (120%)" to 1.2f, "Larger (140%)" to 1.4f,
+    "Big (160%)" to 1.6f, "Bigger (180%)" to 1.8f, "Huge (200%)" to 2f, "Huger (225%)" to 2.25f, "Largest (250%)" to 2.5f
+)
 
 private val LabelColours: List<Pair<String, Int>> =
     listOf("White" to 0xFFFFFFFF.toInt(), "Black" to 0xFF000000.toInt()) + Accents
@@ -214,7 +217,7 @@ fun EditAppScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Icon size", IconSizes.firstOrNull { it.second == scale }?.first)
-                ChipRow(IconSizes, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
+                ListPicker(IconSizes, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
                     state.editCustom(key) { it.copy(iconScale = v.takeIf { s -> s != 1f }) }
                 }
                 Hint("On Start, and at the top of the open folder.")

@@ -216,6 +216,18 @@ data class TileModel(
 /** Time between two live tile flips. Longer means fewer frames drawn, so less battery. */
 private const val FLIP_EVERY_MS = 7000L
 
+/**
+ * When the screen was last touched. Live tiles and the photos tile rest after [IDLE_MS] without a touch
+ * (Start left on screen while reading something else, for one), and go on at the next touch.
+ */
+object Idle {
+    @Volatile private var last = System.currentTimeMillis()
+    fun touched() { last = System.currentTimeMillis() }
+    fun resting(): Boolean = System.currentTimeMillis() - last > IDLE_MS
+}
+
+private const val IDLE_MS = 90_000L
+
 /** Battery saver is on, or the battery is under 15% and not charging. Cheap: no broadcast is registered. */
 internal fun lowPower(context: android.content.Context): Boolean = runCatching {
     val pm = context.getSystemService(android.os.PowerManager::class.java)
@@ -285,7 +297,7 @@ fun StartScreen(
             delay(FLIP_EVERY_MS)
             if (state.phase != Phase.Idle || state.editingId != null) continue
             // Battery saver on, or under 15% and not charging: the tiles stay still
-            if (lowPower(context)) continue
+            if (lowPower(context) || Idle.resting()) continue
             val ids = flippableNow.value
             if (ids.isEmpty()) continue
             val id = ids.filter { it != last || ids.size == 1 }.random()
@@ -677,18 +689,18 @@ private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick:
                 modifier = Modifier.plainClick("Done choosing the size", onDone).padding(horizontal = 8.dp, vertical = 10.dp)
             )
         }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            TileSize.picker.filter { it.w <= cols }.forEach { size ->
+        // Equal columns across the whole width (5 a row), not packed to the left
+        val sizes = TileSize.picker.filter { it.w <= cols }
+        Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          sizes.chunked(5).forEach { rowSizes ->
+           Row(Modifier.fillMaxWidth()) {
+            rowSizes.forEach { size ->
                 val on = size == current
                 val fill = if (on) p.accent else p.fg.copy(alpha = 0.7f)
                 val faint = p.fg.copy(alpha = 0.12f)
                 Column(
                     Modifier
-                        .width(62.dp)
+                        .weight(1f)
                         .plainClick("Size ${size.label}" + if (on) ", current" else "") { onPick(size) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -709,6 +721,9 @@ private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick:
                     BasicText(size.label, style = textStyle(13, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accent else p.fg))
                 }
             }
+            repeat(5 - rowSizes.size) { Spacer(Modifier.weight(1f)) }
+           }
+          }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
@@ -815,11 +830,11 @@ private fun TileView(
     val rootPos = remember { mutableStateOf(Offset.Zero) }
     val white = state.whiteIcons
     val pack = state.iconPack
-    val icon by produceState<ImageBitmap?>(null, m.tile.key, m.app?.key, white, pack, m.iconSpec) {
+    val icon by produceState<ImageBitmap?>(null, m.tile.key, m.app?.key, white, pack, m.iconSpec, m.iconScale > 1.25f) {
         val sc = parseShortcut(m.tile.key)
         value = when {
             sc != null && m.app != null && m.iconSpec == null -> repo.shortcutIcon(m.app, sc.id) ?: repo.icon(m.app, white, 160, pack)
-            m.app != null -> repo.icon(m.app, white, 160, pack, m.iconSpec)
+            m.app != null -> repo.icon(m.app, white, if (m.iconScale > 1.25f) 288 else 160, pack, m.iconSpec)
             m.iconSpec != null -> repo.specIcon(m.iconSpec)
             else -> null
         }
@@ -946,6 +961,8 @@ private fun TileView(
                     val face = when {
                         // A small music tile keeps its play/pause ring
                         small && (front is Face.Folder || front is Face.People || front is Face.Music || front is Face.Contact) -> front
+                        // Battery, steps, notes, weather...: their value, laid out to fit (see CompactText)
+                        small && front is Face.Text && (front.big != null || front.lines.isNotEmpty()) -> front
                         small -> Face.Iconic((front as? Face.Iconic)?.count ?: 0)
                         showBack -> m.back!!
                         else -> front
@@ -1014,6 +1031,7 @@ private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.
         delay(1500L + (seed % 5) * 700L)
         while (true) {
             delay(PHOTO_EVERY_MS)
+            if (Idle.resting()) continue
             index = (index + 1) % photos.size
         }
     }
@@ -1396,14 +1414,19 @@ private fun FaceView(
     val ink = m.textColor
     // Photo and Wallpaper looks: how much of the accent colour lies over the picture (Settings)
     val tint = state.tileTint / 100f
+    val picture = state.background == com.winlauncher.app.data.Background.Wallpaper
+    // A coloured tile over a picture keeps at least some of its colour, so it can still be told apart
+    val tintColour = m.tileColor ?: p.accent
+    val ownTint = if (m.tileColor != null) maxOf(tint, 0.35f) else tint
     val bgModifier = if (face is Face.Widget) {
         // A widget brings its own background (a tile colour picked for it still shows behind)
         if (m.tileColor != null) Modifier.background(m.tileColor) else Modifier
-    } else if (m.tileColor != null) {
+    } else if (m.tileColor != null && !(state.seeThroughColours && (picture || photo != null))) {
+        // A tile with its own colour stays solid over a picture, as on Windows Phone 8.1 (Settings can change that)
         Modifier.background(m.tileColor)
     } else if (state.background == com.winlauncher.app.data.Background.Wallpaper) {
         // The wallpaper shows through; a light shade keeps white text readable
-        Modifier.background(Color.Black.copy(alpha = 0.16f * (1f - tint))).background(p.accent.copy(alpha = tint))
+        Modifier.background(Color.Black.copy(alpha = 0.16f * (1f - tint))).background(tintColour.copy(alpha = ownTint))
     } else if (photo != null && screen.width > 0) {
         Modifier.drawBehind {
             // One picture across all of Start: each tile shows its own slice of it
@@ -1417,7 +1440,7 @@ private fun FaceView(
                 dstSize = IntSize(dw, dh)
             )
             drawRect(Color.Black.copy(alpha = 0.18f * (1f - tint)))
-            if (tint > 0f) drawRect(p.accent.copy(alpha = tint))
+            if (ownTint > 0f) drawRect(tintColour.copy(alpha = ownTint))
         }
     } else Modifier.background(p.accent)
 
@@ -1428,7 +1451,7 @@ private fun FaceView(
                 val wide = wDp > hDp * 1.5f
                 // A small tile with a count makes room for the number beside the icon, as on Windows Phone
                 val iconDp = ((if (small) wDp * (if (face.count > 0) 0.38f else 0.46f) else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
-                    .coerceAtMost(min(wDp, hDp) * 0.8f)
+                    .coerceAtMost(min(wDp, hDp) * 0.86f)
                 val iconAlign = when {
                     hasPreview && wide -> Alignment.CenterStart
                     hasPreview -> Alignment.TopCenter
@@ -1476,8 +1499,16 @@ private fun FaceView(
             is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
             is Face.Contact -> PersonSquare(face.person, ink, state, repo, initialsSp = if (small) 18 else 34)
             is Face.Widget -> WidgetFace(face.id, wDp, hDp, ink, editing = state.editingId != null) { state.editingId = m.tile.id }
-            is Face.Music -> MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
-            is Face.Text -> {
+            is Face.Music -> {
+                // Album art behind the song (Win Settings > music), darkened for the text and rings
+                val art = face.art
+                if (state.tileArt && art != null) {
+                    Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                }
+                MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
+            }
+            is Face.Text -> if (small) CompactText(face, m.glyph, wDp, hDp, ink) else {
                 val lineSize = if (hDp > 150f) 14 else 12
                 Column(
                     Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
@@ -1657,6 +1688,54 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: Lau
                     val person = face.people[(r * cols + c) % face.people.size]
                     Box(Modifier.weight(1f).fillMaxSize()) { PersonSquare(person, ink, state, repo) }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * A text tile (battery, steps, notes, weather...) one block wide or high: the value, sized to fit.
+ * 1x1: the value and a word under it. A bar (2x1 and wider): the glyph, then the value and a line.
+ * Tall (1x2 and taller): the glyph above the value.
+ */
+@Composable
+private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vector.ImageVector?, wDp: Float, hDp: Float, ink: Color) {
+    val big = face.big
+    val line = face.lines.firstOrNull()?.text
+    @Composable
+    fun Value(text: String, maxSp: Float) = BasicText(
+        text, style = textStyle(maxSp.roundToInt(), FontWeight.Light, ink), maxLines = 1,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = maxSp.sp, stepSize = 1.sp)
+    )
+    @Composable
+    fun Small(text: String, sp: Int) = BasicText(text, style = textStyle(sp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    when {
+        // A bar: glyph on the left, value and a line beside it
+        wDp >= hDp * 1.6f -> Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (glyph != null) {
+                Glyph(glyph, ink, (hDp * 0.36f).dp)
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                if (big != null) Value(big, min(hDp * 0.38f, 30f))
+                if (line != null) Small(line, if (hDp > 70f) 12 else 10)
+            }
+        }
+        // Tall: glyph on top, value under it
+        hDp >= wDp * 1.6f -> Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            if (glyph != null) Glyph(glyph, ink, (wDp * 0.4f).dp)
+            Spacer(Modifier.height(8.dp))
+            if (big != null) Value(big, min(wDp * 0.3f, 28f))
+            if (line != null) Small(line, 10)
+        }
+        // 1x1: the value, and a word under it when there is room
+        else -> Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            if (big != null) {
+                Value(big, min(wDp * 0.3f, 30f))
+                if (line != null && wDp > 64f) Small(line, 9)
+            } else {
+                if (glyph != null) Glyph(glyph, ink, (wDp * 0.36f).dp)
+                if (line != null && wDp > 64f) { Spacer(Modifier.height(4.dp)); Small(line, 9) }
             }
         }
     }

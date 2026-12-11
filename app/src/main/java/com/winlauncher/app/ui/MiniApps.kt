@@ -74,6 +74,7 @@ fun InnerAppScreen(app: InnerApp, state: LauncherState, repo: com.winlauncher.ap
         InnerApp.Quick -> QuickApp(state, actions, onClose)
         InnerApp.Notes -> NotesApp(state, onClose)
         InnerApp.Calc -> CalculatorApp(state, onClose)
+        InnerApp.Phone -> PhoneApp(state, repo, actions, onClose)
     }
 }
 
@@ -232,6 +233,10 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
 
 @Composable
 private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onClose: () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        live.batteryDetail = true
+        onDispose { live.batteryDetail = false }
+    }
     val p = LocalPalette.current
     val context = LocalContext.current
     val is24 = DateFormat.is24HourFormat(context)
@@ -351,7 +356,28 @@ private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActi
                 ),
                 state.rounded
             )
-            Hint("Tap goal below to change it. Distance and calories are estimates.")
+            // Steps by hour today: which hours you walked most
+            val hours = remember(live.hoursVersion, steps) { live.stepsByHour() }
+            if (hours.any { it > 0 }) {
+                val top = hours.indices.maxByOrNull { hours[it] } ?: 0
+                GroupLabel("today by hour")
+                val most = hours.max().coerceAtLeast(1).toFloat()
+                Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+                    hours.forEachIndexed { h, n ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight((n / most).coerceIn(if (n > 0) 0.04f else 0.01f, 1f))
+                                .background(if (h == top) p.accent else p.accent.copy(alpha = if (n > 0) 0.5f else 0.15f))
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("12a", "6a", "12p", "6p").forEach { BasicText(it, style = textStyle(12, color = p.muted), modifier = Modifier.weight(1f)) }
+                }
+                PageLine("Most steps ${hourLabel(top)} to ${hourLabel(top + 1)}: ${num(hours[top])}", 16, p.muted)
+            }
+            Hint("Tap goal below to change it. Distance and calories are estimates. Hours are filled in while Win Launcher is open; steps from while it was closed are shared over those hours.")
         } else {
             val days = remember(steps) { live.stepDays() }
             val today = LocalDate.now()
@@ -551,5 +577,15 @@ private fun EventRow(e: NextEvent, is24: Boolean, onClick: () -> Unit) {
             val time = if (e.allDay) "All day" else "${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}"
             BasicText(listOf(time, e.location).filter { it.isNotBlank() }.joinToString(" · "), style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+private fun hourLabel(h: Int): String {
+    val x = ((h % 24) + 24) % 24
+    return when {
+        x == 0 -> "12 am"
+        x < 12 -> "$x am"
+        x == 12 -> "12 pm"
+        else -> "${x - 12} pm"
     }
 }

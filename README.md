@@ -106,7 +106,7 @@ does not change picture. The unread count stays.
 or with the screen off, nothing animates and no timer runs. The step counter is read in batches.
 
 ### Small apps behind the tiles
-The weather, battery, steps, calendar, clock, storage, music, notifications, quick settings, notes and calculator tiles open small apps inside Win Launcher, full screen in the Windows Phone
+The weather, battery, steps, calendar, clock, storage, music, notifications, quick settings, notes, calculator and phone tiles open small apps inside Win Launcher, full screen in the Windows Phone
 style: swipe between pivots, with an app bar of round buttons at the bottom. The tiles swing away as one opens and
 swing back when you leave it.
 
@@ -114,7 +114,7 @@ swing back when you leave it.
 |---|---|
 | Weather | now (feels like, humidity, wind, UV, rain chance, sunrise, sunset), hourly (24 h), daily (7 days) |
 | Battery | now (level, charging, time to full), details (temperature, health, voltage, type, cycles, capacity) |
-| Steps | today (against your goal, distance, calories), history (last 7 days and every recorded day) |
+| Steps | today (against your goal, distance, calories, steps by hour), history (last 7 days and every recorded day) |
 | Calendar | agenda (next 30 days), month; tap an event to open it, or add one |
 | Clock | alarms (the next one; new alarm and the full list open your clock app), world (cities you add), timer (rings even with Win Launcher closed), stopwatch (laps) |
 | Music * | now playing (big art, seek bar, previous/play/next), queue (tap a song to jump to it) |
@@ -122,6 +122,7 @@ swing back when you leave it.
 | Quick settings | flashlight (switched directly), Wi-Fi, Bluetooth, mobile data, flight mode, do not disturb, location, battery saver, rotation, brightness, volume |
 | Storage | phone (free and used space, free up space, apps by size, files), memory |
 | Notes | your notes; new, edit, delete; the newest shows on the tile |
+| Phone | keypad (calls at once on the phone's own call screen), history (recent calls; tap to call back). Opened by your phone app's tile |
 | Calculator | standard, scientific (deg/rad, sin, cos, tan, ln, log, √, powers, brackets, 1/x, n!, π, e), converter (length, weight, temperature, area, volume, speed, time, data, energy, angle) |
 
 Each one can be turned off in Win Settings > applications. Off, the clock, storage, music and calculator tiles open
@@ -216,6 +217,8 @@ Every release is signed with the same key, so new versions install over the old 
 | Network state | The updater's "download on Wi-Fi" checks that the phone is on Wi-Fi (an unmetered network). |
 | Install apps (used only when you tap Install on the updates page) | Installing a new version of Win Launcher. Android asks you to confirm. |
 | Contacts (optional, asked when you add someone to the people tile) | Only the photos of the people you picked. Names and calling work without it. |
+| Phone calls (optional, asked the first time you call from a tile or the phone app) | A tap on call calls at once. Without it the dialer opens with the number filled in. |
+| Call history (optional, asked when you open the phone app's history) | The list of recent calls in the phone app. Read only while that page is open. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 
 Win Launcher collects nothing and has no analytics. The only thing that ever leaves the phone is the place for

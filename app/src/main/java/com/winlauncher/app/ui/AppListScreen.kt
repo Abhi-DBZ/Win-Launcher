@@ -369,7 +369,7 @@ fun AppListScreen(
                 item(key = "end") { if (!selecting) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
             }
             // The letter square on the right edge while scrolling; hold and drag it to run through the list
-            if (q.isEmpty() && groups.size > 1) LetterScroller(listState, headerIndex, state.rounded)
+            if (q.isEmpty() && groups.size > 1 && menuFor == null) LetterScroller(listState, headerIndex, state.rounded)
             }
             // Select mode's app bar: pin everything ticked, or stop
             AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {

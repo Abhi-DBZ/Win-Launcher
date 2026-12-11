@@ -201,3 +201,38 @@ fun FoldText(text: String, lines: Int = 6) {
     Hint(if (open) text else text.lines().take(lines).joinToString("\n").take(lines * 60).trimEnd() + "...")
     MoreToggle(open, if (open) "less" else "more") { open = !open }
 }
+
+/**
+ * A Windows Phone list picker: shows the chosen option in a box; tapped, it opens in place into the
+ * whole list, and picking one closes it again.
+ */
+@Composable
+fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean, onPick: (T) -> Unit) {
+    val p = LocalPalette.current
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val current = options.firstOrNull { it.second == selected }?.first ?: ""
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(2.dp, if (open) p.accent else p.outline, shapeOf(rounded))
+    ) {
+        if (!open) {
+            Row(
+                Modifier.fillMaxWidth().plainClick("$current, tap to change") { open = true }.padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicText(current, style = textStyle(16, color = p.fg), modifier = Modifier.weight(1f))
+                BasicText("\u25BE", style = textStyle(16, color = p.fg))
+            }
+        } else {
+            options.forEach { (label, value) ->
+                val on = value == selected
+                BasicText(
+                    label,
+                    style = textStyle(16, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accent else p.fg),
+                    modifier = Modifier.fillMaxWidth().plainClick(label) { onPick(value); open = false }.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
+        }
+    }
+}

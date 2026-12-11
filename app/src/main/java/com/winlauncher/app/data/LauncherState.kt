@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 enum class Phase { Idle, Out, In }
 
 /** The launcher's own small apps behind its tiles. */
-enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc }
+enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc, Phone }
 
 /**
  * Everything the screens read. Settings write through to [Prefs] when set;
@@ -217,6 +217,21 @@ class LauncherState(private val prefs: Prefs) {
         recents = next
         prefs.recents = next
     }
+
+    private val _playerArt = mutableStateOf(prefs.playerArt)
+    var playerArt: Boolean
+        get() = _playerArt.value
+        set(v) { _playerArt.value = v; prefs.playerArt = v }
+
+    private val _tileArt = mutableStateOf(prefs.tileArt)
+    var tileArt: Boolean
+        get() = _tileArt.value
+        set(v) { _tileArt.value = v; prefs.tileArt = v }
+
+    private val _seeThroughColours = mutableStateOf(prefs.seeThroughColours)
+    var seeThroughColours: Boolean
+        get() = _seeThroughColours.value
+        set(v) { _seeThroughColours.value = v; prefs.seeThroughColours = v }
 
     private val _showRecents = mutableStateOf(prefs.showRecents)
     var showRecents: Boolean

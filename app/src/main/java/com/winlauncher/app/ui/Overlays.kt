@@ -391,16 +391,14 @@ fun UndoBar(state: LauncherState) {
 @Composable
 fun ContactMenu(person: Person, state: LauncherState, repo: AppRepository, actions: LauncherActions) {
     val number by produceState<String?>(null, person.lookup) { value = repo.contactNumber(person.lookup) }
+    val whatsApp by produceState<android.content.Intent?>(null, number) { value = number?.let { repo.whatsAppIntent(person.lookup, it) } }
     val close = { state.contactMenu = null }
     BackHandler { close() }
     val items = buildList<Pair<String, () -> Unit>> {
         number?.let { n ->
-            add("call" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(n)))); close() })
+            add("call" to { actions.callNumber(n); close() })
             add("message" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(n)))); close() })
-            if (repo.isInstalled("com.whatsapp")) {
-                val digits = n.filter { it.isDigit() }
-                add("whatsapp" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$digits"))); close() })
-            }
+            whatsApp?.let { wa -> add("whatsapp" to { actions.startIntent(wa); close() }) }
         }
         add("contact card" to { actions.openPerson(person); close() })
         if (number == null && !repo.hasContactsPermission()) {

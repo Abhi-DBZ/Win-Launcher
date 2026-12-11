@@ -74,6 +74,9 @@ class AppRepository(private val context: Context) {
         private set
     var calendarPackage: String? = null
         private set
+    /** The phone's default dialer, whose tile opens the launcher's own phone app. */
+    var dialerPackage: String? = null
+        private set
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = refresh()
@@ -121,6 +124,7 @@ class AppRepository(private val context: Context) {
             packs.clear()
             clockPackage = defaultPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             calendarPackage = defaultPackage(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
+            dialerPackage = defaultPackage(Intent(Intent.ACTION_DIAL))
             _apps.value = list
         }
     }
@@ -336,6 +340,70 @@ class AppRepository(private val context: Context) {
 
     fun isInstalled(pkg: String): Boolean = _apps.value.any { it.packageName == pkg }
 
+    /**
+     * Opens this person's WhatsApp chat itself, not just the app: WhatsApp's own row in the contact when
+     * it has one, else its chat link with the number in international form (a local number without the
+     * country code only opens WhatsApp's home page). Null if neither WhatsApp is installed.
+     */
+    suspend fun whatsAppIntent(lookup: String, number: String): Intent? = withContext(Dispatchers.IO) {
+        val pkg = listOf("com.whatsapp", "com.whatsapp.w4b").firstOrNull { isInstalled(it) } ?: return@withContext null
+        val mime = if (pkg == "com.whatsapp") "vnd.android.cursor.item/vnd.com.whatsapp.profile" else "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile"
+        if (hasContactsPermission()) {
+            val row = runCatching {
+                val cr = context.contentResolver
+                val id = ContactsContract.Contacts.lookupContact(cr, Uri.parse(lookup))?.lastPathSegment
+                id?.let {
+                    cr.query(
+                        ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID),
+                        "${ContactsContract.Data.CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?", arrayOf(it, mime), null
+                    )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+                }
+            }.getOrNull()
+            if (row != null) {
+                return@withContext Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row), mime)
+                    .setPackage(pkg)
+            }
+        }
+        val digits = internationalDigits(number) ?: return@withContext context.packageManager.getLaunchIntentForPackage(pkg)
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits")).setPackage(pkg)
+    }
+
+    /** [number] as digits with the country code in front (the SIM's or network's country), or null. */
+    private fun internationalDigits(number: String): String? {
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        val iso = listOfNotNull(tm?.networkCountryIso, tm?.simCountryIso, java.util.Locale.getDefault().country)
+            .firstOrNull { it.isNotBlank() }?.uppercase(java.util.Locale.ROOT)
+        val e164 = iso?.let { runCatching { android.telephony.PhoneNumberUtils.formatNumberToE164(number, it) }.getOrNull() }
+        val digits = (e164 ?: number).filter { it.isDigit() }
+        return digits.takeIf { it.length >= 7 }
+    }
+
+    fun hasCallLogPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+
+    /** The newest calls (60 at most), for the phone app's history; empty without call-log access. */
+    suspend fun recentCalls(): List<CallEntry> = withContext(Dispatchers.IO) {
+        if (!hasCallLogPermission()) return@withContext emptyList()
+        runCatching {
+            val cols = arrayOf(
+                android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.CACHED_NAME,
+                android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION
+            )
+            val out = ArrayList<CallEntry>()
+            context.contentResolver.query(
+                android.provider.CallLog.Calls.CONTENT_URI, cols, null, null, "${android.provider.CallLog.Calls.DATE} DESC"
+            )?.use { c ->
+                while (c.moveToNext() && out.size < 60) {
+                    val num = c.getString(0)?.trim().orEmpty()
+                    if (num.isEmpty()) continue
+                    out.add(CallEntry(num, c.getString(1)?.trim()?.ifEmpty { null }, c.getInt(2), c.getLong(3), c.getLong(4)))
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
     /** Contacts whose name matches [q] (6 at most), for the app list's search; empty without contacts access. */
     suspend fun searchContacts(q: String): List<com.winlauncher.app.data.Person> = withContext(Dispatchers.IO) {
         if (q.isBlank() || !hasContactsPermission()) return@withContext emptyList()
@@ -400,3 +468,6 @@ class AppRepository(private val context: Context) {
         return keys.map { (k, s) -> Tile(id++, k, s) }
     }
 }
+
+/** One call in the phone's call log: [type] is a CallLog.Calls type (incoming, outgoing, missed...). */
+data class CallEntry(val number: String, val name: String?, val type: Int, val time: Long, val seconds: Long)

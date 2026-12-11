@@ -138,6 +138,7 @@ fun WinSettingsScreen(
                 MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
                 MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
                 MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
+                MetroItem("phone", if (state.isOn(InnerApp.Phone)) "keypad and recent calls" else "off · tile opens your phone app") { page = "phone" }
             }
         }
         page?.let { name ->
@@ -211,6 +212,8 @@ internal fun SettingsPageContent(
                 "The music tile shows the song playing with its controls; tapping it opens a player page with big art, a seek bar and the queue.",
                 "The music tile still shows the song and its controls; tapping it opens the app that is playing."
             )
+            SwitchRow("Album art in the player", "The song's picture on the now playing page. Off leaves more room for the song and buttons.", state.playerArt, state.rounded) { state.playerArt = it }
+            SwitchRow("Album art on the tile", "The song's picture fills the music tile, darkened so the song and buttons stay readable.", state.tileArt, state.rounded) { state.tileArt = it }
             if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to see and control the music playing.", actions::openNotificationAccess)
         }
         "notifications" -> {
@@ -241,6 +244,7 @@ internal fun SettingsPageContent(
             "The calculator tile opens a calculator here in Win Launcher: standard, scientific, and a converter for length, weight, temperature and more.",
             "The calculator tile opens your phone's calculator app."
         )
+        "phone" -> PhonePage(state, repo, actions)
     }
 }
 
@@ -257,7 +261,7 @@ internal fun tileSettingsPage(key: String, repo: AppRepository): String? = when 
     STORAGE_TILE -> "storage"
     NOTES_TILE -> "notes"
     CALC_TILE -> "calculator"
-    else -> if (repo.calendarPackage != null && key.substringBefore('/') == repo.calendarPackage) "calendar" else null
+    else -> if (repo.dialerPackage != null && key.substringBefore('/') == repo.dialerPackage) "phone" else if (repo.calendarPackage != null && key.substringBefore('/') == repo.calendarPackage) "calendar" else null
 }
 
 @Composable
@@ -293,6 +297,11 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
         if (state.background == Background.Photo || state.background == Background.Wallpaper) {
             SectionTitle("Tile colour", if (state.tileTint == 0) "clear" else if (state.tileTint == 100) "solid" else "${state.tileTint}%")
             MetroSlider(state.tileTint / 100f, steps = 20) { state.tileTint = (it * 100).roundToInt() }
+            SwitchRow(
+                "Picture through coloured tiles too",
+                "Off: a tile you gave its own colour stays solid, as on Windows Phone 8.1. On: it shows the picture too, tinted with its colour.",
+                state.seeThroughColours, state.rounded
+            ) { state.seeThroughColours = it }
             Hint("How much of your accent colour covers each tile. Clear shows the whole picture; solid hides it.")
         }
     }
@@ -347,6 +356,31 @@ private fun SmallAppPage(state: LauncherState, app: InnerApp, tileKey: String, s
     if (on || app in TILE_STAYS_WHEN_OFF) {
         if (state.isPinned(tileKey)) ActionRow("Tile is on Start", "Tap to take it off Start.") { state.unpinKey(tileKey) }
         else ActionRow("Add the tile to Start", "It goes at the end of Start. Hold it to move or resize it.") { state.pin(tileKey, size) }
+    }
+}
+
+@Composable
+private fun PhonePage(state: LauncherState, repo: AppRepository, actions: LauncherActions) {
+    val on = state.isOn(InnerApp.Phone)
+    SwitchRow(
+        "Phone app",
+        if (on) "Your phone app's tile opens a keypad and your recent calls here in Win Launcher. Calls go straight through, on the phone's own call screen."
+        else "Your phone app's tile opens your phone app.",
+        on, state.rounded
+    ) { state.setOn(InnerApp.Phone, it) }
+    if (on) {
+        @Suppress("UNUSED_VARIABLE") val tick = state.resumeSignal
+        if (repo.dialerPackage == null) ActionRow("No default phone app", "Pick one in Android's default apps; its tile then opens this.") {
+            actions.startIntent(android.content.Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+        if (!repo.hasCallLogPermission()) ActionRow("Allow call history", "Needed for the list of recent calls.") {
+            actions.requestPermission(Manifest.permission.READ_CALL_LOG)
+        }
+        val canCall = androidx.core.content.ContextCompat.checkSelfPermission(androidx.compose.ui.platform.LocalContext.current, Manifest.permission.CALL_PHONE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!canCall) ActionRow("Allow calls", "So a tap calls at once; without it the dialer opens with the number filled in.") {
+            actions.requestPermission(Manifest.permission.CALL_PHONE)
+        }
     }
 }
 

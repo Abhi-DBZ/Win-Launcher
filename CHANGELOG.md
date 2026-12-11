@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.9.1
+
+- **Phone app**: your phone app's tile opens a keypad and your recent calls (history) inside Win Launcher. Tap
+  call or a recent call and it calls at once; the phone's own call screen takes over. Typing a number shows a
+  matching recent caller. Turn it off in Win Settings > applications > phone.
+- **Contact tiles call at once**: call no longer stops at the dialer with the number filled in (it asks for the
+  call permission the first time). WhatsApp opens that person's chat, not just the app.
+- **Music**: switches for album art in the player and on the music tile. Without art the player has room for
+  long titles, and the buttons at the bottom are never pushed off the screen.
+- **Bigger icons**: icon size is a drop-down list with ten sizes, from 60% up to 250%.
+- **Small tiles show their information**: battery, steps, notes and the other information tiles show their
+  value at 1x1, 2x1 and the other small sizes, not just the icon.
+- **Steps by hour**: the steps app shows today's steps hour by hour, and your busiest hour.
+- **Tile size picker** fills the width instead of sitting on the left.
+- **Wallpaper look fixed**: it showed only black.
+- **Picture through coloured tiles too**: in the Photo and Wallpaper looks, tiles with their own colour stay solid,
+  as on Windows Phone 8.1. A new switch lets them show the picture too.
+- **Lock hidden apps** can be turned on again (it said "Could not ask for the screen lock").
+- **App list**: the letter square no longer appears over an app's menu while you scroll.
+- **Battery**: live tiles and photo changes rest after 90 seconds without a touch, battery updates that change
+  nothing no longer redraw Start, and the step counter reports less often.
+
 ## v0.9.0
 
 - **Widgets as tiles**: Win Settings > add a tile > widget opens the phone's widget list. The widget goes on Start

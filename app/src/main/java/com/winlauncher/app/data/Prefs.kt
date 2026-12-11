@@ -180,6 +180,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("lock_hidden", false)
         set(v) = sp.edit().putBoolean("lock_hidden", v).apply()
 
+    /** Album art on the music player page and on the music tile. */
+    var playerArt: Boolean
+        get() = sp.getBoolean("player_art", true)
+        set(v) = sp.edit().putBoolean("player_art", v).apply()
+
+    var tileArt: Boolean
+        get() = sp.getBoolean("tile_art", false)
+        set(v) = sp.edit().putBoolean("tile_art", v).apply()
+
+    /** Photo and Wallpaper looks: tiles with their own colour show the picture too (tinted with it). */
+    var seeThroughColours: Boolean
+        get() = sp.getBoolean("see_through_colours", false)
+        set(v) = sp.edit().putBoolean("see_through_colours", v).apply()
+
     var showRecents: Boolean
         get() = sp.getBoolean("show_recents", true)
         set(v) = sp.edit().putBoolean("show_recents", v).apply()

@@ -84,6 +84,8 @@ interface LauncherActions {
     /** Asks for the phone's fingerprint, face or PIN (none set: at once), then runs [onOk]. */
     fun unlockHidden(onOk: () -> Unit)
     fun startIntent(intent: android.content.Intent): Boolean
+    /** Calls [number] at once (asks for the call permission the first time; no permission: the dialer with it filled in). */
+    fun callNumber(number: String)
     fun openCalendarApp()
     /** Speech to text; the words land in the app list's search. */
     fun voiceSearch()

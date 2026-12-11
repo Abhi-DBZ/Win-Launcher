@@ -4,6 +4,8 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowShowWallpaper">false</item>
+        <!-- Always on: some phones only show the wallpaper when the window starts with it. The black
+             window background covers it in the Dark, Light and Photo looks. -->
+        <item name="android:windowShowWallpaper">true</item>
     </style>
 </resources>

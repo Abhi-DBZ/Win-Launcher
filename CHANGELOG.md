@@ -2,7 +2,8 @@
 
 ## v0.9.4
 
-- **Folder tiles**: the apps' outlined boxes are back to their full size (0.9.3 made them too small).
+- **Folder tiles show more apps**: six on a medium folder (three across, two down), twelve on a wide one and
+  twelve on a large one, each in its outlined box (back to full size; 0.9.3 made them too small).
 
 ## v0.9.3
 

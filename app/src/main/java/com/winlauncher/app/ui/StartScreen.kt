@@ -1668,7 +1668,13 @@ private fun mosaicGrid(size: TileSize): Pair<Int, Int> = when (size.look) {
 
 @Composable
 private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: Color, state: LauncherState, repo: AppRepository) {
-    val (cols, rows) = mosaicGrid(size)
+    // Six apps on a medium folder (three across, two down), more on wide and large ones
+    val (cols, rows) = when {
+        small -> 2 to 2
+        size.look == TileSize.Wide -> 6 to 2
+        size.look == TileSize.Large -> 4 to 3
+        else -> 3 to 2
+    }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = if (small) 6.dp else 24.dp)

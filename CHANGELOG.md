@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.13
+
+- **No black pause before the swing-in**: going home by gesture, the tiles now swing in as your finger
+  lifts, instead of waiting about a second on a black screen.
+
 ## v0.9.12
 
 - **The swing-in now shows when you swipe home**: Android brings Start back as soon as the swipe begins,

@@ -142,6 +142,12 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     // Home pressed while already home: close everything and go to the top of Start
     LaunchedEffect(state.homeSignal) {
         if (state.homeSignal == 0) return@LaunchedEffect
+        // Back from an app by the home gesture: it arrives as the finger lifts, while the phone's own close
+        // animation still plays, well before the focus (on ColorOS ~1 s later, a black gap). Swing in now.
+        if (state.returnPending) {
+            state.returnPending = false
+            scope.launch { swingIn(state) }
+        }
         state.settingsOpen = false
         state.editKey = null
         state.editingId = null
@@ -156,8 +162,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         } else if (pager.currentPage != 0) pager.scrollToPage(0)
     }
 
-    // Back from an app: the tiles swing back in once Start is really in front (it has the focus). A home
-    // swipe resumes Start while the app still covers it, so swinging on resume played unseen.
+    // Back from an app by back (no home intent): the tiles swing back in once Start is really in front (it has
+    // the focus). A home swipe resumes Start while the app still covers it, so swinging on resume played unseen.
     LaunchedEffect(state.focusSignal) {
         if (!state.returnPending) return@LaunchedEffect
         state.returnPending = false

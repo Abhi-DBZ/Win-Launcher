@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.5
+
+- **Folder tiles keep each app's colour**: an app you gave its own tile colour shows in that colour on the
+  folder tile too, as it does in the open folder. Apps on the accent colour stay as outlined boxes.
+
 ## v0.9.4
 
 - **Folder tiles show more apps as they grow**: one app per block of the tile, so 2x2 shows four, 2x3 six,

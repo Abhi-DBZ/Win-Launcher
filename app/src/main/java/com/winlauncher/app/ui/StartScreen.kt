@@ -1686,11 +1686,14 @@ private fun FolderFace(face: Face.Folder, size: TileSize, small: Boolean, ink: C
                         val app = face.apps.getOrNull(r * cols + c)
                         BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(2.dp), contentAlignment = Alignment.Center) {
                             if (app != null) {
-                                // Each app in a little box of its own: an outline only, no fill
+                                // Each app in a little box of its own: an outline only, filled with the
+                                // app's own tile colour when it has one (as its tile in the open folder)
                                 val side = min(maxWidth.value, maxHeight.value).dp
+                                val own = state.customs[app.key]?.tileColor?.let { Color(it) }
                                 Box(
                                     Modifier
                                         .size(side)
+                                        .then(if (own != null) Modifier.background(own, shapeOf(state.rounded, 3)) else Modifier)
                                         .border(1.dp, ink.copy(alpha = 0.55f), shapeOf(state.rounded, 3)),
                                     contentAlignment = Alignment.Center
                                 ) {

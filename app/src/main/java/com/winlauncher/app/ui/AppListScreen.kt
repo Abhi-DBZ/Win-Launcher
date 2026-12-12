@@ -52,6 +52,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.composed
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
@@ -266,7 +271,7 @@ fun AppListScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
             ) {
                 if (selecting) {
-                    item(key = "selecting") {
+                    swingItem(state, key = "selecting") {
                         BasicText(
                             if (picked.isEmpty()) "tick the apps to pin to Start" else "${picked.size} selected",
                             style = textStyle(15, FontWeight.SemiBold, p.accent),
@@ -275,23 +280,23 @@ fun AppListScreen(
                     }
                 }
                 if (settingsShown) {
-                    item(key = "settings") { SettingsRow(state.rounded, updateReady, onOpenSettings) }
+                    swingItem(state, key = "settings") { SettingsRow(state.rounded, updateReady, onOpenSettings) }
                 }
                 if (recentApps.isNotEmpty()) {
-                    item(key = "recent") { RecentRow(recentApps, repo, state) { onLaunch(it) } }
+                    swingItem(state, key = "recent") { RecentRow(recentApps, repo, state) { onLaunch(it) } }
                 }
                 if (filtered.isEmpty()) {
-                    item(key = "empty") {
+                    swingItem(state, key = "empty") {
                         BasicText("No apps match that search.", style = textStyle(16, color = p.muted), modifier = Modifier.padding(vertical = 8.dp))
                     }
                 }
                 groups.forEach { (letter, list) ->
-                    item(key = "h:$letter") {
+                    swingItem(state, key = "h:$letter") {
                         LetterBox(letter, state.rounded, Modifier.padding(top = 10.dp, bottom = 6.dp)) {
                             focus.clearFocus(); keyboard?.hide(); jumpOpen = true
                         }
                     }
-                    items(list, key = { it.key }) { app ->
+                    swingItems(state, list, key = { it.key }) { app ->
                         AppRow(
                             app = app,
                             name = nameOf(app),
@@ -335,17 +340,17 @@ fun AppListScreen(
                     }
                 }
                 if (contacts.isNotEmpty()) {
-                    item(key = "h:people") { SearchHeader("people") }
+                    swingItem(state, key = "h:people") { SearchHeader("people") }
                     contacts.forEach { person ->
-                        item(key = "c:${person.lookup}") {
+                        swingItem(state, key = "c:${person.lookup}") {
                             SearchRow(person.name, Glyphs.people, state.rounded) { onOpenContact(person) }
                         }
                     }
                 }
                 if (settingHits.isNotEmpty()) {
-                    item(key = "h:settings") { SearchHeader("settings") }
+                    swingItem(state, key = "h:settings") { SearchHeader("settings") }
                     settingHits.forEach { s ->
-                        item(key = "s:${s.name}") {
+                        swingItem(state, key = "s:${s.name}") {
                             SearchRow(s.name, Glyphs.gear, state.rounded) {
                                 if (s.winPage != null) onOpenWinSettings(s.winPage) else s.intent()?.let(onOpenIntent)
                             }
@@ -353,7 +358,7 @@ fun AppListScreen(
                     }
                 }
                 if (q.isNotEmpty()) {
-                    item(key = "web") {
+                    swingItem(state, key = "web") {
                         Row(
                             Modifier.fillMaxWidth().plainClick("Search the web") { onWebSearch(query) }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -816,4 +821,39 @@ private fun BoxScope.LetterScroller(listState: LazyListState, headerIndex: Map<S
             }
         }
     }
+}
+
+// The swing-in on return to All apps: rows turn in from the left edge one after another, top first, as on
+// Windows Phone 8.1. Every list row goes through these, so each one gets the same hinge.
+private const val LIST_ROW_DP = 56f
+private const val LIST_ROW_STEP_MS = 22f
+private const val LIST_IN_MS = 320f
+private const val LIST_MAX_ROWS = 16f
+internal const val LIST_IN_TOTAL_MS = LIST_MAX_ROWS * LIST_ROW_STEP_MS + LIST_IN_MS
+
+private fun LazyListScope.swingItem(state: LauncherState, key: Any, content: @Composable LazyItemScope.() -> Unit) =
+    item(key = key) { val scope = this; Box(Modifier.listSwing(state)) { scope.content() } }
+
+private fun <T : Any> LazyListScope.swingItems(state: LauncherState, list: List<T>, key: (T) -> Any, content: @Composable LazyItemScope.(T) -> Unit) =
+    items(list, key = key) { t -> val scope = this; Box(Modifier.listSwing(state)) { scope.content(t) } }
+
+private fun Modifier.listSwing(state: LauncherState): Modifier = composed {
+    val d = LocalDensity.current.density
+    // Where the row is on screen, kept without state: read only when the layer is drawn
+    val top = remember { floatArrayOf(0f) }
+    this
+        .onPlaced { top[0] = it.positionInRoot().y }
+        .graphicsLayer {
+            if (!state.swingList || state.phase != com.winlauncher.app.data.Phase.In) return@graphicsLayer
+            val delay = (top[0] / d / LIST_ROW_DP).coerceIn(0f, LIST_MAX_ROWS) * LIST_ROW_STEP_MS
+            val local = ((state.turnstile.value - delay) / LIST_IN_MS).coerceIn(0f, 1f)
+            val prog = (1f - local) * (1f - local) * (1f - local)
+            if (prog <= 0f) return@graphicsLayer
+            // Hinge on the screen's left edge (the list has 16 dp of padding)
+            transformOrigin = TransformOrigin(if (size.width > 0f) -16f * d / size.width else 0f, 0.5f)
+            rotationY = -80f * prog
+            cameraDistance = 14f * d
+            // Still waiting to swing: hidden, so no sliver shows at the edge
+            if (prog >= 0.999f) alpha = 0f
+        }
 }

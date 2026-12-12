@@ -326,6 +326,10 @@ class LauncherState(private val prefs: Prefs) {
     var focusSignal by mutableIntStateOf(0)
     /** Bumped when the window's open animation has finished (onEnterAnimationComplete). */
     var enterDoneSignal by mutableIntStateOf(0)
+    /** All apps is the page showing (kept up to date by LauncherRoot). */
+    var onAppsPage = false
+    /** The return swing-in plays on the All apps list, not on Start (Start stays still, off screen). */
+    var swingList by mutableStateOf(false)
     /** The open animation finished since Start last left the screen. */
     var enterDone = false
     /** Length of the swing-in, worked out by Start from the current layout. */

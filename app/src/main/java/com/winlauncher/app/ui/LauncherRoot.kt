@@ -149,6 +149,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         // animation still plays, well before the focus (on ColorOS ~1 s later, a black gap). Swing in now.
         if (state.returnPending) {
             state.returnPending = false
+            // Home always lands on Start, so Start swings in even if the app was opened from All apps
+            state.swingList = false
             scope.launch { swingIn(state) }
         }
         state.settingsOpen = false
@@ -248,6 +250,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         BoxWithConstraints(Modifier.fillMaxSize().background(if (wallpaper) Color.Transparent else palette.bg)) {
             val screen = IntSize(constraints.maxWidth, constraints.maxHeight)
             CompositionLocalProvider(LocalScreenSize provides screen) {
+                SideEffect { state.onAppsPage = pager.currentPage == 1 }
                 HorizontalPager(
                     state = pager,
                     userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.pickFolder == null && !state.peopleOpen,
@@ -389,7 +392,8 @@ private suspend fun swingIn(state: LauncherState) {
         if (state.animations) {
             state.phase = Phase.In
             state.turnstile.snapTo(0f)
-            state.turnstile.animateTo(state.inTotalMs, tween(state.inTotalMs.toInt(), easing = LinearEasing))
+            val total = if (state.swingList) LIST_IN_TOTAL_MS else state.inTotalMs
+            state.turnstile.animateTo(total, tween(total.toInt(), easing = LinearEasing))
         }
     } finally {
         settle(state)
@@ -400,4 +404,5 @@ private suspend fun swingIn(state: LauncherState) {
 private fun settle(state: LauncherState) {
     state.phase = Phase.Idle
     state.launchId = null
+    state.swingList = false
 }

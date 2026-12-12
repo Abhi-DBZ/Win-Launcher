@@ -1106,6 +1106,8 @@ private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.
 /** 0 = in place, 1 = swung away. Read inside graphicsLayer, so only the layer redraws. */
 private fun turnstileProgress(state: LauncherState, delayMs: Float): Float {
     val t = state.turnstile.value
+    // The swing plays on All apps this time: Start stays in place (its tiles' edges showed over the list)
+    if (state.swingList) return 0f
     return when (state.phase) {
         Phase.Idle -> 0f
         Phase.Out -> {

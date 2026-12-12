@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.18
+
+- **All apps swings in too**: going back to the All apps list from an app opened there, the list turns in from
+  the left row by row, as on Windows Phone 8.1. Before, Start swung in out of sight and only thin strips of its
+  tiles showed at the left edge of the list.
+
 ## v0.9.17
 
 - **Smooth straight after updating**: the launcher now ships a speed-up profile for its own code, so Android

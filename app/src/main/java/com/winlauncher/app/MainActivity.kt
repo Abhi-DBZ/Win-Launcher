@@ -349,6 +349,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         if (screenOn && state.animations && state.onboarded && state.innerApp == null && !state.settingsOpen && state.editKey == null) {
             state.returnPending = true
             state.enterDone = false
+            // Left from All apps: that is where back returns, so the list swings in there, not Start
+            state.swingList = state.onAppsPage
             state.phase = com.winlauncher.app.data.Phase.In
             lifecycleScope.launch { state.turnstile.snapTo(0f) }
         }

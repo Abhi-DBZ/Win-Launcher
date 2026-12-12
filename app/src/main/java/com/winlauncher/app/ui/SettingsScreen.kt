@@ -478,7 +478,7 @@ private fun QuickActionsList(state: LauncherState) {
         }
         if (state.quickOrder.isNotEmpty()) BasicText(
             "reset order",
-            style = textStyle(14, FontWeight.SemiBold, p.accent),
+            style = textStyle(14, FontWeight.SemiBold, p.accentText),
             modifier = Modifier.plainClick("Reset the quick tiles' order") { state.quickOrder = emptyList() }.padding(vertical = 10.dp)
         )
     }
@@ -674,7 +674,7 @@ private fun HideRow(app: AppItem, name: String, hidden: Boolean, state: Launcher
         Column(Modifier.weight(1f)) {
             BasicText(name, style = textStyle(20, SemiLight, if (hidden) p.muted else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
             val tags = listOfNotNull(if (hidden) "hidden" else null, if (!app.isMainUser) "work" else null)
-            if (tags.isNotEmpty()) BasicText(tags.joinToString(" · "), style = textStyle(12, FontWeight.SemiBold, if (hidden) p.accent else p.muted))
+            if (tags.isNotEmpty()) BasicText(tags.joinToString(" · "), style = textStyle(12, FontWeight.SemiBold, if (hidden) p.accentText else p.muted))
         }
     }
 }
@@ -759,7 +759,7 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         BasicText(
                             "version $version" + if (version == actions.version) " (yours)" else "",
-                            style = textStyle(20, androidx.compose.ui.text.font.FontWeight.Light, p.accent)
+                            style = textStyle(20, androidx.compose.ui.text.font.FontWeight.Light, p.accentText)
                         )
                         if (notes.isBlank()) Hint("No notes for this version.") else ReleaseNotes(notes, shown = 3)
                     }

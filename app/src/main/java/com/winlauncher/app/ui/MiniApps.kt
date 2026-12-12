@@ -202,7 +202,7 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                         Spacer(Modifier.width(14.dp))
                         BasicText(t(h.tempC), style = textStyle(24, FontWeight.Light, p.fg), modifier = Modifier.width(60.dp))
                         BasicText(WeatherParser.describe(h.code), style = textStyle(15, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (h.rain >= 20) BasicText("${h.rain}%", style = textStyle(15, FontWeight.SemiBold, p.accent))
+                        if (h.rain >= 20) BasicText("${h.rain}%", style = textStyle(15, FontWeight.SemiBold, p.accentText))
                     }
                 }
             }
@@ -212,7 +212,7 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(96.dp)) {
                             BasicText(if (i == 0 && w.week.isNotEmpty()) "today" else d.day.lowercase(), style = textStyle(24, FontWeight.Light, p.fg))
-                            if (d.rain >= 20) BasicText("rain ${d.rain}%", style = textStyle(13, FontWeight.SemiBold, p.accent))
+                            if (d.rain >= 20) BasicText("rain ${d.rain}%", style = textStyle(13, FontWeight.SemiBold, p.accentText))
                         }
                         Glyph(weatherIcon(d.code), p.fg, 28.dp)
                         Spacer(Modifier.width(14.dp))
@@ -488,7 +488,7 @@ private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActi
                         style = textStyle(20, FontWeight.Light, p.fg),
                         modifier = Modifier.weight(1f)
                     )
-                    BasicText(num(n), style = textStyle(20, if (n >= goal) FontWeight.SemiBold else FontWeight.Light, if (n >= goal) p.accent else p.fg))
+                    BasicText(num(n), style = textStyle(20, if (n >= goal) FontWeight.SemiBold else FontWeight.Light, if (n >= goal) p.accentText else p.fg))
                 }
             }
             Hint("Days fill in while Win Launcher is your home app.")
@@ -559,7 +559,7 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
             if (agenda.isEmpty()) Hint("Nothing in the next 30 days.")
             agenda.groupBy { dayOf(it.startMs).let { d -> if (d < today) today else d } }.forEach { (day, events) ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicText(dayName(day), style = textStyle(20, FontWeight.SemiBold, p.accent))
+                    BasicText(dayName(day), style = textStyle(20, FontWeight.SemiBold, p.accentText))
                     events.forEach { e -> EventRow(e, is24) { openEvent(e) } }
                 }
             }
@@ -628,7 +628,7 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                     }
                 }
             }
-            BasicText(dayName(selected), style = textStyle(20, FontWeight.SemiBold, p.accent))
+            BasicText(dayName(selected), style = textStyle(20, FontWeight.SemiBold, p.accentText))
             val dayEvents = monthEvents.filter { e ->
                 val a = dayOf(e.startMs)
                 val b = dayOf((e.endMs - 1).coerceAtLeast(e.startMs))

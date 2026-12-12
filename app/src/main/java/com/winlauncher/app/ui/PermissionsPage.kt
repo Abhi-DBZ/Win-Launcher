@@ -97,7 +97,7 @@ fun PermissionsPage(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BasicText(
             if (missing.isEmpty()) "Everything is allowed." else "${perms.size - missing.size} of ${perms.size} allowed",
-            style = textStyle(16, FontWeight.SemiBold, if (missing.isEmpty()) p.accent else p.fg)
+            style = textStyle(16, FontWeight.SemiBold, if (missing.isEmpty()) p.accentText else p.fg)
         )
         if (missingPopups.isNotEmpty()) {
             MetroButton("allow all", state.rounded) { actions.requestPermissions(missingPopups) }
@@ -131,7 +131,7 @@ private fun PermRow(perm: Perm) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph(Glyphs.check, p.accent, 16.dp)
                 Spacer(Modifier.width(4.dp))
-                BasicText("allowed", style = textStyle(14, FontWeight.SemiBold, p.accent))
+                BasicText("allowed", style = textStyle(14, FontWeight.SemiBold, p.accentText))
             }
         } else {
             BasicText("allow", style = textStyle(14, FontWeight.SemiBold, p.fg), modifier = Modifier.padding(start = 6.dp))

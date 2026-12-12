@@ -218,7 +218,7 @@ fun AppListScreen(
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(
-                Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 16.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = (state.topSpace / 2).dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(40.dp).plainClick("Back to Start", onBackToStart), contentAlignment = Alignment.Center) {
@@ -274,7 +274,7 @@ fun AppListScreen(
                     swingItem(state, key = "selecting") {
                         BasicText(
                             if (picked.isEmpty()) "tick the apps to pin to Start" else "${picked.size} selected",
-                            style = textStyle(15, FontWeight.SemiBold, p.accent),
+                            style = textStyle(15, FontWeight.SemiBold, p.accentText),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
@@ -523,7 +523,7 @@ private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> U
         BasicText("Win Settings", style = textStyle(20, SemiLight, p.fg), maxLines = 1)
         if (updateReady) {
             Spacer(Modifier.width(8.dp))
-            BasicText("update", style = textStyle(12, FontWeight.SemiBold, p.accent))
+            BasicText("update", style = textStyle(12, FontWeight.SemiBold, p.accentText))
         }
     }
 }
@@ -598,7 +598,7 @@ private fun AppRow(
             }
             if (isNew) {
                 Spacer(Modifier.width(8.dp))
-                BasicText("new", style = textStyle(12, FontWeight.SemiBold, p.accent))
+                BasicText("new", style = textStyle(12, FontWeight.SemiBold, p.accentText))
             }
             if (isHidden) {
                 Spacer(Modifier.width(8.dp))
@@ -668,7 +668,7 @@ private fun ShortcutRow(sc: AppShortcut, repo: AppRepository, state: LauncherSta
         }
         BasicText(
             if (pinned) "unpin" else "pin",
-            style = textStyle(15, FontWeight.SemiBold, p.accent),
+            style = textStyle(15, FontWeight.SemiBold, p.accentText),
             modifier = Modifier.plainClick(if (pinned) "Unpin ${sc.label} from Start" else "Pin ${sc.label} to Start", onClick = onPin)
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         )

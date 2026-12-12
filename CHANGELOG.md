@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.21
+
+- **Music, a touch of Xbox Music 8.1**: the song and "by artist" now sit above the album art, the seek bar has the
+  time played on its left and the time left (-m:ss) on its right, and "Up next" shows the next song when the player
+  shares its queue. The pivots, art and round buttons stay as they were.
+- **Compact All apps header**: the gap above the search box follows Start's top space setting (at half), and the gap
+  under it is halved.
+- **Readable accent text**: with a very dark accent on the dark theme (or a very pale one on light), text drawn in the
+  accent, such as settings sub text, is lifted just enough to read. Bright accents, tiles and switches are unchanged.
+
 ## v0.9.20
 
 - **Letter square back on All apps**: the accent square on the right edge is on again by default (drag it to run

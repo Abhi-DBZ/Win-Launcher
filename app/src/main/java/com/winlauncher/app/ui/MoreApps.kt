@@ -449,7 +449,13 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
         if (page == 0) {
             // The page does not scroll: the title, seek bar and buttons are laid out first and the art
             // gets whatever height is left, so the buttons are never pushed under the app bar
+            // From Xbox Music 8.1: the song and "by artist" above the art, the times beside the seek bar
+            // (time left as -m:ss) and the next song under it
+            val next = queue.indexOfFirst { it.id == active }.let { if (it >= 0) queue.getOrNull(it + 1) else null }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
+                BasicText(np.title, style = textStyle(if (state.playerArt) 22 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (np.artist.isNotBlank()) BasicText("by ${np.artist}", style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(12.dp))
                 if (state.playerArt) {
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         val side = androidx.compose.ui.unit.min(maxWidth, maxHeight)
@@ -461,25 +467,28 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                             }
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BasicText(np.title, style = textStyle(if (state.playerArt) 24 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (np.artist.isNotBlank()) BasicText(np.artist, style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                // No art: the song at the top, the controls at the bottom
-                Spacer(if (state.playerArt) Modifier.height(10.dp) else Modifier.weight(1f))
+                } else Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(6.dp))
                 pos?.let { (at, length) ->
                     if (length > 0) {
-                        SeekBar(at, length) { live.seekTo(it); pos = it to length }
-                        Row {
-                            Muted(ClockData.timerText(at - 999L), 14)
-                            Spacer(Modifier.weight(1f))
-                            Muted(ClockData.timerText(length - 999L), 14)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Muted(ClockData.timerText(at - 999L), 13)
+                            Spacer(Modifier.width(10.dp))
+                            Box(Modifier.weight(1f)) { SeekBar(at, length) { live.seekTo(it); pos = it to length } }
+                            Spacer(Modifier.width(10.dp))
+                            Muted("-" + ClockData.timerText((length - at).coerceAtLeast(0L)), 13)
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                if (next != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Muted("Up next:", 14)
+                    BasicText(
+                        next.title.ifBlank { "untitled" } + if (next.subtitle.isNotBlank()) " - ${next.subtitle}" else "",
+                        style = textStyle(15, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(Glyphs.prev, "Previous", 60) { live.skip(next = false) }
                     Spacer(Modifier.width(24.dp))
@@ -494,7 +503,7 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
             queue.forEach { q ->
                 val on = q.id == active
                 Column(Modifier.fillMaxWidth().plainClick(q.title) { live.skipToQueueItem(q.id) }) {
-                    BasicText(q.title.ifBlank { "untitled" }, style = textStyle(20, if (on) FontWeight.Normal else FontWeight.Light, if (on) p.accent else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(q.title.ifBlank { "untitled" }, style = textStyle(20, if (on) FontWeight.Normal else FontWeight.Light, if (on) p.accentText else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (q.subtitle.isNotBlank()) BasicText(q.subtitle, style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -904,7 +913,7 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
         Spacer(Modifier.width(12.dp))
         BasicText(
             "auto",
-            style = textStyle(13, FontWeight.SemiBold, if (auto) p.accent else p.muted),
+            style = textStyle(13, FontWeight.SemiBold, if (auto) p.accentText else p.muted),
             modifier = Modifier.plainClick(if (auto) "Automatic brightness on" else "Automatic brightness off", onAuto).padding(vertical = 6.dp)
         )
     }

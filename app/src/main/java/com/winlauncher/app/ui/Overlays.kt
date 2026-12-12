@@ -184,7 +184,7 @@ fun FolderPicker(
                         if (isNew) BasicText("apps", style = textStyle(14, color = p.muted), modifier = Modifier.weight(1f))
                         BasicText(
                             if (picked.isEmpty()) "tick the apps for this folder" else "${picked.size} in the folder",
-                            style = textStyle(15, FontWeight.SemiBold, p.accent)
+                            style = textStyle(15, FontWeight.SemiBold, p.accentText)
                         )
                     }
                 }
@@ -379,7 +379,7 @@ fun UndoBar(state: LauncherState) {
                     )
                     BasicText(
                         "undo",
-                        style = textStyle(16, FontWeight.SemiBold, p.accent),
+                        style = textStyle(16, FontWeight.SemiBold, p.accentText),
                         modifier = Modifier.plainClick("Undo unpin") { state.undoUnpin() }.padding(horizontal = 20.dp, vertical = 16.dp)
                     )
                 }
@@ -454,7 +454,7 @@ fun UpdateBanner(state: LauncherState, actions: LauncherActions) {
                 }
                 BasicText(
                     if (ready) "Win Launcher ${r.version} is ready to install" else "Win Launcher ${r.version} is here",
-                    style = textStyle(20, color = p.accent)
+                    style = textStyle(20, color = p.accentText)
                 )
                 BasicText(
                     if (ready) "Downloaded. Tap here to see what's new." else "A new version. Tap here to see what's new.",

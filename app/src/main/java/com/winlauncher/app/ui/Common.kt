@@ -216,8 +216,8 @@ private fun SwatchRows(shown: List<Pair<String, Int>>, selected: Int?, rounded: 
 fun MoreToggle(open: Boolean, text: String, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.plainClick(text, onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(text, style = textStyle(15, FontWeight.SemiBold, p.accent))
-        BasicText(if (open) "  \u25B4" else "  \u25BE", style = textStyle(15, FontWeight.SemiBold, p.accent))
+        BasicText(text, style = textStyle(15, FontWeight.SemiBold, p.accentText))
+        BasicText(if (open) "  \u25B4" else "  \u25BE", style = textStyle(15, FontWeight.SemiBold, p.accentText))
     }
 }
 
@@ -273,7 +273,7 @@ fun ReleaseNotes(text: String, shown: Int = 4) {
 private fun NoteBullet(n: NoteItem) {
     val p = LocalPalette.current
     Row {
-        BasicText("\u2022", style = textStyle(15, FontWeight.Bold, p.accent), modifier = Modifier.width(16.dp))
+        BasicText("\u2022", style = textStyle(15, FontWeight.Bold, p.accentText), modifier = Modifier.width(16.dp))
         val body = textStyle(14, color = p.fg.copy(alpha = 0.8f))
         BasicText(
             androidx.compose.ui.text.buildAnnotatedString {
@@ -318,7 +318,7 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
                 val on = value == selected
                 BasicText(
                     label,
-                    style = textStyle(16, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accent else p.fg),
+                    style = textStyle(16, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accentText else p.fg),
                     modifier = Modifier.fillMaxWidth().plainClick(label) { onPick(value); open = false }.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
             }

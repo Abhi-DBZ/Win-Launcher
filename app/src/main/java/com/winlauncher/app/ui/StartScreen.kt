@@ -754,7 +754,7 @@ private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick:
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    BasicText(size.label, style = textStyle(13, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accent else p.fg))
+                    BasicText(size.label, style = textStyle(13, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accentText else p.fg))
                 }
             }
             repeat(5 - rowSizes.size) { Spacer(Modifier.weight(1f)) }
@@ -1190,7 +1190,7 @@ private fun ReplyPanel(
             if (long) {
                 BasicText(
                     if (showAll) "show less" else "show all",
-                    style = textStyle(13, FontWeight.SemiBold, p.accent),
+                    style = textStyle(13, FontWeight.SemiBold, p.accentText),
                     modifier = Modifier.plainClick { showAll = !showAll }.padding(vertical = 4.dp)
                 )
             }
@@ -1199,7 +1199,7 @@ private fun ReplyPanel(
             Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Glyph(Glyphs.check, p.accent, 20.dp)
                 Spacer(Modifier.width(8.dp))
-                BasicText("sent", style = textStyle(18, FontWeight.Light, p.accent))
+                BasicText("sent", style = textStyle(18, FontWeight.Light, p.accentText))
             }
         } else {
             BasicTextField(

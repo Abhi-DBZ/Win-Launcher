@@ -269,7 +269,7 @@ private fun ColumnScope.History(
                         Column(Modifier.weight(1f).plainClick("Call ${c.name ?: c.number}") { onCall(c) }) {
                             BasicText(
                                 (c.name ?: c.number) + if (g.count > 1) " (${g.count})" else "",
-                                style = textStyle(24, FontWeight.Light, if (missed) p.accent else p.fg),
+                                style = textStyle(24, FontWeight.Light, if (missed) p.accentText else p.fg),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                             BasicText(
@@ -368,7 +368,7 @@ private fun ColumnScope.Contacts(
                                     Modifier.fillMaxWidth().plainClick("Call $label $number") { open = null; onCall(number) }
                                         .padding(start = 56.dp, top = 4.dp, bottom = 6.dp)
                                 ) {
-                                    BasicText(number, style = textStyle(20, FontWeight.Light, p.accent), maxLines = 1)
+                                    BasicText(number, style = textStyle(20, FontWeight.Light, p.accentText), maxLines = 1)
                                     BasicText(label.lowercase(), style = textStyle(13, color = p.muted), maxLines = 1)
                                 }
                             }
@@ -500,7 +500,7 @@ private fun ColumnScope.Keypad(typed: String, match: CallEntry?, onType: (String
                 match?.let { m ->
                     BasicText(
                         m.name ?: m.number,
-                        style = textStyle(18, color = p.accent),
+                        style = textStyle(18, color = p.accentText),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.plainClick("Use ${m.name ?: m.number}") { onType(m.number) }
                     )

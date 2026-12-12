@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.text.TextStyle
@@ -41,8 +43,25 @@ data class Palette(
     val muted: Color,
     val outline: Color,
     val accent: Color,
-    val dark: Boolean
+    val dark: Boolean,
+    /** The accent for text: lifted toward the text colour only when the accent is too dark (or light) to read on the page. */
+    val accentText: Color = readable(accent, bg, fg)
 )
+
+private fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return if (la > lb) la / lb else lb / la
+}
+
+/** [c] unchanged when it already reads at 4.5:1 on [bg]; otherwise mixed toward [fg] just enough to. */
+fun readable(c: Color, bg: Color, fg: Color): Color {
+    if (contrast(c, bg) >= 4.5f) return c
+    var t = 0f
+    var x = c
+    while (t < 1f && contrast(x, bg) < 4.5f) { t += 0.05f; x = lerp(c, fg, t.coerceAtMost(1f)) }
+    return x
+}
 
 /** The look actually drawn: System turns into Dark or Light by the phone's setting. */
 fun Background.resolved(systemDark: Boolean): Background =

@@ -232,7 +232,7 @@ fun MetroItem(title: String, sub: String, dot: Boolean = false, onClick: () -> U
                 Box(Modifier.size(8.dp).background(p.accent, CircleShape))
             }
         }
-        BasicText(sub, style = textStyle(14, color = p.accent), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(sub, style = textStyle(14, color = p.accentText), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

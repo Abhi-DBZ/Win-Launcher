@@ -159,7 +159,7 @@ fun CalculatorApp(state: LauncherState, onClose: () -> Unit) {
                 names.forEachIndexed { i, name ->
                     BasicText(
                         name,
-                        style = textStyle(26, FontWeight.Light, if (i == chosen) p.accent else p.fg),
+                        style = textStyle(26, FontWeight.Light, if (i == chosen) p.accentText else p.fg),
                         modifier = Modifier.fillMaxWidth().plainClick(name) {
                             when (what) {
                                 "kind" -> if (i != conv.kind) {
@@ -243,7 +243,7 @@ private fun ColumnScope.ConverterPad(m: ConvModel, rounded: Boolean) {
                 ListPicker(kind.name, "What to convert: ${kind.name}", rounded) { m.picking = "kind" }
                 Spacer(Modifier.height(8.dp))
                 BasicText("from", style = textStyle(14, color = p.muted))
-                BasicText(m.value, style = textStyle(if (m.value.length <= 10) 44 else 32, FontWeight.Light, p.accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(m.value, style = textStyle(if (m.value.length <= 10) 44 else 32, FontWeight.Light, p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ListPicker(kind.units[m.from].name, "From unit: ${kind.units[m.from].name}", rounded) { m.picking = "from" }
                 Spacer(Modifier.height(10.dp))
                 BasicText("to", style = textStyle(14, color = p.muted))

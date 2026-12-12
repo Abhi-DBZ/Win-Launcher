@@ -53,8 +53,6 @@ data class NowPlaying(
     val art: androidx.compose.ui.graphics.ImageBitmap? = null
 )
 data class StorageInfo(val freeBytes: Long, val totalBytes: Long)
-/** A button the player offers besides play and skip (shuffle, repeat, like...), with its own icon. */
-data class PlayerAction(val action: String, val name: String, val icon: androidx.compose.ui.graphics.ImageBitmap?)
 /** One song in the player's queue. */
 data class QueueEntry(val id: Long, val title: String, val subtitle: String)
 data class NextEvent(
@@ -356,42 +354,6 @@ class LiveInfo(private val context: Context) : SensorEventListener {
     fun activeQueueId(): Long = controller?.playbackState?.activeQueueItemId ?: -1L
 
     fun skipToQueueItem(id: Long) { runCatching { controller?.transportControls?.skipToQueueItem(id) } }
-
-    private val actionIcons = HashMap<String, androidx.compose.ui.graphics.ImageBitmap?>()
-
-    /** The player's own extra buttons (shuffle, repeat, like... as it offers them), five at most. */
-    fun playerActions(): List<PlayerAction> = runCatching {
-        val c = controller ?: return@runCatching emptyList()
-        val res = context.packageManager.getResourcesForApplication(c.packageName)
-        c.playbackState?.customActions.orEmpty().take(5).map { a ->
-            val key = c.packageName + "/" + a.icon
-            val icon = actionIcons.getOrPut(key) {
-                runCatching {
-                    val d = res.getDrawable(a.icon, null)
-                    val side = 96
-                    val bmp = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
-                    d.setBounds(0, 0, side, side)
-                    d.draw(android.graphics.Canvas(bmp))
-                    bmp.asImageBitmap()
-                }.getOrNull()
-            }
-            PlayerAction(a.action, a.name?.toString().orEmpty(), icon)
-        }
-    }.getOrDefault(emptyList())
-
-    fun sendPlayerAction(action: String) { runCatching { controller?.transportControls?.sendCustomAction(action, null) } }
-
-    /** Android's picker for where the sound plays (phone, headphones, a speaker). False if there is none. */
-    fun openOutputs(): Boolean {
-        if (Build.VERSION.SDK_INT >= 34) {
-            val shown = runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)
-            if (shown) return true
-        }
-        return runCatching {
-            context.startActivity(Intent("android.settings.panel.action.VOLUME").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        }.getOrDefault(false)
-    }
 
     /** Opens the player's own screen: the page it offers, else the app. False when neither works. */
     fun openPlayer(): Boolean {

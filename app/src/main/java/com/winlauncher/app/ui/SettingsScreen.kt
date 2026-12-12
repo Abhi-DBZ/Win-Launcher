@@ -296,7 +296,7 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
         SectionTitle("All apps")
         SwitchRow(
             "Letter square while scrolling",
-            "An accent square on the right edge shows the letter as you scroll; hold and drag it to run through the list. The letter at the top of the list stays either way.",
+            "An accent square on the right edge shows the letter as you scroll; hold and drag it to run quickly through the list. The letter at the top of the list stays either way.",
             state.letterSquare, state.rounded
         ) { state.letterSquare = it }
     }

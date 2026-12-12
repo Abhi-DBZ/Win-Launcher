@@ -116,7 +116,6 @@ fun PhoneApp(state: LauncherState, repo: AppRepository, actions: LauncherActions
             fill = true,
             actions = listOf(
                 BarAction(Glyphs.keypad, "keypad") { keypad = true },
-                BarAction(Glyphs.people, "contacts") { actions.startIntent(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)) },
                 BarAction(Glyphs.search, "search") { query = if (query == null) "" else null }
             )
         ) { page ->

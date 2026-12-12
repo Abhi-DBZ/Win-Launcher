@@ -142,7 +142,7 @@ class Prefs(context: Context) {
 
     /** The brightness bar under the quick tiles. */
     var letterSquare: Boolean
-        get() = sp.getBoolean("letter_square", false)
+        get() = sp.getBoolean("letter_square", true)
         set(v) = sp.edit().putBoolean("letter_square", v).apply()
     var portraitOnly: Boolean
         get() = sp.getBoolean("portrait_only", true)

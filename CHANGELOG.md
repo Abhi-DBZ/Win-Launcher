@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.20
+
+- **Letter square back on All apps**: the accent square on the right edge is on again by default (drag it to run
+  quickly through the list), without the shake. The letter pinned at the top of the list stays too.
+- **Phone app bar**: the contacts button is gone now that contacts have their own page; keypad and search remain.
+- **Music page as before**: the row of player buttons and the speaker button added in 0.9.19 are taken out again.
+
 ## v0.9.19
 
 - **Contacts in the phone app**: a third page, contacts, A to Z with letter boxes. Search finds names and numbers;

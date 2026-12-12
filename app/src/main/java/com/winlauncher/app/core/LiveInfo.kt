@@ -53,6 +53,8 @@ data class NowPlaying(
     val art: androidx.compose.ui.graphics.ImageBitmap? = null
 )
 data class StorageInfo(val freeBytes: Long, val totalBytes: Long)
+/** A button the player offers besides play and skip (shuffle, repeat, like...), with its own icon. */
+data class PlayerAction(val action: String, val name: String, val icon: androidx.compose.ui.graphics.ImageBitmap?)
 /** One song in the player's queue. */
 data class QueueEntry(val id: Long, val title: String, val subtitle: String)
 data class NextEvent(
@@ -155,7 +157,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION
         )
         return runCatching {
-            context.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+            context.contentResolver.query(uri, cols, VISIBLE_ONLY, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
                 while (c.moveToNext()) {
                     val end = c.getLong(2)
                     if (end < now) continue
@@ -206,8 +208,10 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             CalendarContract.Instances.EVENT_ID
         )
         return runCatching {
-            context.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+            context.contentResolver.query(uri, cols, VISIBLE_ONLY, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
                 val out = ArrayList<NextEvent>()
+                // The same event in two calendars (a holiday in Google's and the phone maker's): shown once
+                val seen = HashSet<String>()
                 while (c.moveToNext()) {
                     val title = c.getString(0)?.trim().orEmpty().ifEmpty { "(no title)" }
                     val allDay = c.getInt(3) == 1
@@ -218,6 +222,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
                         val tz = java.util.TimeZone.getDefault()
                         begin -= tz.getOffset(begin); end -= tz.getOffset(end)
                     }
+                    if (!seen.add("${title.lowercase()}|$begin|$allDay")) continue
                     out += NextEvent(title, begin, allDay, c.getString(4)?.trim().orEmpty(), end, c.getInt(5), c.getLong(6))
                 }
                 out
@@ -351,6 +356,42 @@ class LiveInfo(private val context: Context) : SensorEventListener {
     fun activeQueueId(): Long = controller?.playbackState?.activeQueueItemId ?: -1L
 
     fun skipToQueueItem(id: Long) { runCatching { controller?.transportControls?.skipToQueueItem(id) } }
+
+    private val actionIcons = HashMap<String, androidx.compose.ui.graphics.ImageBitmap?>()
+
+    /** The player's own extra buttons (shuffle, repeat, like... as it offers them), five at most. */
+    fun playerActions(): List<PlayerAction> = runCatching {
+        val c = controller ?: return@runCatching emptyList()
+        val res = context.packageManager.getResourcesForApplication(c.packageName)
+        c.playbackState?.customActions.orEmpty().take(5).map { a ->
+            val key = c.packageName + "/" + a.icon
+            val icon = actionIcons.getOrPut(key) {
+                runCatching {
+                    val d = res.getDrawable(a.icon, null)
+                    val side = 96
+                    val bmp = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+                    d.setBounds(0, 0, side, side)
+                    d.draw(android.graphics.Canvas(bmp))
+                    bmp.asImageBitmap()
+                }.getOrNull()
+            }
+            PlayerAction(a.action, a.name?.toString().orEmpty(), icon)
+        }
+    }.getOrDefault(emptyList())
+
+    fun sendPlayerAction(action: String) { runCatching { controller?.transportControls?.sendCustomAction(action, null) } }
+
+    /** Android's picker for where the sound plays (phone, headphones, a speaker). False if there is none. */
+    fun openOutputs(): Boolean {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val shown = runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)
+            if (shown) return true
+        }
+        return runCatching {
+            context.startActivity(Intent("android.settings.panel.action.VOLUME").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+    }
 
     /** Opens the player's own screen: the page it offers, else the app. False when neither works. */
     fun openPlayer(): Boolean {
@@ -529,3 +570,6 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         fun historyJson(map: Map<String, Int>): String = org.json.JSONObject(map).toString()
     }
 }
+
+/** Only calendars switched on in the phone's calendar app; hidden ones held copies of the same holidays. */
+private const val VISIBLE_ONLY = "${CalendarContract.Instances.VISIBLE} = 1"

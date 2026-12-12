@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.core.CallEntry
+import com.winlauncher.app.core.PhoneContact
+import androidx.compose.foundation.layout.width
 import com.winlauncher.app.core.Favourite
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Person
@@ -95,6 +97,7 @@ fun PhoneApp(state: LauncherState, repo: AppRepository, actions: LauncherActions
     // Read once per opening (and again after a permission answer): no listener left running
     val calls by produceState<List<CallEntry>?>(null, state.resumeSignal) { value = repo.recentCalls() }
     val favourites by produceState<List<Favourite>?>(null, state.resumeSignal) { value = repo.favourites() }
+    val contacts by produceState<List<PhoneContact>?>(null, state.resumeSignal) { value = repo.phoneContacts() }
     val call: (String) -> Unit = { n -> actions.callNumber(n) }
     val openContact: (CallEntry) -> Unit = { c ->
         if (c.lookup != null) actions.openPerson(Person(c.lookup, c.name ?: c.number))
@@ -107,7 +110,7 @@ fun PhoneApp(state: LauncherState, repo: AppRepository, actions: LauncherActions
     Box(Modifier.fillMaxSize()) {
         MetroPage(
             app = "phone",
-            pivots = listOf("history", "speed dial"),
+            pivots = listOf("history", "speed dial", "contacts"),
             onBack = onClose,
             turnstile = state.animations,
             fill = true,
@@ -126,6 +129,15 @@ fun PhoneApp(state: LauncherState, repo: AppRepository, actions: LauncherActions
                     onAsk = { actions.requestPermission(Manifest.permission.READ_CALL_LOG) },
                     onCall = { call(it.number) },
                     onContact = openContact
+                )
+            } else if (page == 2) {
+                Contacts(
+                    contacts?.let { list -> if (q.isEmpty()) list else list.filter { c -> c.numbers.any { matches(c.name, it.second, q) } } },
+                    allowed = repo.hasContactsPermission(),
+                    rounded = state.rounded,
+                    onAsk = { actions.requestPermission(Manifest.permission.READ_CONTACTS) },
+                    onCall = call,
+                    onCard = { c -> actions.openPerson(Person(c.lookup, c.name)) }
                 )
             } else {
                 SpeedDial(
@@ -277,6 +289,94 @@ private fun ColumnScope.History(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- contacts
+
+/**
+ * Everyone with a phone number, A to Z under letter boxes (the letter stays at the top while its names
+ * scroll). A tap calls; someone with more numbers first shows them to pick from. Hold for the contact card.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun ColumnScope.Contacts(
+    contacts: List<PhoneContact>?,
+    allowed: Boolean,
+    rounded: Boolean,
+    onAsk: () -> Unit,
+    onCall: (String) -> Unit,
+    onCard: (PhoneContact) -> Unit
+) {
+    val p = LocalPalette.current
+    var open by remember { mutableStateOf<String?>(null) }
+    val groups = remember(contacts) {
+        contacts.orEmpty().groupBy { c ->
+            val ch = c.name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()
+            if (ch != null && ch in 'A'..'Z') ch.toString() else "#"
+        }.toSortedMap(compareBy { if (it == "#") "" else it })
+    }
+    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 12.dp)) {
+        when {
+            !allowed -> ActionRow("Allow contacts", "Everyone in your contacts shows here, one tap to call.", onAsk)
+            contacts == null -> Unit
+            groups.isEmpty() -> BasicText("nothing here", style = textStyle(22, FontWeight.Light, p.muted))
+            else -> LazyColumn(Modifier.fillMaxSize()) {
+                groups.forEach { (letter, list) ->
+                    stickyHeader(key = "h:$letter") {
+                        Box(Modifier.fillMaxWidth().background(p.bg).padding(top = 8.dp, bottom = 4.dp)) {
+                            Box(
+                                Modifier.size(44.dp).border(2.dp, p.accent, shapeOf(rounded)).padding(start = 7.dp, bottom = 1.dp),
+                                contentAlignment = Alignment.BottomStart
+                            ) { BasicText(letter.lowercase(), style = textStyle(24, FontWeight.Light, p.fg)) }
+                        }
+                    }
+                    items(list, key = { it.lookup }) { c ->
+                        val expanded = open == c.lookup
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .pointerInput(c.lookup, c.numbers.size) {
+                                        detectTapGestures(
+                                            onTap = {
+                                                if (c.numbers.size == 1) onCall(c.numbers[0].second)
+                                                else open = if (expanded) null else c.lookup
+                                            },
+                                            onLongPress = { onCard(c) }
+                                        )
+                                    }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(44.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
+                                    BasicText(c.name.take(1).uppercase(), style = textStyle(20, FontWeight.Light, Color.White))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    BasicText(c.name, style = textStyle(22, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    BasicText(
+                                        if (c.numbers.size == 1) "${c.numbers[0].first.lowercase()}  ${c.numbers[0].second}" else "${c.numbers.size} numbers",
+                                        style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            // More than one number: each one to call, under the name
+                            if (expanded) c.numbers.forEach { (label, number) ->
+                                Column(
+                                    Modifier.fillMaxWidth().plainClick("Call $label $number") { open = null; onCall(number) }
+                                        .padding(start = 56.dp, top = 4.dp, bottom = 6.dp)
+                                ) {
+                                    BasicText(number, style = textStyle(20, FontWeight.Light, p.accent), maxLines = 1)
+                                    BasicText(label.lowercase(), style = textStyle(13, color = p.muted), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "end") { Spacer(Modifier.height(12.dp)) }
             }
         }
     }

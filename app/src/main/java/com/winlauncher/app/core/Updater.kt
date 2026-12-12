@@ -239,41 +239,7 @@ class Updater(private val context: Context) {
         }
     }
 
-    private fun latest(): ReleaseInfo? {
-        val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 15_000
-        conn.setRequestProperty("Accept", "application/vnd.github+json")
-        conn.setRequestProperty("User-Agent", "WinLauncher-Android")
-        conn.auth()
-        try {
-            when (val code = conn.responseCode) {
-                200 -> Unit
-                // GitHub answers 404 for a private repository as well as a missing one
-                404 -> error(
-                    if (token == null) "Can't see the releases: the repository is private. Add a GitHub access key below."
-                    else "Can't see the releases with this key. Check that it can read Win-Launcher (Contents: read-only)."
-                )
-                401 -> error("GitHub refused the access key. It may be mistyped or expired: add a new one below.")
-                403 -> error("GitHub said no (too many checks, or the key lacks access). Try again later.")
-                else -> error("GitHub answered $code")
-            }
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val assets = json.optJSONArray("assets") ?: return null
-            val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }
-                ?: return null
-            return ReleaseInfo(
-                version = json.optString("tag_name").removePrefix("v"),
-                notes = json.optString("body"),
-                apkUrl = apk.getString("browser_download_url"),
-                apkSize = apk.optLong("size", 0L),
-                pageUrl = json.optString("html_url", "https://github.com/$REPO/releases"),
-                assetApiUrl = apk.optString("url")
-            )
-        } finally {
-            conn.disconnect()
-        }
-    }
+    private fun latest(): ReleaseInfo? = fetchLatest(token)
 
     private suspend fun fetchApk(r: ReleaseInfo) {
         dir.mkdirs()
@@ -369,6 +335,50 @@ class Updater(private val context: Context) {
         private const val KEY_AUTO_WIFI = "auto_wifi"
         @Volatile var foreground = false
         @Volatile internal var active: Updater? = null
+        const val PREFS = "win_updater"
+
+        /** The newest release on GitHub, read with the access key if there is one. Throws on a failure. */
+        fun fetchLatest(token: String?): ReleaseInfo? {
+            val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            conn.setRequestProperty("User-Agent", "WinLauncher-Android")
+            token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
+            try {
+                when (val code = conn.responseCode) {
+                    200 -> Unit
+                    // GitHub answers 404 for a private repository as well as a missing one
+                    404 -> error(
+                        if (token == null) "Can't see the releases: the repository is private. Add a GitHub access key below."
+                        else "Can't see the releases with this key. Check that it can read Win-Launcher (Contents: read-only)."
+                    )
+                    401 -> error("GitHub refused the access key. It may be mistyped or expired: add a new one below.")
+                    403 -> error("GitHub said no (too many checks, or the key lacks access). Try again later.")
+                    else -> error("GitHub answered $code")
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val assets = json.optJSONArray("assets") ?: return null
+                val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") }
+                    ?: return null
+                return ReleaseInfo(
+                    version = json.optString("tag_name").removePrefix("v"),
+                    notes = json.optString("body"),
+                    apkUrl = apk.getString("browser_download_url"),
+                    apkSize = apk.optLong("size", 0L),
+                    pageUrl = json.optString("html_url", "https://github.com/$REPO/releases"),
+                    assetApiUrl = apk.optString("url")
+                )
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        /** The same, with the key saved in the updater's settings (for the background check). */
+        fun fetchLatest(context: Context): ReleaseInfo? = fetchLatest(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOKEN, null)?.trim()?.takeIf { it.isNotEmpty() }
+        )
+
 
         fun isNewer(remote: String, local: String): Boolean {
             fun parts(v: String) = v.split('.', '-').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }

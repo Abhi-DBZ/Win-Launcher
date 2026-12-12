@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.9.19
+
+- **Contacts in the phone app**: a third page, contacts, A to Z with letter boxes. Search finds names and numbers;
+  a tap calls, someone with more numbers shows them to pick from, and holding opens the contact card.
+- **Calendar shows each event once**: only calendars switched on in your calendar app are read, and the same event
+  in two calendars (a holiday in Google's and the phone maker's) is shown once. The calendar tile too.
+- **"Tile on Start" is a switch** on the clock, music, storage, notes, calculator and notifications pages.
+- **Music page**: the player's own buttons (shuffle, repeat, like... whatever it offers, with its icons), and a
+  speaker button that opens Android's picker for where the sound plays.
+- **All apps**: the letter stays at the top of the list while its apps scroll by, and the next letter pushes it
+  up. The letter square on the right edge is now a choice (Win Settings > start+theme > All apps, off by
+  default) and no longer shakes while scrolling.
+- **Update notifications**: Win Launcher looks for a new version a few times a day in the background and puts up
+  a notification when one is out (once per version). Tap it to open the updates page.
+- **Welcome guide for new users**: "how it works" adds pulling down for the action center and a double-tap-to-lock
+  switch; a new "built-in apps" page lets you keep Win Launcher's phone, clock, music, calendar, calculator,
+  notes, battery and storage apps or use your phone's own; the live tiles page asks for calls and contacts in one
+  go; and the last page asks to allow update notifications.
+
 ## v0.9.18
 
 - **All apps swings in too**: going back to the All apps list from an app opened there, the list turns in from

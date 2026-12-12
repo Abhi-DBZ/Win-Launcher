@@ -420,6 +420,7 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
         }
     }
     val queue = remember(version, np?.title) { live.mediaQueue() }
+    val extras = remember(version, np?.title, np?.playing) { live.playerActions() }
     val active = remember(version, np?.title) { live.activeQueueId() }
 
     MetroPage(
@@ -487,7 +488,21 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                     Spacer(Modifier.width(24.dp))
                     RoundButton(Glyphs.next, "Next", 60) { live.skip(next = true) }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
+                // The player's own buttons (shuffle, repeat, like...) and where the sound plays
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    extras.forEach { a ->
+                        Box(Modifier.size(44.dp).plainClick(a.name.ifBlank { "Player button" }) { live.sendPlayerAction(a.action) }, contentAlignment = Alignment.Center) {
+                            a.icon?.let { Image(it, contentDescription = null, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(p.fg), modifier = Modifier.size(24.dp)) }
+                                ?: BasicText(a.name.take(2).lowercase(), style = textStyle(14, color = p.fg))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Box(Modifier.size(44.dp).plainClick("Play on another device") { live.openOutputs() }, contentAlignment = Alignment.Center) {
+                        Glyph(Glyphs.speaker, p.fg, 22.dp)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
             }
         } else {
             if (queue.isEmpty()) Hint("This player does not share its queue.")

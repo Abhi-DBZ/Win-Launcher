@@ -366,6 +366,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         onRequestPermission = actions::requestPermission,
                         onOpenNotificationAccess = actions::openNotificationAccess,
                         onOpenHomeSettings = actions::openHomeSettings,
+                        onRequestPermissions = actions::requestPermissions,
+                        onSetLock = actions::setLockEnabled,
                         onDone = {
                             state.onboarded = true
                             state.settingsOpen = false

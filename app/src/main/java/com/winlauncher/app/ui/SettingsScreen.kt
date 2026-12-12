@@ -293,6 +293,14 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("All apps")
+        SwitchRow(
+            "Letter square while scrolling",
+            "An accent square on the right edge shows the letter as you scroll; hold and drag it to run through the list. The letter at the top of the list stays either way.",
+            state.letterSquare, state.rounded
+        ) { state.letterSquare = it }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Screen rotation")
         SwitchRow(
             "Portrait only",
@@ -359,8 +367,12 @@ private fun SmallAppPage(state: LauncherState, app: InnerApp, tileKey: String, s
     val on = state.isOn(app)
     SwitchRow(title, if (on) onText else offText, on, state.rounded) { state.setOn(app, it) }
     if (!LocalInEditPage.current && (on || app in TILE_STAYS_WHEN_OFF)) {
-        if (state.isPinned(tileKey)) ActionRow("Tile is on Start", "Tap to take it off Start.") { state.unpinKey(tileKey) }
-        else ActionRow("Add the tile to Start", "It goes at the end of Start. Hold it to move or resize it.") { state.pin(tileKey, size) }
+        val pinned = state.isPinned(tileKey)
+        SwitchRow(
+            "Tile on Start",
+            if (pinned) "The tile is on Start. Hold it there to move or resize it." else "Off Start. On puts it at the end of Start.",
+            pinned, state.rounded
+        ) { if (it) state.pin(tileKey, size) else state.unpinKey(tileKey) }
     }
 }
 
@@ -404,8 +416,12 @@ private fun ActionCenterPage(state: LauncherState, actions: LauncherActions) {
     }
     if (on && !LocalInEditPage.current) {
         listOf(ME_TILE to "Notifications tile").forEach { (key, name) ->
-            if (state.isPinned(key)) ActionRow("$name is on Start", "Tap to take it off Start.") { state.unpinKey(key) }
-            else ActionRow("Add the ${name.lowercase()} to Start", "It goes at the end of Start.") { state.pin(key, TileSize.Medium) }
+            val pinned = state.isPinned(key)
+            SwitchRow(
+                "$name on Start",
+                if (pinned) "The tile is on Start." else "Off Start. On puts it at the end of Start.",
+                pinned, state.rounded
+            ) { if (it) state.pin(key, TileSize.Medium) else state.unpinKey(key) }
         }
     }
     if (!state.notificationAccess) ActionRow("Allow notification access", "Needed to show your notifications. Nothing leaves your phone.", actions::openNotificationAccess)
@@ -709,8 +725,19 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
             MetroButton("try again", state.rounded) { u.check() }
         }
     }
-    SwitchRow("Check once a day", "Looks for a new version in the background, at most once a day.", state.autoUpdate, state.rounded) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    SwitchRow(
+        "Check for updates",
+        "Looks for a new version a few times a day in the background and tells you with a notification, once per version.",
+        state.autoUpdate, state.rounded
+    ) {
         state.autoUpdate = it
+        com.winlauncher.app.core.UpdateJob.schedule(ctx)
+    }
+    if (state.autoUpdate && android.os.Build.VERSION.SDK_INT >= 33 && !com.winlauncher.app.core.UpdateJob.canNotify(ctx)) {
+        ActionRow("Allow notifications", "So Win Launcher can tell you when a new version is out.") {
+            actions.requestPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     val autoWifi by u.autoWifi.collectAsState()
     SwitchRow("Download on Wi-Fi", if (autoWifi) "A new version downloads by itself on Wi-Fi; you still tap install." else "Nothing is downloaded until you tap download.", autoWifi, state.rounded) {

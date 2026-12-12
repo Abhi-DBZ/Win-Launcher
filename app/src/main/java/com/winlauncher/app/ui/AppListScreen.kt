@@ -291,9 +291,12 @@ fun AppListScreen(
                     }
                 }
                 groups.forEach { (letter, list) ->
-                    swingItem(state, key = "h:$letter") {
-                        LetterBox(letter, state.rounded, Modifier.padding(top = 10.dp, bottom = 6.dp)) {
-                            focus.clearFocus(); keyboard?.hide(); jumpOpen = true
+                    // The letter stays at the top while its apps scroll by; the next letter pushes it up
+                    swingSticky(state, key = "h:$letter") {
+                        Box(Modifier.fillMaxWidth().background(p.bg)) {
+                            LetterBox(letter, state.rounded, Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+                                focus.clearFocus(); keyboard?.hide(); jumpOpen = true
+                            }
                         }
                     }
                     swingItems(state, list, key = { it.key }) { app ->
@@ -374,7 +377,7 @@ fun AppListScreen(
                 item(key = "end") { if (!selecting) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
             }
             // The letter square on the right edge while scrolling; hold and drag it to run through the list
-            if (q.isEmpty() && groups.size > 1 && menuFor == null) LetterScroller(listState, headerIndex, state.rounded)
+            if (state.letterSquare && q.isEmpty() && groups.size > 1 && menuFor == null) LetterScroller(listState, headerIndex, state.rounded)
             }
             // Select mode's app bar: pin everything ticked, or stop
             AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
@@ -768,14 +771,17 @@ private fun BoxScope.LetterScroller(listState: LazyListState, headerIndex: Map<S
             headerIndex.entries.lastOrNull { it.value <= first }?.key ?: headerIndex.keys.firstOrNull().orEmpty()
         }
     }
-    // How far down the list: the first item shown, out of the items that can be first
+    // How far down the list: the first item shown, out of the items that can be first. The number of rows
+    // on screen changes by one as short letter rows pass, which made the square jump: the most seen is kept.
+    val fits = remember { intArrayOf(0) }
     val progress by remember {
         derivedStateOf {
             val info = listState.layoutInfo
             val visible = info.visibleItemsInfo
             if (info.totalItemsCount == 0 || visible.isEmpty()) 0f else {
+                if (visible.size > fits[0]) fits[0] = visible.size
                 val pos = listState.firstVisibleItemIndex + listState.firstVisibleItemScrollOffset / visible.first().size.coerceAtLeast(1).toFloat()
-                (pos / (info.totalItemsCount - visible.size).coerceAtLeast(1)).coerceIn(0f, 1f)
+                (pos / (info.totalItemsCount - fits[0]).coerceAtLeast(1)).coerceIn(0f, 1f)
             }
         }
     }
@@ -833,6 +839,10 @@ internal const val LIST_IN_TOTAL_MS = LIST_MAX_ROWS * LIST_ROW_STEP_MS + LIST_IN
 
 private fun LazyListScope.swingItem(state: LauncherState, key: Any, content: @Composable LazyItemScope.() -> Unit) =
     item(key = key) { val scope = this; Box(Modifier.listSwing(state)) { scope.content() } }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun LazyListScope.swingSticky(state: LauncherState, key: Any, content: @Composable LazyItemScope.() -> Unit) =
+    stickyHeader(key = key) { val scope = this; Box(Modifier.listSwing(state)) { scope.content() } }
 
 private fun <T : Any> LazyListScope.swingItems(state: LauncherState, list: List<T>, key: (T) -> Any, content: @Composable LazyItemScope.(T) -> Unit) =
     items(list, key = key) { t -> val scope = this; Box(Modifier.listSwing(state)) { scope.content(t) } }

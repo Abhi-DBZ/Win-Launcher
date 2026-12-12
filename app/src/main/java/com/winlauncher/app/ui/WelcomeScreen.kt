@@ -62,10 +62,10 @@ import com.winlauncher.app.data.WEATHER_TILE
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val PAGES = 5
+private const val PAGES = 6
 
 /**
- * The first-run guide: hello, colours, how it works, live tiles, home app. Everything on it can be
+ * The first-run guide: hello, colours, how it works, built-in apps, live tiles, home app. Everything on it can be
  * skipped and changed later in Win Settings, where the guide can also be opened again.
  */
 @Composable
@@ -76,7 +76,9 @@ fun WelcomeScreen(
     onRequestPermission: (String) -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenHomeSettings: () -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    onRequestPermissions: (List<String>) -> Unit = {},
+    onSetLock: (Boolean) -> Unit = {}
 ) {
     val p = LocalPalette.current
     val pager = rememberPagerState { PAGES }
@@ -103,11 +105,12 @@ fun WelcomeScreen(
                 when (page) {
                     0 -> HelloPage(pager, page, state)
                     1 -> ColoursPage(pager, page, state)
-                    2 -> HowPage(pager, page, state)
-                    3 -> LivePage(pager, page, state, live, weather, onRequestPermission, onOpenNotificationAccess) {
+                    2 -> HowPage(pager, page, state, onSetLock)
+                    3 -> AppsPage(pager, page, state)
+                    4 -> LivePage(pager, page, state, live, weather, onRequestPermission, onRequestPermissions, onOpenNotificationAccess) {
                         scope.launch { weather.refresh(force = true) }
                     }
-                    else -> DonePage(pager, page, state, onOpenHomeSettings, onDone)
+                    else -> DonePage(pager, page, state, onOpenHomeSettings, onRequestPermission, onDone)
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -179,14 +182,56 @@ private fun ColoursPage(pager: PagerState, page: Int, state: LauncherState) {
 }
 
 @Composable
-private fun HowPage(pager: PagerState, page: Int, state: LauncherState) {
+private fun HowPage(pager: PagerState, page: Int, state: LauncherState, onSetLock: (Boolean) -> Unit) {
     PageTitle(pager, page, "how it works")
     GuideRow(null, state, "Tap a tile", "Opens the app. The tiles swing away like a turnstile.")
     GuideRow(Glyphs.pencil, state, "Hold a tile", "Edit mode: drag it to a new place, or use its buttons to resize it, unpin it, or change its name, icon and colours.")
     GuideRow(Glyphs.folder, state, "Folders", "Win Settings, add a tile, new folder. Tap a folder and it opens right there on Start.")
     GuideRow(Glyphs.arrowCircle, state, "Swipe left", "Every app from A to Z. Tap a letter to jump, type to search, hold an app to pin it to Start.")
     GuideRow(Glyphs.gear, state, "win settings", "First in the app list, or its tile: colours, tiles, live tiles, weather, updates and more.")
+    GuideRow(Glyphs.down, state, "Pull down on Start", "The action center: quick settings, brightness and your notifications.")
     GuideRow(Glyphs.back, state, "Home or Back", "Takes you to the top of Start.")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).background(LocalPalette.current.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
+            Glyph(Glyphs.lock, androidx.compose.ui.graphics.Color.White, 26.dp)
+        }
+        Spacer(Modifier.width(16.dp))
+        Box(Modifier.weight(1f)) {
+            SwitchRow(
+                "Double-tap to lock",
+                "Double-tap empty space on Start to turn the screen off. Android asks once to allow it; after a lock like this the phone wants your PIN, not your fingerprint.",
+                state.doubleTapLock, state.rounded
+            ) { onSetLock(it) }
+        }
+    }
+}
+
+/** Win Launcher's own small apps: each one on, or the phone's own app instead. */
+@Composable
+private fun AppsPage(pager: PagerState, page: Int, state: LauncherState) {
+    PageTitle(pager, page, "built-in apps")
+    Body("Some tiles open Win Launcher's own apps, made to look like Windows Phone. Turn one off and its tile opens your phone's own app instead.")
+    listOf(
+        Triple(com.winlauncher.app.data.InnerApp.Phone, Glyphs.phone, "Phone" to "History, speed dial, contacts and a keypad."),
+        Triple(com.winlauncher.app.data.InnerApp.Clock, Glyphs.clock, "Clock" to "Alarms, world clocks, a timer and a stopwatch."),
+        Triple(com.winlauncher.app.data.InnerApp.Music, Glyphs.music, "Music" to "The song playing, with its controls and queue."),
+        Triple(com.winlauncher.app.data.InnerApp.Calendar, Glyphs.calendar, "Calendar" to "Your agenda for the days ahead."),
+        Triple(com.winlauncher.app.data.InnerApp.Calc, Glyphs.calculator, "Calculator" to "Standard, scientific and a unit converter."),
+        Triple(com.winlauncher.app.data.InnerApp.Notes, Glyphs.note, "Notes" to "Quick notes; the newest shows on its tile."),
+        Triple(com.winlauncher.app.data.InnerApp.Battery, Glyphs.battery, "Battery" to "Charge, time left and the charging speed."),
+        Triple(com.winlauncher.app.data.InnerApp.Storage, Glyphs.storage, "Storage" to "Free space, memory and clean-up shortcuts.")
+    ).forEach { (app, glyph, text) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).background(LocalPalette.current.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
+                Glyph(glyph, androidx.compose.ui.graphics.Color.White, 22.dp)
+            }
+            Spacer(Modifier.width(14.dp))
+            Box(Modifier.weight(1f)) {
+                SwitchRow(text.first, text.second, state.isOn(app), state.rounded) { state.setOn(app, it) }
+            }
+        }
+    }
+    Hint("Change these any time in Win Settings, or from a tile's edit page.")
 }
 
 @Composable
@@ -197,6 +242,7 @@ private fun LivePage(
     live: LiveInfo,
     weather: WeatherRepository,
     onRequestPermission: (String) -> Unit,
+    onRequestPermissions: (List<String>) -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onRefreshWeather: () -> Unit
 ) {
@@ -207,6 +253,14 @@ private fun LivePage(
         if (state.notificationAccess) "Allowed." else "Tap to allow notification access. Counts and previews stay on your phone.",
         onOpenNotificationAccess
     )
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun has(perm: String) = androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val calls = has(Manifest.permission.READ_CALL_LOG) && has(Manifest.permission.READ_CONTACTS)
+    ActionRow(
+        "Calls and contacts" + if (calls) "  ✓" else "",
+        if (calls) "Allowed. The phone app shows your calls, contacts and speed dial."
+        else "Tap so the phone app can show your recent calls and contacts. They stay on your phone."
+    ) { if (!calls) onRequestPermissions(listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)) }
     val calendar = live.hasCalendarPermission()
     ActionRow(
         "Next event" + if (calendar) "  ✓" else "",
@@ -226,7 +280,7 @@ private fun LivePage(
 }
 
 @Composable
-private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenHomeSettings: () -> Unit, onDone: () -> Unit) {
+private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenHomeSettings: () -> Unit, onRequestPermission: (String) -> Unit, onDone: () -> Unit) {
     val p = LocalPalette.current
     PageTitle(pager, page, "all set")
     Body("One last thing: make Win Launcher your home app, so the Home button brings you here.")
@@ -235,6 +289,15 @@ private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenH
         if (state.isDefaultHome) "Win Launcher is your home app." else "Tap, then pick Win Launcher as the Home app.",
         onOpenHomeSettings
     )
+    // Update notices need Android's notification permission from Android 13 on
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val told = com.winlauncher.app.core.UpdateJob.canNotify(ctx)
+        ActionRow(
+            "Tell me about updates" + if (told) "  ✓" else "",
+            if (told) "A notification comes when a new version is out." else "Tap to allow a notification when a new version of Win Launcher is out."
+        ) { if (!told) onRequestPermission(Manifest.permission.POST_NOTIFICATIONS) }
+    }
     Box(
         Modifier
             .fillMaxWidth()

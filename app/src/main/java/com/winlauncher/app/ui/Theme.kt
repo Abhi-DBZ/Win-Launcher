@@ -148,6 +148,8 @@ object Glyphs {
     val location = line("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z M9.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0")
     val rotate = line("M4 12a8 8 0 0 1 14-5.3 M18 3v4h-4 M20 12a8 8 0 0 1-14 5.3 M6 21v-4h4")
     val volume = line("M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11")
+    /** A speaker box: where the sound plays. */
+    val speaker = line("M6 3h12v18H6z M9 14.5a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M11.5 7.5h1")
     val signal = line("M5 19v-3 M10 19v-7 M15 19V9 M20 19V5", 2f)
     val globe = line("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9 M12 3c-2.5 2.5-3.8 5.5-3.8 9s1.3 6.5 3.8 9")
     val timer = line("M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9")

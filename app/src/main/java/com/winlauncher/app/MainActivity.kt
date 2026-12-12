@@ -323,6 +323,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
             }
         }
 
+        // The background update check (a notification when a new version is out)
+        com.winlauncher.app.core.UpdateJob.schedule(this)
+        openUpdateFrom(intent)
+
         setContent { LauncherRoot(state, repo, live, weather, this) }
     }
 
@@ -394,8 +398,19 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.enterDoneSignal++
     }
 
+    /** Tapped the "new version" notification: Win Settings opens on updates, with the check done again. */
+    private fun openUpdateFrom(intent: Intent?) {
+        if (intent?.getBooleanExtra(com.winlauncher.app.core.UpdateJob.EXTRA_UPDATE, false) != true) return
+        intent.removeExtra(com.winlauncher.app.core.UpdateJob.EXTRA_UPDATE)
+        com.winlauncher.app.core.UpdateJob.clear(this)
+        updater.check(silent = true)
+        state.settingsPage = "updates"
+        state.settingsOpen = true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        openUpdateFrom(intent)
         // Home pressed, or the home gesture. It closes whatever is open over Start; while Start was
         // already in front it also scrolls back to the top. (A swipe-up home pauses the launcher
         // for a moment, so "resumed" alone would miss it: that is why pages stayed open.)

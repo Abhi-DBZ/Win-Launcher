@@ -107,6 +107,11 @@ class LauncherState(private val prefs: Prefs) {
         get() = _quickOrder.value
         set(v) { _quickOrder.value = v; prefs.quickOrder = v }
 
+    private val _letterSquare = mutableStateOf(prefs.letterSquare)
+    /** The accent letter square on All apps' right edge while scrolling (the sticky letters show it anyway). */
+    var letterSquare: Boolean
+        get() = _letterSquare.value
+        set(v) { _letterSquare.value = v; prefs.letterSquare = v }
     private val _portraitOnly = mutableStateOf(prefs.portraitOnly)
     /** Start (and the launcher's own apps) stay upright, as on Windows Phone: no rotate button from Android. */
     var portraitOnly: Boolean

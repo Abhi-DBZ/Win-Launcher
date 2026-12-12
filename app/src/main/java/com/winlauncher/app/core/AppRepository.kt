@@ -442,6 +442,40 @@ class AppRepository(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /** Everyone in contacts with a phone number, A to Z, each with all their numbers; empty without access. */
+    suspend fun phoneContacts(): List<PhoneContact> = withContext(Dispatchers.IO) {
+        if (!hasContactsPermission()) return@withContext emptyList()
+        runCatching {
+            val byId = LinkedHashMap<Long, PhoneContact>()
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY, ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL,
+                    ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY
+                ),
+                null, null,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} COLLATE LOCALIZED ASC, ${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    val key = c.getString(1) ?: continue
+                    val number = c.getString(3)?.trim().orEmpty().ifEmpty { continue }
+                    val name = c.getString(2)?.trim().orEmpty().ifEmpty { number }
+                    val label = ContactsContract.CommonDataKinds.Phone.getTypeLabel(context.resources, c.getInt(4), c.getString(5)).toString()
+                    val now = byId.getOrPut(id) { PhoneContact(ContactsContract.Contacts.getLookupUri(id, key).toString(), name, emptyList()) }
+                    // The same number saved twice (with and without the country code) shows once
+                    val tail = number.filter(Char::isDigit).takeLast(9)
+                    if (now.numbers.none { it.second.filter(Char::isDigit).takeLast(9) == tail }) {
+                        byId[id] = now.copy(numbers = now.numbers + (label to number))
+                    }
+                }
+            }
+            byId.values.toList()
+        }.getOrDefault(emptyList())
+    }
+
     fun hasCallLogPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
 
@@ -551,6 +585,9 @@ data class CallEntry(
     /** The number's kind in the contact ("Mobile", "Work"...), or null. */
     val label: String? = null
 )
+
+/** A contact on the phone app's contacts page: [numbers] are (label, number), the main one first. */
+data class PhoneContact(val lookup: String, val name: String, val numbers: List<Pair<String, String>>)
 
 /** A starred contact on the phone app's speed dial. */
 data class Favourite(val lookup: String, val name: String, val number: String)

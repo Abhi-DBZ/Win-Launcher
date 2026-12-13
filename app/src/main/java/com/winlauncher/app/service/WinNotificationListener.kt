@@ -40,7 +40,9 @@ data class NotifItem(
     val postedAt: Long,
     val clearable: Boolean,
     val autoCancel: Boolean,
-    val intent: android.app.PendingIntent?
+    val intent: android.app.PendingIntent?,
+    /** The app takes an answer from the notification (see [NotificationHub.reply]). */
+    val canReply: Boolean = false
 )
 
 /**
@@ -131,14 +133,14 @@ object NotificationHub {
             val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
             if (title.isEmpty() && text.isEmpty()) return@forEach
             counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + unreadIn(n)
-            items += NotifItem(
-                sbn.key, sbn.packageName, title, text, sbn.postTime, sbn.isClearable,
-                (n.flags and Notification.FLAG_AUTO_CANCEL) != 0, n.contentIntent
-            )
             val reply = n.actions?.firstNotNullOfOrNull { a ->
                 val input = a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
                 if (input != null && a.actionIntent != null) ReplyAction(a, input) else null
             }
+            items += NotifItem(
+                sbn.key, sbn.packageName, title, text, sbn.postTime, sbn.isClearable,
+                (n.flags and Notification.FLAG_AUTO_CANCEL) != 0, n.contentIntent, reply != null
+            )
             reply?.let { replyActions[sbn.key] = it }
             val prev = latest[sbn.packageName]
             if (prev == null || sbn.postTime > prev.postedAt) {

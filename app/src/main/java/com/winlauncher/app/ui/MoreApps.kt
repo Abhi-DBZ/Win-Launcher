@@ -804,10 +804,14 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
             .then(swipe),
         verticalAlignment = Alignment.Top
     ) {
-        Column(Modifier.weight(1f).plainClick(n.title.ifBlank { n.text }) { actions.openNotification(n) }) {
-            if (n.title.isNotBlank()) BasicText(n.title, style = textStyle(17, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (n.text.isNotBlank()) BasicText(n.text, style = textStyle(15, color = p.fg.copy(alpha = 0.85f)), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            BasicText(listOfNotNull(appName, agoText(n.postedAt, now)).joinToString(" · "), style = textStyle(12, color = p.muted))
+        Column(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxWidth().plainClick(n.title.ifBlank { n.text }) { actions.openNotification(n) }) {
+                if (n.title.isNotBlank()) BasicText(n.title, style = textStyle(17, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (n.text.isNotBlank()) BasicText(n.text, style = textStyle(15, color = p.fg.copy(alpha = 0.85f)), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                BasicText(listOfNotNull(appName, agoText(n.postedAt, now)).joinToString(" · "), style = textStyle(12, color = p.muted))
+            }
+            // A message the app takes an answer to: reply right here, without opening the app
+            if (n.canReply) NotifReply(n)
         }
         if (n.clearable) {
             Box(Modifier.size(40.dp).plainClick("Dismiss") { NotificationHub.dismiss(n.key) }, contentAlignment = Alignment.Center) {
@@ -815,6 +819,54 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
             }
         }
     }
+}
+
+/** "reply" under a message: opens a box to type the answer, sent through the notification. */
+@Composable
+private fun NotifReply(n: NotifItem) {
+    val p = LocalPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var open by remember(n.key) { mutableStateOf(false) }
+    var text by remember(n.key) { mutableStateOf("") }
+    var failed by remember(n.key) { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (!open) {
+        BasicText(
+            "reply", style = textStyle(14, FontWeight.SemiBold, p.accentText),
+            modifier = Modifier.plainClick("Reply to ${n.title}") { open = true }.padding(top = 6.dp, bottom = 2.dp, end = 12.dp)
+        )
+        return
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    fun send() {
+        if (text.isBlank()) return
+        if (NotificationHub.reply(context, n.key, text)) { keyboard?.hide(); open = false; text = "" } else failed = true
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.BasicTextField(
+            value = text,
+            onValueChange = { text = it; failed = false },
+            textStyle = textStyle(15, color = Color(0xFF111111)),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),
+            maxLines = 4,
+            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Reply to ${n.title}" },
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    if (text.isEmpty()) BasicText("type a reply", style = textStyle(15, color = Color(0xFF767676)))
+                    inner()
+                }
+            }
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.size(38.dp).border(2.dp, p.fg, CircleShape).plainClick("Send") { send() },
+            contentAlignment = Alignment.Center
+        ) { Glyph(Glyphs.send, p.fg, 16.dp) }
+    }
+    if (failed) BasicText("Couldn't send. Open the app to answer.", style = textStyle(12, color = p.muted), modifier = Modifier.padding(top = 4.dp))
 }
 
 // ---------------------------------------------------------------- quick settings

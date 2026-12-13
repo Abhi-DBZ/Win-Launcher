@@ -1328,36 +1328,59 @@ private fun FolderPanel(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cell = (maxWidth - gapDp * (cols - 1)) / cols
             val rows = (apps.size + 1 + cols - 1) / cols
-            Column(verticalArrangement = Arrangement.spacedBy(gapDp)) {
-                for (r in 0 until rows) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(gapDp)) {
-                        for (c in 0 until cols) {
-                            val i = r * cols + c
-                            if (i < apps.size) {
-                                val app = apps[i]
-                                key(app.key) {
-                                    FolderAppTile(
-                                        app, cell, editing, state, repo,
-                                        onOpen = { onOpenApp(app) },
-                                        onHold = { editing = true },
-                                        onRemove = { state.takeOutOfFolder(folderKey, app.key) }
-                                    )
+            val stepPx = with(LocalDensity.current) { (cell + gapDp).toPx() }
+            // Edit mode: drag an app to a new place; the others make room while it moves, and the order is kept
+            var dragKey by remember { mutableStateOf<String?>(null) }
+            var dragFrom by remember { mutableIntStateOf(0) }
+            var drag by remember { mutableStateOf(Offset.Zero) }
+            LaunchedEffect(editing) { if (!editing) dragKey = null }
+            fun targetIndex(): Int =
+                (dragFrom + (drag.y / stepPx).roundToInt() * cols + (drag.x / stepPx).roundToInt()).coerceIn(0, (apps.size - 1).coerceAtLeast(0))
+            val order = if (dragKey != null && dragFrom in apps.indices) apps.toMutableList().apply { add(targetIndex(), removeAt(dragFrom)) } else apps
+            fun slot(i: Int) = IntOffset(((i % cols) * stepPx).roundToInt(), ((i / cols) * stepPx).roundToInt())
+            Box(Modifier.fillMaxWidth().height(cell * rows + gapDp * (rows - 1))) {
+                order.forEachIndexed { i, app ->
+                    key(app.key) {
+                        val dragging = app.key == dragKey
+                        val moved by androidx.compose.animation.core.animateIntOffsetAsState(slot(i), label = "folderSlot")
+                        FolderAppTile(
+                            app, cell, editing, state, repo,
+                            modifier = Modifier
+                                .offset {
+                                    if (dragging) slot(dragFrom) + IntOffset(drag.x.roundToInt(), drag.y.roundToInt()) else moved
                                 }
-                            } else if (i == apps.size) {
-                                Box(
-                                    Modifier
-                                        .size(cell)
-                                        .border(2.dp, p.muted, shapeOf(state.rounded))
-                                        .plainClick("Add apps to $name") { editing = false; onAdd() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Glyph(Glyphs.plus, p.fg, cell * 0.36f)
+                                .zIndex(if (dragging) 1f else 0f)
+                                .graphicsLayer { val s = if (dragging) 1.08f else 1f; scaleX = s; scaleY = s },
+                            onOpen = { onOpenApp(app) },
+                            onHold = { editing = true },
+                            onRemove = { state.takeOutOfFolder(folderKey, app.key) },
+                            onDragStart = { dragFrom = apps.indexOfFirst { it.key == app.key }; drag = Offset.Zero; dragKey = app.key },
+                            onDrag = { drag += it },
+                            onDragEnd = {
+                                if (dragKey != null && dragFrom in apps.indices) {
+                                    val keys = apps.map { it.key }.toMutableList().apply { add(targetIndex(), removeAt(dragFrom)) }
+                                    state.reorderFolder(folderKey, keys)
                                 }
+                                dragKey = null
                             }
-                        }
+                        )
                     }
                 }
+                Box(
+                    Modifier
+                        .offset { slot(apps.size) }
+                        .size(cell)
+                        .border(2.dp, p.muted, shapeOf(state.rounded))
+                        .plainClick("Add apps to $name") { editing = false; onAdd() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Glyph(Glyphs.plus, p.fg, cell * 0.36f)
+                }
             }
+        }
+        if (editing && apps.size > 1) {
+            Spacer(Modifier.height(8.dp))
+            Hint("Drag an app to change its place in the folder.")
         }
         if (apps.isEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -1374,9 +1397,13 @@ private fun FolderAppTile(
     editing: Boolean,
     state: LauncherState,
     repo: AppRepository,
+    modifier: Modifier = Modifier,
     onOpen: () -> Unit,
     onHold: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onDragStart: () -> Unit = {},
+    onDrag: (Offset) -> Unit = {},
+    onDragEnd: () -> Unit = {}
 ) {
     val p = LocalPalette.current
     val custom = state.customs[app.key]
@@ -1389,7 +1416,23 @@ private fun FolderAppTile(
     val openNow by rememberUpdatedState(onOpen)
     val holdNow by rememberUpdatedState(onHold)
     val editingNow by rememberUpdatedState(editing)
-    Box(Modifier.size(cell)) {
+    val dragStartNow by rememberUpdatedState(onDragStart)
+    val dragNow by rememberUpdatedState(onDrag)
+    val dragEndNow by rememberUpdatedState(onDragEnd)
+    Box(
+        modifier
+            .size(cell)
+            // Edit mode: the app follows the finger to a new place
+            .pointerInput(app.key, editing) {
+                if (!editing) return@pointerInput
+                androidx.compose.foundation.gestures.detectDragGestures(
+                    onDragStart = { dragStartNow() },
+                    onDragEnd = { dragEndNow() },
+                    onDragCancel = { dragEndNow() },
+                    onDrag = { change, amount -> change.consume(); dragNow(amount) }
+                )
+            }
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -1400,8 +1443,10 @@ private fun FolderAppTile(
                     onClick { if (!editingNow) openNow(); true }
                     onLongClick { holdNow(); true }
                 }
-                .pointerInput(app.key) {
-                    detectTapGestures(onTap = { if (!editingNow) openNow() }, onLongPress = { holdNow() })
+                // In edit mode no long press: holding still before dragging must not swallow the drag
+                .pointerInput(app.key, editing) {
+                    if (editing) detectTapGestures { }
+                    else detectTapGestures(onTap = { openNow() }, onLongPress = { holdNow() })
                 },
             contentAlignment = Alignment.Center
         ) {

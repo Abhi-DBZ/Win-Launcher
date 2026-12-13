@@ -458,6 +458,16 @@ class LauncherState(private val prefs: Prefs) {
         saveFolders()
     }
 
+    /**
+     * Saves the order of the apps in folder [folder] after one was dragged in its edit mode: [shown] is
+     * the new order of the apps on screen; any key not shown (an app since uninstalled) stays at the end.
+     */
+    fun reorderFolder(folder: String, shown: List<String>) {
+        val now = folders[folder] ?: return
+        folders[folder] = shown.filter { it in now } + now.filter { it !in shown }
+        saveFolders()
+    }
+
     private fun saveFolders() { prefs.folders = folders.toMap() }
 
     fun resize(id: Long) {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.27
+
+- **Medium tile spacing**: a new "Medium" choice between Small and Normal in Win Settings > tiles.
+- **Arrange apps in a folder**: open a folder, tap edit, and drag an app to a new place. The others make room as it
+  moves, and the order is kept (the folder tile shows the first apps in that order too).
+- **Reply from the action center**: a message the app takes an answer to (WhatsApp, Messages, Telegram...) now shows
+  "reply" under it. Type the answer there and send; the app does not open.
+
 ## v0.9.26
 
 - **No more hidden empty folders**: a folder whose apps were all taken out (or uninstalled) was hidden from Start but

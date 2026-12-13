@@ -241,6 +241,7 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
 private fun spacingName(gap: Int) = when {
     gap <= 2 -> "tight"
     gap <= 4 -> "small"
+    gap <= 6 -> "medium"
     gap <= 8 -> "normal"
     else -> "wide"
 }
@@ -422,7 +423,7 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Space between tiles", spacingName(state.tileGap))
-        ChipRow(listOf("Tight" to 2, "Small" to 4, "Normal" to 8, "Wide" to 12), state.tileGap, state.rounded) { state.tileGap = it }
+        ChipRow(listOf("Tight" to 2, "Small" to 4, "Medium" to 6, "Normal" to 8, "Wide" to 12), state.tileGap, state.rounded) { state.tileGap = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Space above the tiles")

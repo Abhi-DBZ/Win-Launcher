@@ -178,6 +178,8 @@ sealed interface Face {
     data class People(val people: List<Person>) : Face
     /** One person's tile: their photo (or initials); tap for call, message and their card. */
     data class Contact(val person: Person) : Face
+    /** The back of a tile with nothing new: its icon small, its name big (Win Settings > live tiles). */
+    data object Brand : Face
     /** An Android widget, drawn by its app. */
     data class Widget(val id: Int) : Face
     /** A music app's tile while it plays (or is paused): album art, song, and controls. */
@@ -278,6 +280,7 @@ fun StartScreen(
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
         buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes)
             ?.let { withCustom(it, state.customs[t.key]) }
+            ?.let { if (state.idleTiles && state.liveTiles) withIdleBack(it) else it }
             ?.let { i to it }
     }
     val cols = state.columns
@@ -290,7 +293,9 @@ fun StartScreen(
     // Live tiles flip one at a time, at random, every few seconds. Only while Start is on screen:
     // each flip draws frames for most of a second, so the loop stops (no timer, no frames) otherwise.
     val flips = remember { mutableStateMapOf<Long, Boolean>() }
-    val flippable = models.filter { it.second.back != null && it.second.tile.size.look != TileSize.Small }.map { it.second.tile.id }
+    val flippable = models.filter { (_, m) ->
+        m.tile.size.look != TileSize.Small && (m.back != null || (state.idleTiles && (m.front as? Face.People)?.people.orEmpty().size > 1))
+    }.map { it.second.tile.id }
     val flippableNow = rememberUpdatedState(flippable)
     // Tiles at least partly on screen (each tile reports it as it moves): only these flip, so a flip is never
     // spent, and drawn, on a tile scrolled out of sight
@@ -568,6 +573,7 @@ fun StartScreen(
                             screen = screen,
                             // A tile that lost its back face (a music app started playing) must not stay turned over
                             flipped = flips[m.tile.id] == true && state.liveTiles && m.back != null,
+                            turn = flips[m.tile.id] == true,
                             active = active,
                             onVisible = { seen -> if (seen) onScreenIds.add(m.tile.id) else onScreenIds.remove(m.tile.id) },
                             replyOpen = replyId == m.tile.id,
@@ -797,6 +803,8 @@ private fun TileView(
     photo: ImageBitmap?,
     screen: IntSize,
     flipped: Boolean,
+    /** Changes at each live tile turn, back face or not (the people tile swaps faces on it). */
+    turn: Boolean,
     active: Boolean,
     /** Called when the tile comes on screen or goes out of sight. */
     onVisible: (Boolean) -> Unit,
@@ -1014,16 +1022,16 @@ private fun TileView(
                     if (sliding) {
                         Box(Modifier.fillMaxSize().clipToBounds()) {
                             Box(Modifier.fillMaxSize().graphicsLayer { translationY = -slide * size.height }) {
-                                FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
+                                FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn)
                             }
                             if (slide > 0f) {
                                 Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - slide) * size.height }) {
-                                    FaceView(m.back!!, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
+                                    FaceView(m.back!!, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn)
                                 }
                             }
                         }
                     } else Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
-                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live)
+                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn)
                     }
                 }
             }
@@ -1454,7 +1462,8 @@ private fun FaceView(
     rootPos: State<Offset>,
     state: LauncherState,
     repo: AppRepository,
-    live: LiveInfo
+    live: LiveInfo,
+    turn: Boolean = false
 ) {
     val p = LocalPalette.current
     val ink = m.textColor
@@ -1544,8 +1553,27 @@ private fun FaceView(
                 }
             }
             is Face.Folder -> FolderFace(face, m.tile.size, small, ink, m.tileColor ?: p.accent, state, repo)
-            is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo)
+            is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo, turn)
             is Face.Contact -> PersonSquare(face.person, ink, state, repo, initialsSp = if (small) 18 else 34)
+            Face.Brand -> {
+                val wide = wDp > hDp * 1.5f
+                val iconDp = (min(wDp, hDp) * 0.22f).coerceIn(20f, 40f)
+                Box(Modifier.align(Alignment.TopStart).padding(10.dp)) {
+                    when {
+                        m.iconSpec != null && icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
+                        m.glyph != null -> Glyph(m.glyph, ink, iconDp.dp)
+                        icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
+                    }
+                }
+                val sp = when { hDp > 150f -> 30; wide -> 24; else -> 20 }
+                BasicText(
+                    m.label,
+                    style = textStyle(sp, FontWeight.Light, ink).copy(lineHeight = (sp * 1.12f).sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 8.dp)
+                )
+            }
             is Face.Widget -> WidgetFace(face.id, wDp, hDp, ink, editing = state.editingId != null) { state.editingId = m.tile.id }
             is Face.Music -> {
                 // Album art behind the song (Win Settings > music), darkened for the text and rings
@@ -1582,7 +1610,7 @@ private fun FaceView(
             }
         }
         // A music tile uses the bottom for its controls; a widget has no name line
-        if (!small && face !is Face.Music && face !is Face.Widget) {
+        if (!small && face !is Face.Music && face !is Face.Widget && face !is Face.Brand) {
             BasicText(
                 m.label,
                 style = textStyle(13, SemiLight, ink),
@@ -1736,7 +1764,7 @@ private fun MiniAppIcon(app: AppItem, state: LauncherState, repo: AppRepository,
 }
 
 @Composable
-private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: LauncherState, repo: AppRepository) {
+private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: LauncherState, repo: AppRepository, turn: Boolean) {
     if (face.people.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Glyph(Glyphs.people, ink, 30.dp)
@@ -1746,13 +1774,39 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: Lau
         return
     }
     val (cols, rows) = mosaicGrid(size)
+    val n = cols * rows
+    val people = face.people
+    // Who is on each square. Fewer people than squares: they repeat, as on the old people tile
+    val shown = remember(people, n) { androidx.compose.runtime.mutableStateListOf(*Array(n) { it % people.size }) }
+    val turns = remember(n) { List(n) { Animatable(0f) } }
+    val first = remember { booleanArrayOf(true) }
+    // At each live tile turn, up to three squares flip over, one after another, to someone not on the tile
+    // (as on Windows Phone's people tile). The turns come from Start's flip loop, so they stop off screen.
+    LaunchedEffect(turn) {
+        if (first[0]) { first[0] = false; return@LaunchedEffect }
+        if (people.size < 2 || !state.animations) return@LaunchedEffect
+        (0 until n).shuffled().take(minOf(3, n)).forEachIndexed { k, sq ->
+            launch {
+                delay(k * 260L)
+                turns[sq].animateTo(90f, tween(260, easing = LinearEasing))
+                val onTile = shown.toSet()
+                val pool = people.indices.filter { it !in onTile }.ifEmpty { people.indices.filter { it != shown[sq] } }
+                if (pool.isNotEmpty()) shown[sq] = pool.random()
+                turns[sq].snapTo(-90f)
+                turns[sq].animateTo(0f, tween(340, easing = FastOutSlowInEasing))
+            }
+        }
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (r in 0 until rows) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (c in 0 until cols) {
-                    // Fewer people than squares: they repeat, as on the old people tile
-                    val person = face.people[(r * cols + c) % face.people.size]
-                    Box(Modifier.weight(1f).fillMaxSize()) { PersonSquare(person, ink, state, repo) }
+                    val sq = r * cols + c
+                    val person = people[shown.getOrElse(sq) { sq }.coerceIn(0, people.size - 1)]
+                    Box(Modifier.weight(1f).fillMaxSize().graphicsLayer {
+                        rotationX = turns[sq].value
+                        cameraDistance = 12f * density
+                    }) { PersonSquare(person, ink, state, repo) }
                 }
             }
         }
@@ -1918,6 +1972,17 @@ private fun weatherGlyph(code: Int?): ImageVector = when (code ?: -1) {
     0, 1 -> Glyphs.sun
     in 51..67, in 80..82, in 95..99 -> Glyphs.rain
     else -> Glyphs.cloud
+}
+
+/**
+ * A tile with nothing new to show still turns over (Win Settings > live tiles): an app or contact tile
+ * to its name. Not a tile the user made still, a small one, or one that already has a back face.
+ */
+private fun withIdleBack(m: TileModel): TileModel {
+    if (m.still || m.back != null || m.tile.size.look == TileSize.Small) return m
+    val f = m.front
+    val idle = f is Face.Contact || (f is Face.Iconic && f.from == null)
+    return if (idle) m.copy(back = Face.Brand) else m
 }
 
 /** Applies the user's name, icon and colours for this tile. */

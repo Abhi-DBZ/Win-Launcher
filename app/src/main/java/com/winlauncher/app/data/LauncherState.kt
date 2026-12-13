@@ -62,6 +62,10 @@ class LauncherState(private val prefs: Prefs) {
         get() = _refreshMode.value
         set(v) { _refreshMode.value = v; prefs.refreshMode = v }
 
+    private val _idleTiles = mutableStateOf(prefs.idleTiles)
+    var idleTiles: Boolean
+        get() = _idleTiles.value
+        set(v) { _idleTiles.value = v; prefs.idleTiles = v }
     private val _photoMotion = mutableStateOf(prefs.photoMotion)
     var photoMotion: Boolean
         get() = _photoMotion.value

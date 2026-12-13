@@ -545,6 +545,11 @@ private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: Launche
     SwitchRow("Live tiles", "Tiles flip to show the next alarm, events, messages and music", state.liveTiles, state.rounded) {
         state.liveTiles = it
     }
+    if (state.liveTiles) SwitchRow(
+        "Animate tiles with nothing new",
+        "App and contact tiles turn over to their name, and the people tile swaps faces, even with no notifications. Turn a single tile still from its own menu.",
+        state.idleTiles, state.rounded
+    ) { state.idleTiles = it }
     SwitchRow("Unread counts", "The number of unread messages beside the icon on Messages, WhatsApp, mail and other tiles", state.unreadCounts, state.rounded) {
         state.unreadCounts = it
     }
@@ -768,71 +773,6 @@ private fun UpdatesPage(state: LauncherState, actions: LauncherActions) {
         }
     }
     ActionRow("All releases", "Opens the release page on GitHub.") { actions.openUrl("$SOURCE_URL/releases") }
-    AccessKeySection(state, actions)
-}
-
-/**
- * The GitHub access key: while the repository is private, the updater can only see and download
- * releases with a key that can read it. Typed once, kept on this phone, never shown again.
- */
-@Composable
-private fun AccessKeySection(state: LauncherState, actions: LauncherActions) {
-    val p = LocalPalette.current
-    val u = actions.updater
-    val hasKey by u.hasKey.collectAsState()
-    var draft by remember { mutableStateOf("") }
-    var focused by remember { mutableStateOf(false) }
-    Spacer(Modifier.height(8.dp))
-    SectionTitle("GitHub access key", if (hasKey) "saved" else "not set")
-    // With a key saved, the how-to and the box fold away behind "change key"
-    var open by remember { mutableStateOf(false) }
-    if (hasKey && !open) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetroButton("change key", state.rounded) { open = true }
-            MetroButton("remove key", state.rounded) { u.setKey(null); draft = "" }
-        }
-        return
-    }
-    Hint(
-        "The Win Launcher repository is private, so updates need a key that can read it. On GitHub (as Abhi-DBZ): " +
-            "Settings > Developer settings > Fine-grained tokens > Generate new token. Repository access: only " +
-            "Win-Launcher. Permissions: Contents, read-only. Paste the key here and tap save. It stays on this phone."
-    )
-    ActionRow("Make a key on GitHub", "Opens GitHub's new token page.") { actions.openUrl("https://github.com/settings/personal-access-tokens/new") }
-    BasicTextField(
-        value = draft,
-        onValueChange = { draft = it.trim() },
-        singleLine = true,
-        textStyle = textStyle(16, color = Color(0xFF111111)),
-        cursorBrush = SolidColor(p.accent),
-        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
-            autoCorrectEnabled = false
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { focused = it.isFocused }
-            .semantics { contentDescription = "GitHub access key" },
-        decorationBox = { inner ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .border(2.dp, if (focused) p.accent else Color.White)
-                    .padding(horizontal = 10.dp, vertical = 9.dp)
-            ) {
-                if (draft.isEmpty()) BasicText(if (hasKey) "new key (the saved one is hidden)" else "paste the key", style = textStyle(16, color = Color(0xFF767676)))
-                inner()
-            }
-        }
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MetroButton("save key", state.rounded) {
-            if (draft.isNotBlank()) { u.setKey(draft); draft = ""; open = false }
-        }
-        if (hasKey) MetroButton("remove key", state.rounded) { u.setKey(null); draft = "" }
-    }
 }
 
 @Composable

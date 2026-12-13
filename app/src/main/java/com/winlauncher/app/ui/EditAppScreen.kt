@@ -232,7 +232,7 @@ fun EditAppScreen(
                 state.rounded
             ) { on -> state.editCustom(key) { it.copy(live = if (on) null else false) } }
 
-            if (!folder && key != com.winlauncher.app.data.PHOTOS_TILE && com.winlauncher.app.data.parseWidget(key) == null && com.winlauncher.app.data.parseContact(key) == null && custom?.live != false) {
+            if (!folder && key != com.winlauncher.app.data.PHOTOS_TILE && key != PEOPLE_TILE && com.winlauncher.app.data.parseWidget(key) == null && custom?.live != false) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Live tile motion")
                     ChipRow(listOf("Flip" to "", "Slide up" to "slide", "Peek" to "peek"), custom?.anim ?: "", state.rounded) { v ->

@@ -26,8 +26,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** [assetApiUrl]: the APK through GitHub's API, the way to download it from a private repository with a key. */
-data class ReleaseInfo(val version: String, val notes: String, val apkUrl: String, val apkSize: Long, val pageUrl: String, val assetApiUrl: String = "")
+data class ReleaseInfo(val version: String, val notes: String, val apkUrl: String, val apkSize: Long, val pageUrl: String)
 
 /**
  * Idle -> Checking -> UpToDate | Available -> Downloading -> Downloaded -> Installing -> (app restarts).
@@ -68,25 +67,6 @@ class Updater(private val context: Context) {
 
     val hasUpdate: Boolean get() = _state.value.let { it is UpdateState.Available || it is UpdateState.Downloaded }
 
-    /**
-     * GitHub access key (a fine-grained token that can read the repository), for updates while the
-     * repository is private. Kept in this app's own storage only; not in backups.
-     */
-    private val _hasKey = MutableStateFlow(!prefs.getString(KEY_TOKEN, null).isNullOrBlank())
-    val hasKey: StateFlow<Boolean> = _hasKey
-    private val token: String? get() = prefs.getString(KEY_TOKEN, null)?.trim()?.takeIf { it.isNotEmpty() }
-
-    /** Saves (or with null/blank, forgets) the access key, then looks for an update with it. */
-    fun setKey(key: String?) {
-        val clean = key?.trim()?.takeIf { it.isNotEmpty() }
-        prefs.edit().apply { if (clean == null) remove(KEY_TOKEN) else putString(KEY_TOKEN, clean) }.apply()
-        _hasKey.value = clean != null
-        if (job?.isActive != true && _state.value !is UpdateState.Installing) {
-            _state.value = UpdateState.Idle
-            if (clean != null) check()
-        }
-    }
-
     /** Download a new version by itself when one is found and the phone is on Wi-Fi. */
     private val _autoWifi = MutableStateFlow(prefs.getBoolean(KEY_AUTO_WIFI, false))
     val autoWifi: StateFlow<Boolean> = _autoWifi
@@ -102,7 +82,6 @@ class Updater(private val context: Context) {
         caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
     }.getOrDefault(false)
 
-    private fun HttpURLConnection.auth() { token?.let { setRequestProperty("Authorization", "Bearer $it") } }
 
     init {
         active = this
@@ -221,12 +200,10 @@ class Updater(private val context: Context) {
         conn.readTimeout = 15_000
         conn.setRequestProperty("Accept", "application/vnd.github+json")
         conn.setRequestProperty("User-Agent", "WinLauncher-Android")
-        conn.auth()
         try {
             when (val code = runCatching { conn.responseCode }.getOrElse { error("No connection to GitHub. Try again when you are online.") }) {
                 200 -> Unit
-                404 -> error(if (token == null) "Can't see the releases: the repository is private. Add a GitHub access key below." else "Can't see the releases with this key.")
-                401 -> error("GitHub refused the access key. Add a new one below.")
+                404 -> error("Can't find the releases on GitHub.")
                 else -> error("GitHub answered $code. Try again later.")
             }
             val arr = org.json.JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
@@ -239,7 +216,7 @@ class Updater(private val context: Context) {
         }
     }
 
-    private fun latest(): ReleaseInfo? = fetchLatest(token)
+    private fun latest(): ReleaseInfo? = fetchLatest(context)
 
     private suspend fun fetchApk(r: ReleaseInfo) {
         dir.mkdirs()
@@ -276,32 +253,14 @@ class Updater(private val context: Context) {
         if (!part.renameTo(apk(r))) error("couldn't save the update")
     }
 
-    /**
-     * With a key: the asset through the API (Accept octet-stream + the key). GitHub answers with a
-     * redirect to a short-lived download link, which is opened without the key (the storage host
-     * refuses requests that carry one). Without a key: the public download link.
-     */
-    private fun openApk(r: ReleaseInfo): HttpURLConnection {
-        fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+    /** The public download link; GitHub redirects it to its storage host. */
+    private fun openApk(r: ReleaseInfo): HttpURLConnection =
+        (URL(r.apkUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 30_000
             setRequestProperty("User-Agent", "WinLauncher-Android")
+            instanceFollowRedirects = true
         }
-        if (token == null || r.assetApiUrl.isBlank()) return open(r.apkUrl).apply { instanceFollowRedirects = true }
-        val api = open(r.assetApiUrl).apply {
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/octet-stream")
-            auth()
-        }
-        val code = api.responseCode
-        if (code in 300..399) {
-            val to = api.getHeaderField("Location") ?: error("no download link")
-            api.disconnect()
-            return open(to).apply { instanceFollowRedirects = true }
-        }
-        if (code == 401 || code == 404) { api.disconnect(); error("the access key can't download it") }
-        return api
-    }
 
     private suspend fun currentCoroutineContextEnsureActive() = kotlinx.coroutines.currentCoroutineContext().ensureActive()
 
@@ -331,30 +290,25 @@ class Updater(private val context: Context) {
 
     companion object {
         const val REPO = "Abhi-DBZ/Win-Launcher"
+        /** Where 0.9.21 and older kept the GitHub access key; wiped, the repository is public now. */
         private const val KEY_TOKEN = "github_token"
         private const val KEY_AUTO_WIFI = "auto_wifi"
         @Volatile var foreground = false
         @Volatile internal var active: Updater? = null
         const val PREFS = "win_updater"
 
-        /** The newest release on GitHub, read with the access key if there is one. Throws on a failure. */
-        fun fetchLatest(token: String?): ReleaseInfo? {
+        /** The newest release on GitHub. Throws on a failure. */
+        fun fetchLatest(): ReleaseInfo? {
             val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000
             conn.readTimeout = 15_000
             conn.setRequestProperty("Accept", "application/vnd.github+json")
             conn.setRequestProperty("User-Agent", "WinLauncher-Android")
-            token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
             try {
                 when (val code = conn.responseCode) {
                     200 -> Unit
-                    // GitHub answers 404 for a private repository as well as a missing one
-                    404 -> error(
-                        if (token == null) "Can't see the releases: the repository is private. Add a GitHub access key below."
-                        else "Can't see the releases with this key. Check that it can read Win-Launcher (Contents: read-only)."
-                    )
-                    401 -> error("GitHub refused the access key. It may be mistyped or expired: add a new one below.")
-                    403 -> error("GitHub said no (too many checks, or the key lacks access). Try again later.")
+                    404 -> error("Can't find the releases on GitHub.")
+                    403 -> error("GitHub said no (too many checks). Try again later.")
                     else -> error("GitHub answered $code")
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -366,18 +320,18 @@ class Updater(private val context: Context) {
                     notes = json.optString("body"),
                     apkUrl = apk.getString("browser_download_url"),
                     apkSize = apk.optLong("size", 0L),
-                    pageUrl = json.optString("html_url", "https://github.com/$REPO/releases"),
-                    assetApiUrl = apk.optString("url")
+                    pageUrl = json.optString("html_url", "https://github.com/$REPO/releases")
                 )
             } finally {
                 conn.disconnect()
             }
         }
 
-        /** The same, with the key saved in the updater's settings (for the background check). */
-        fun fetchLatest(context: Context): ReleaseInfo? = fetchLatest(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOKEN, null)?.trim()?.takeIf { it.isNotEmpty() }
-        )
+        /** For the background check; also wipes an access key an older version saved. */
+        fun fetchLatest(context: Context): ReleaseInfo? {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { if (it.contains(KEY_TOKEN)) it.edit().remove(KEY_TOKEN).apply() }
+            return fetchLatest()
+        }
 
 
         fun isNewer(remote: String, local: String): Boolean {

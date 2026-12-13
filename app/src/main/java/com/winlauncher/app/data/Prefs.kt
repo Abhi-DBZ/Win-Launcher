@@ -82,6 +82,11 @@ class Prefs(context: Context) {
             .getOrElse { if (sp.getBoolean("high_refresh", false)) RefreshMode.High else RefreshMode.Dynamic }
         set(v) = sp.edit().putString("refresh_mode", v.name).apply()
 
+    /** Tiles with nothing new still animate: app and contact tiles turn to their name, the people tile swaps faces. */
+    var idleTiles: Boolean
+        get() = sp.getBoolean("idle_tiles", true)
+        set(v) = sp.edit().putBoolean("idle_tiles", v).apply()
+
     /** Slow zoom on the photos tile. Off by default: it redraws the tile on every frame. */
     var photoMotion: Boolean
         get() = sp.getBoolean("photo_motion", false)

@@ -458,7 +458,8 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                 Spacer(Modifier.height(12.dp))
                 if (state.playerArt) {
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                        val side = androidx.compose.ui.unit.min(maxWidth, maxHeight)
+                        // 80% of the space there is, so the art doesn't crowd the page
+                        val side = androidx.compose.ui.unit.min(maxWidth, maxHeight) * 0.8f
                         if (side >= 64.dp) {
                             Box(Modifier.size(side).background(p.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
                                 val art: ImageBitmap? = np.art

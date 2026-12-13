@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.22
+
+- **No more GitHub access key**: the repository is public, so updates need no key. The key section is gone from
+  Settings > updates, and a key saved by an older version is wiped from the phone.
+- **Smaller album art**: the art on the music page is 80% of its old size.
+- **Tiles with nothing new still animate** (Settings > live tiles, on by default): app and contact tiles turn over
+  to their name, and the people tile flips a few faces at a time to other people, as on Windows Phone. It uses the
+  same one-flip-every-few-seconds loop as other live tiles, so it costs no extra battery. Turn a single tile still
+  from its own menu; contact tiles can now pick flip, slide up or peek too.
+
 ## v0.9.21
 
 - **Music, a touch of Xbox Music 8.1**: the song and "by artist" now sit above the album art, the seek bar has the

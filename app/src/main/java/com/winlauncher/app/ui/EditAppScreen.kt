@@ -232,6 +232,27 @@ fun EditAppScreen(
                 state.rounded
             ) { on -> state.editCustom(key) { it.copy(live = if (on) null else false) } }
 
+            // When the tile animates: with something new (notifications, events, info), with nothing new
+            // (it turns over to its name; the people tile swaps faces), or both
+            val widget = com.winlauncher.app.data.parseWidget(key) != null
+            val contact = com.winlauncher.app.data.parseContact(key) != null
+            val canNews = !folder && !widget && !contact && key != PEOPLE_TILE && key != com.winlauncher.app.data.PHOTOS_TILE
+            val canIdle = !folder && !widget && key != com.winlauncher.app.data.PHOTOS_TILE
+            if (custom?.live != false && (canNews || canIdle)) {
+                if (canNews) SwitchRow(
+                    "Animate with news",
+                    "Turns over to show notifications, events or info.",
+                    custom?.news != false,
+                    state.rounded
+                ) { on -> state.editCustom(key) { it.copy(news = if (on) null else false) } }
+                if (canIdle) SwitchRow(
+                    "Animate with nothing new",
+                    if (key == PEOPLE_TILE) "Swaps a few faces now and then." else "Turns over to its name when there are no notifications.",
+                    custom?.idle ?: state.idleTiles,
+                    state.rounded
+                ) { on -> state.editCustom(key) { it.copy(idle = if (on == state.idleTiles) null else on) } }
+            }
+
             if (!folder && key != com.winlauncher.app.data.PHOTOS_TILE && key != PEOPLE_TILE && com.winlauncher.app.data.parseWidget(key) == null && custom?.live != false) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Live tile motion")

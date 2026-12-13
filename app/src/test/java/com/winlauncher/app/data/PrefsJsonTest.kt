@@ -23,7 +23,7 @@ class PrefsJsonTest {
     @Test
     fun iconSizeAndLiveSwitchAreSaved() {
         val customs = mapOf(
-            "a/A#0" to AppCustom(label = "Mail", iconScale = 1.2f, live = false, badge = false),
+            "a/A#0" to AppCustom(label = "Mail", iconScale = 1.2f, live = false, badge = false, news = false, idle = true),
             "w:clock" to AppCustom(tileColor = 0xFF00FF00.toInt())
         )
         val back = Prefs.parseCustoms(Prefs.customsJson(customs))

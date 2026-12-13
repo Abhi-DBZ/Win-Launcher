@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.24
+
+- **Choose when each tile animates**: a tile's own menu (under Live tile) now has two switches, "Animate with news"
+  (turns over to show notifications, events or info) and "Animate with nothing new" (turns over to its name; the
+  people tile swaps faces). Keep both, either one, or neither. "Animate with nothing new" starts from the setting in
+  Win Settings > live tiles, and a tile's own choice wins over it.
+- **Small tiles animate too**: bars (2x1, 3x1, 4x1) now turn over like bigger tiles, to the sender and message
+  beside the app's icon, or to the icon and name when there is nothing new. The people tile swaps faces at every
+  size, and a contact tile at 1x1 or 1x2 turns between the photo and the initials. 1x1 and 1x2 app tiles stay still:
+  there is no room for a message or a name.
+
 ## v0.9.23
 
 - **Music page without the gap**: the seek bar and "Up next" now sit right under the album art, and the play buttons

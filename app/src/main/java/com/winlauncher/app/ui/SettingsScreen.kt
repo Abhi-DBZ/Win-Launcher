@@ -547,7 +547,7 @@ private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: Launche
     }
     if (state.liveTiles) SwitchRow(
         "Animate tiles with nothing new",
-        "App and contact tiles turn over to their name, and the people tile swaps faces, even with no notifications. Turn a single tile still from its own menu.",
+        "App and contact tiles turn over to their name, and the people tile swaps faces, even with no notifications. Each tile's own menu can change this for that tile.",
         state.idleTiles, state.rounded
     ) { state.idleTiles = it }
     SwitchRow("Unread counts", "The number of unread messages beside the icon on Messages, WhatsApp, mail and other tiles", state.unreadCounts, state.rounded) {

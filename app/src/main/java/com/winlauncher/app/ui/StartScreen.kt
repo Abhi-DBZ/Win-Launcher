@@ -280,7 +280,7 @@ fun StartScreen(
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
         buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes)
             ?.let { withCustom(it, state.customs[t.key]) }
-            ?.let { if (state.idleTiles && state.liveTiles) withIdleBack(it) else it }
+            ?.let { if (state.liveTiles) withIdleBack(it, state.customs[t.key]?.idle ?: state.idleTiles) else it }
             ?.let { i to it }
     }
     val cols = state.columns
@@ -294,7 +294,10 @@ fun StartScreen(
     // each flip draws frames for most of a second, so the loop stops (no timer, no frames) otherwise.
     val flips = remember { mutableStateMapOf<Long, Boolean>() }
     val flippable = models.filter { (_, m) ->
-        m.tile.size.look != TileSize.Small && (m.back != null || (state.idleTiles && (m.front as? Face.People)?.people.orEmpty().size > 1))
+        val sz = m.tile.size
+        val backFits = sz.look != TileSize.Small || (sz.h == 1 && sz.w >= 2) || m.front is Face.Contact
+        (m.back != null && backFits) ||
+            ((state.customs[m.tile.key]?.idle ?: state.idleTiles) && (m.front as? Face.People)?.people.orEmpty().size > 1)
     }.map { it.second.tile.id }
     val flippableNow = rememberUpdatedState(flippable)
     // Tiles at least partly on screen (each tile reports it as it moves): only these flip, so a flip is never
@@ -867,7 +870,10 @@ private fun TileView(
     val flip by animateFloatAsState(if (flipped) 180f else 0f, tween(800, easing = FastOutSlowInEasing), label = "flip")
     // Slide: the other side slides up and stays until the next turn. Peek: it slides up, then back
     // down after a moment, at every turn.
-    val sliding = (m.anim == "slide" || m.anim == "peek") && m.back != null && !small
+    // Of the tiles one block wide or high, only bars (2x1 and longer) and contact tiles turn over: a 1x1 app tile
+    // has no room for a message or a name
+    val backFits = !small || (placed.h == 1 && placed.w >= 2) || m.front is Face.Contact
+    val sliding = (m.anim == "slide" || m.anim == "peek") && m.back != null && backFits
     var peekUp by remember { mutableStateOf(false) }
     val firstTurn = remember { booleanArrayOf(true) }
     LaunchedEffect(flipped, m.anim) {
@@ -996,7 +1002,7 @@ private fun TileView(
                     .fillMaxSize()
                     .graphicsLayer {
                         // No back face: never shown turned over, even mid-flip
-                        rotationX = if (m.back == null || sliding) 0f else flip
+                        rotationX = if (m.back == null || sliding || !backFits) 0f else flip
                         cameraDistance = 14f * density.density
                     }
             ) {
@@ -1008,15 +1014,15 @@ private fun TileView(
                         seed = m.tile.id
                     )
                 } else {
-                    val showBack = !sliding && flip > 90f && m.back != null && !small
+                    val showBack = !sliding && flip > 90f && m.back != null && backFits
                     val front = m.front
                     val face = when {
+                        showBack -> m.back!!
                         // A small music tile keeps its play/pause ring
                         small && (front is Face.Folder || front is Face.People || front is Face.Music || front is Face.Contact) -> front
                         // Battery, steps, notes, weather...: their value, laid out to fit (see CompactText)
                         small && front is Face.Text && (front.big != null || front.lines.isNotEmpty()) -> front
                         small -> Face.Iconic((front as? Face.Iconic)?.count ?: 0)
-                        showBack -> m.back!!
                         else -> front
                     }
                     if (sliding) {
@@ -1555,7 +1561,27 @@ private fun FaceView(
             is Face.Folder -> FolderFace(face, m.tile.size, small, ink, m.tileColor ?: p.accent, state, repo)
             is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo, turn)
             is Face.Contact -> PersonSquare(face.person, ink, state, repo, initialsSp = if (small) 18 else 34)
-            Face.Brand -> {
+            Face.Brand -> if (small) {
+                if (wDp >= hDp * 1.6f) Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val iconDp = (hDp * 0.42f).coerceIn(16f, 36f)
+                    when {
+                        m.iconSpec != null && icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
+                        m.glyph != null -> Glyph(m.glyph, ink, iconDp.dp)
+                        icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    BasicText(
+                        m.label, style = textStyle(min(hDp * 0.3f, 24f).roundToInt(), FontWeight.Light, ink),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    val initials = m.label.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+                    BasicText(
+                        initials.ifBlank { "?" }, style = textStyle(min(wDp * 0.4f, 34f).roundToInt(), FontWeight.Light, ink),
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            } else {
                 val wide = wDp > hDp * 1.5f
                 val iconDp = (min(wDp, hDp) * 0.22f).coerceIn(20f, 40f)
                 Box(Modifier.align(Alignment.TopStart).padding(10.dp)) {
@@ -1584,7 +1610,7 @@ private fun FaceView(
                 }
                 MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
             }
-            is Face.Text -> if (small) CompactText(face, m.glyph, wDp, hDp, ink) else {
+            is Face.Text -> if (small) CompactText(face, m.glyph, wDp, hDp, ink, icon) else {
                 val lineSize = if (hDp > 150f) 14 else 12
                 Column(
                     Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
@@ -1819,7 +1845,7 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: Lau
  * Tall (1x2 and taller): the glyph above the value.
  */
 @Composable
-private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vector.ImageVector?, wDp: Float, hDp: Float, ink: Color) {
+private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vector.ImageVector?, wDp: Float, hDp: Float, ink: Color, icon: ImageBitmap? = null) {
     val big = face.big
     val line = face.lines.firstOrNull()?.text
     @Composable
@@ -1835,10 +1861,18 @@ private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vec
             if (glyph != null) {
                 Glyph(glyph, ink, (hDp * 0.36f).dp)
                 Spacer(Modifier.width(10.dp))
+            } else if (icon != null) {
+                Image(icon, contentDescription = null, modifier = Modifier.size((hDp * 0.42f).coerceIn(16f, 36f).dp))
+                Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f)) {
                 if (big != null) Value(big, min(hDp * 0.38f, 30f))
-                if (line != null) Small(line, if (hDp > 70f) 12 else 10)
+                if (line != null) {
+                    // No value (a message): the sender in bold and the message under it
+                    if (big == null) BasicText(line, style = textStyle(if (hDp > 70f) 13 else 11, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    else Small(line, if (hDp > 70f) 12 else 10)
+                }
+                if (big == null) face.lines.getOrNull(1)?.text?.takeIf { it.isNotBlank() }?.let { Small(it, if (hDp > 70f) 12 else 10) }
             }
         }
         // Tall: glyph on top, value under it
@@ -1975,13 +2009,15 @@ private fun weatherGlyph(code: Int?): ImageVector = when (code ?: -1) {
 }
 
 /**
- * A tile with nothing new to show still turns over (Win Settings > live tiles): an app or contact tile
- * to its name. Not a tile the user made still, a small one, or one that already has a back face.
+ * A tile with nothing new to show still turns over (Win Settings > live tiles, or the tile's own menu): an
+ * app or contact tile to its name. Not a tile the user made still, a small one, or one that already has a back face.
  */
-private fun withIdleBack(m: TileModel): TileModel {
-    if (m.still || m.back != null || m.tile.size.look == TileSize.Small) return m
+private fun withIdleBack(m: TileModel, on: Boolean): TileModel {
+    if (!on || m.still || m.back != null) return m
     val f = m.front
-    val idle = f is Face.Contact || (f is Face.Iconic && f.from == null)
+    val sz = m.tile.size
+    val bar = sz.h == 1 && sz.w >= 2
+    val idle = f is Face.Contact || (f is Face.Iconic && f.from == null && (sz.look != TileSize.Small || bar))
     return if (idle) m.copy(back = Face.Brand) else m
 }
 
@@ -2005,7 +2041,8 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
         iconScale = c.iconScale ?: 1f,
         still = liveOff,
         anim = c.anim,
-        back = if (liveOff) null else m.back,
+        // "Animate with news" off in the tile's menu: it no longer turns over to its notifications or info
+        back = if (liveOff || c.news == false) null else m.back,
         reply = if (liveOff) null else m.reply,
         // A still folder or people tile shows its plain icon instead of the little pictures
         front = when {

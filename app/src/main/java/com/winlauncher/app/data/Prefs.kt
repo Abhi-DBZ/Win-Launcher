@@ -32,10 +32,15 @@ data class AppCustom(
     /** False: no unread count on this tile. Null = shown. */
     val badge: Boolean? = null,
     /** How a live tile shows its other side: null = flip, "slide" = slides up, "peek" = slides up for a moment. */
-    val anim: String? = null
+    val anim: String? = null,
+    /** False: the tile no longer turns over to show notifications, events or info. Null = it does. */
+    val news: Boolean? = null,
+    /** Turns over to its name when there is nothing new. Null = as Win Settings > live tiles says. */
+    val idle: Boolean? = null
 ) {
     val isEmpty: Boolean
-        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null && badge == null && anim == null
+        get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null && badge == null && anim == null &&
+            news == null && idle == null
 }
 
 /** A favourite contact on the people tile. [lookup] is the contact's lookup URI. */
@@ -262,6 +267,8 @@ class Prefs(context: Context) {
                 c.live?.let { j.put("live", it) }
                 c.badge?.let { j.put("badge", it) }
                 c.anim?.let { j.put("anim", it) }
+                c.news?.let { j.put("news", it) }
+                c.idle?.let { j.put("idle", it) }
                 o.put(key, j)
             }
             return o.toString()
@@ -281,7 +288,9 @@ class Prefs(context: Context) {
                         iconScale = if (j.has("iconScale")) j.getDouble("iconScale").toFloat() else null,
                         live = if (j.has("live")) j.getBoolean("live") else null,
                         badge = if (j.has("badge")) j.getBoolean("badge") else null,
-                        anim = if (j.has("anim")) j.getString("anim") else null
+                        anim = if (j.has("anim")) j.getString("anim") else null,
+                        news = if (j.has("news")) j.getBoolean("news") else null,
+                        idle = if (j.has("idle")) j.getBoolean("idle") else null
                     )
                 }
             }.getOrDefault(emptyMap())

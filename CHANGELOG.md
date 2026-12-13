@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.23
+
+- **Music page without the gap**: the seek bar and "Up next" now sit right under the album art, and the play buttons
+  are centred in the space left below them, so there is no empty block between the art and the seek bar.
+
 ## v0.9.22
 
 - **No more GitHub access key**: the repository is public, so updates need no key. The key section is gone from

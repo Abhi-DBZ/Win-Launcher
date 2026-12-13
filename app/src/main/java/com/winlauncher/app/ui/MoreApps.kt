@@ -456,48 +456,51 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                 BasicText(np.title, style = textStyle(if (state.playerArt) 22 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (np.artist.isNotBlank()) BasicText("by ${np.artist}", style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
-                if (state.playerArt) {
-                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                        // 80% of the space there is, so the art doesn't crowd the page
-                        val side = androidx.compose.ui.unit.min(maxWidth, maxHeight) * 0.8f
-                        if (side >= 64.dp) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    // The art (80% of the width at most), then the seek bar and "up next" right under it. The
+                    // buttons sit in the middle of the space that is left, so nothing floats in a gap.
+                    val reserve = (if (next != null) 190 else 145).dp
+                    val side = androidx.compose.ui.unit.min(maxWidth * 0.8f, maxHeight - reserve)
+                    Column(Modifier.fillMaxSize()) {
+                        if (state.playerArt && side >= 64.dp) {
                             Box(Modifier.size(side).background(p.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
                                 val art: ImageBitmap? = np.art
                                 if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 else Glyph(Glyphs.music, Color.White, side * 0.35f)
                             }
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        pos?.let { (at, length) ->
+                            if (length > 0) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Muted(ClockData.timerText(at - 999L), 13)
+                                    Spacer(Modifier.width(10.dp))
+                                    Box(Modifier.weight(1f)) { SeekBar(at, length) { live.seekTo(it); pos = it to length } }
+                                    Spacer(Modifier.width(10.dp))
+                                    Muted("-" + ClockData.timerText((length - at).coerceAtLeast(0L)), 13)
+                                }
+                            }
+                        }
+                        if (next != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Muted("Up next:", 14)
+                            BasicText(
+                                next.title.ifBlank { "untitled" } + if (next.subtitle.isNotBlank()) " - ${next.subtitle}" else "",
+                                style = textStyle(15, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                RoundButton(Glyphs.prev, "Previous", 60) { live.skip(next = false) }
+                                Spacer(Modifier.width(24.dp))
+                                RoundButton(if (np.playing) Glyphs.pause else Glyphs.play, if (np.playing) "Pause" else "Play", 76) { live.playPause() }
+                                Spacer(Modifier.width(24.dp))
+                                RoundButton(Glyphs.next, "Next", 60) { live.skip(next = true) }
+                            }
                         }
                     }
-                } else Spacer(Modifier.weight(1f))
-                Spacer(Modifier.height(6.dp))
-                pos?.let { (at, length) ->
-                    if (length > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Muted(ClockData.timerText(at - 999L), 13)
-                            Spacer(Modifier.width(10.dp))
-                            Box(Modifier.weight(1f)) { SeekBar(at, length) { live.seekTo(it); pos = it to length } }
-                            Spacer(Modifier.width(10.dp))
-                            Muted("-" + ClockData.timerText((length - at).coerceAtLeast(0L)), 13)
-                        }
-                    }
                 }
-                if (next != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Muted("Up next:", 14)
-                    BasicText(
-                        next.title.ifBlank { "untitled" } + if (next.subtitle.isNotBlank()) " - ${next.subtitle}" else "",
-                        style = textStyle(15, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(Glyphs.prev, "Previous", 60) { live.skip(next = false) }
-                    Spacer(Modifier.width(24.dp))
-                    RoundButton(if (np.playing) Glyphs.pause else Glyphs.play, if (np.playing) "Pause" else "Play", 76) { live.playPause() }
-                    Spacer(Modifier.width(24.dp))
-                    RoundButton(Glyphs.next, "Next", 60) { live.skip(next = true) }
-                }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(8.dp))
             }
         } else {
             if (queue.isEmpty()) Hint("This player does not share its queue.")

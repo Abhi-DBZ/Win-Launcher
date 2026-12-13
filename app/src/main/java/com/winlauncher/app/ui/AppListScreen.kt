@@ -192,19 +192,9 @@ fun AppListScreen(
     }
     val now = remember(apps, active) { System.currentTimeMillis() }
     val opened = state.opened
-    // The games hub sits in the list like any app, under G (and turns up when searching for "games")
-    val anyGames = remember(apps, state.gamesAdded, state.gamesRemoved) { apps.any { state.isGame(it) } }
-    val gamesShown = !selecting && state.gamesInList && anyGames && (q.isEmpty() || matches("games", q))
-    val gamesItem = remember { AppItem(GAMES_ROW, "", "", "Games", android.os.Process.myUserHandle(), true) }
-    val groups = remember(filtered, gamesShown) {
+    val groups = remember(filtered) {
         val map = LinkedHashMap<String, MutableList<AppItem>>()
         filtered.forEach { map.getOrPut(letterOf(nameOf(it))) { mutableListOf() }.add(it) }
-        if (gamesShown) {
-            val list = map.getOrPut(letterOf("Games")) { mutableListOf() }
-            val collator = Collator.getInstance()
-            val at = list.indexOfFirst { collator.compare(nameOf(it), "Games") > 0 }.let { if (it < 0) list.size else it }
-            list.add(at, gamesItem)
-        }
         map.entries.sortedBy { JUMP_LETTERS.indexOf(it.key) }.map { it.key to it.value.toList() }
     }
     // Win Settings is the list's first row (and turns up when searching for it)
@@ -310,10 +300,6 @@ fun AppListScreen(
                         }
                     }
                     swingItems(state, list, key = { it.key }) { app ->
-                        if (app.key == GAMES_ROW) {
-                            GamesRow(state.rounded) { menuFor = null; state.gamesOpen = true }
-                            return@swingItems
-                        }
                         AppRow(
                             app = app,
                             name = nameOf(app),
@@ -539,24 +525,6 @@ private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> U
             Spacer(Modifier.width(8.dp))
             BasicText("update", style = textStyle(12, FontWeight.SemiBold, p.accentText))
         }
-    }
-}
-
-/** Key of the games hub's row in the app list (not an app). */
-private const val GAMES_ROW = "games-hub"
-
-@Composable
-private fun GamesRow(rounded: Boolean, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().plainClick("Games", onClick).padding(top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(48.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
-            Glyph(Glyphs.gamepad, Color.White, 30.dp)
-        }
-        Spacer(Modifier.width(14.dp))
-        BasicText("Games", style = textStyle(20, SemiLight, p.fg), maxLines = 1)
     }
 }
 

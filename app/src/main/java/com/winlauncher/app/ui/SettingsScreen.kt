@@ -207,7 +207,6 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Icon pack", "tiles", "icons pack nova adw lawnchair"),
     Triple("Letter square while scrolling", "app list", "alphabet letter scroll index"),
     Triple("Recent apps", "app list", "recents last opened"),
-    Triple("Games row in the app list", "app list", "games hub play gaming"),
     Triple("Hidden apps", "hidden apps", "hide hidden private lock"),
     Triple("Live tiles on or off", "live tiles", "live flip animate"),
     Triple("Unread counts", "live tiles", "badge number unread count"),
@@ -403,9 +402,6 @@ private fun AppListPage(state: LauncherState, onOpen: (String) -> Unit) {
     ) { state.letterSquare = it }
     SwitchRow("Recent apps", "A row of the last apps you opened, at the top of the app list.", state.showRecents, state.rounded) {
         state.showRecents = it
-    }
-    SwitchRow("Games", "Games shows in the app list under G, like any app. It opens the games hub: every game in one place.", state.gamesInList, state.rounded) {
-        state.gamesInList = it
     }
     ActionRow("Hidden apps", if (state.hidden.isEmpty()) "None hidden. Tap to hide apps from the app list." else "${state.hidden.size} hidden. Tap to see or change them.") {
         onOpen("hidden apps")

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.30
+
+- **Games out of the app list**: All apps no longer shows a Games entry. Open the games hub from the Games tile
+  (Win Settings > add a tile).
+
 ## v0.9.29
 
 - **Bounce removed**: the ends of Start and the app list are back to how they were before 0.9.28.

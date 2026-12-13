@@ -148,6 +148,7 @@ fun AppListScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     var query by rememberSaveable { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
+    val listBounce = rememberEdgeBounce()
     var jumpOpen by remember { mutableStateOf(false) }
     // Select mode: tick several apps, then pin them all at once
     var selecting by remember { mutableStateOf(false) }
@@ -199,6 +200,9 @@ fun AppListScreen(
     }
     // Win Settings is the list's first row (and turns up when searching for it)
     val settingsShown = !selecting && (q.isEmpty() || matches("win settings", q))
+    // The games hub's door, under Win Settings (and when searching for "games")
+    val anyGames = remember(apps, state.gamesAdded, state.gamesRemoved) { apps.any { state.isGame(it) } }
+    val gamesShown = !selecting && state.gamesInList && anyGames && (q.isEmpty() || matches("games", q))
     // Recent apps: a row of icons above the list (not while searching or selecting); hidden apps stay out
     val byKey = remember(apps) { apps.associateBy { it.key } }
     val recentApps = if (q.isEmpty() && !selecting && state.showRecents) state.recents.mapNotNull { byKey[it] }.filter { it.key !in hidden }.take(5) else emptyList()
@@ -208,8 +212,8 @@ fun AppListScreen(
     }
     val settingHits = remember(q) { if (q.length >= 2) SettingsSearch.filter { s -> matches(s.name, q) || s.words.any { matches(it, q) } }.take(6) else emptyList() }
     // Index of each letter box in the list, for the jump grid
-    val headerIndex = remember(groups, settingsShown, selecting, recentApps.isNotEmpty()) {
-        var i = (if (settingsShown) 1 else 0) + (if (selecting) 1 else 0) + (if (recentApps.isNotEmpty()) 1 else 0)
+    val headerIndex = remember(groups, settingsShown, gamesShown, selecting, recentApps.isNotEmpty()) {
+        var i = (if (settingsShown) 1 else 0) + (if (gamesShown) 1 else 0) + (if (selecting) 1 else 0) + (if (recentApps.isNotEmpty()) 1 else 0)
         groups.associate { (letter, list) -> (letter to i).also { i += 1 + list.size } }
     }
 
@@ -267,7 +271,7 @@ fun AppListScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().edgeBounce(listBounce, state.animations),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
             ) {
                 if (selecting) {
@@ -281,6 +285,9 @@ fun AppListScreen(
                 }
                 if (settingsShown) {
                     swingItem(state, key = "settings") { SettingsRow(state.rounded, updateReady, onOpenSettings) }
+                }
+                if (gamesShown) {
+                    swingItem(state, key = "games") { GamesRow(state.rounded) { menuFor = null; state.gamesOpen = true } }
                 }
                 if (recentApps.isNotEmpty()) {
                     swingItem(state, key = "recent") { RecentRow(recentApps, repo, state) { onLaunch(it) } }
@@ -525,6 +532,21 @@ private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> U
             Spacer(Modifier.width(8.dp))
             BasicText("update", style = textStyle(12, FontWeight.SemiBold, p.accentText))
         }
+    }
+}
+
+@Composable
+private fun GamesRow(rounded: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().plainClick("Games", onClick).padding(top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(48.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
+            Glyph(Glyphs.gamepad, Color.White, 30.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        BasicText("Games", style = textStyle(20, SemiLight, p.fg), maxLines = 1)
     }
 }
 

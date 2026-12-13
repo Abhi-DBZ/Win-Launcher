@@ -90,7 +90,7 @@ private fun OverlayHeader(title: String, onBack: () -> Unit, onEdit: (() -> Unit
 
 /** A small menu along the bottom of the screen. */
 @Composable
-private fun BottomMenu(title: String, items: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
+internal fun BottomMenu(title: String, items: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     Box(
         Modifier
@@ -274,83 +274,6 @@ private fun NameField(value: String, placeholder: String, onChange: (String) -> 
     )
 }
 
-/**
- * The people tile opened: favourite contacts. Tap opens their contact card (call, message,
- * WhatsApp...), hold removes them, the last square adds someone.
- */
-@Composable
-fun PeopleScreen(
-    state: LauncherState,
-    repo: AppRepository,
-    onOpenPerson: (Person) -> Unit,
-    onAdd: () -> Unit,
-    onAllowPhotos: () -> Unit,
-    onClose: () -> Unit
-) {
-    val p = LocalPalette.current
-    var menuFor by remember { mutableStateOf<Person?>(null) }
-    BackHandler { if (menuFor != null) menuFor = null else onClose() }
-    @Suppress("UNUSED_VARIABLE") val permissionTick = state.resumeSignal
-    val photosAllowed = repo.hasContactsPermission()
-
-    Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            OverlayHeader("people", onClose)
-            if (!photosAllowed && state.people.isNotEmpty()) {
-                ActionRow("Show their photos", "Tap to allow contacts access. It is only used for the photos here.", onAllowPhotos)
-                Spacer(Modifier.height(8.dp))
-            }
-            Hint("Tap someone for their contact card. Hold to remove them.")
-            Spacer(Modifier.height(12.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(state.people.toList(), key = { it.lookup }) { person ->
-                    Column(
-                        Modifier.pointerInput(person.lookup) {
-                            detectTapGestures(onTap = { onOpenPerson(person) }, onLongPress = { menuFor = person })
-                        }
-                    ) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(p.accent, shapeOf(state.rounded))) {
-                            PersonSquare(person, Color.White, state, repo)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        BasicText(person.name, style = textStyle(13, color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                item(key = "add") {
-                    Column(Modifier.plainClick("Add someone", onAdd)) {
-                        Box(
-                            Modifier.fillMaxWidth().aspectRatio(1f).background(p.fg.copy(alpha = 0.08f), shapeOf(state.rounded)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            BasicText("+", style = textStyle(40, FontWeight.Light, p.fg))
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        BasicText("add", style = textStyle(13, color = p.muted))
-                    }
-                }
-            }
-        }
-        menuFor?.let { person ->
-            BottomMenu(
-                person.name,
-                listOf(
-                    "remove from people" to { state.removePerson(person.lookup); menuFor = null },
-                    "pin to Start as own tile" to { state.pin(com.winlauncher.app.data.contactKey(person.lookup, person.name), TileSize.Medium); menuFor = null },
-                    "cancel" to { menuFor = null }
-                ),
-                onDismiss = { menuFor = null }
-            )
-        }
-    }
-}
-
 /** A strip at the bottom after a tile is unpinned: undo puts it back. It goes by itself after 5 seconds. */
 @Composable
 fun UndoBar(state: LauncherState) {
@@ -402,7 +325,7 @@ fun ContactMenu(person: Person, state: LauncherState, repo: AppRepository, actio
             add("message" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(n)))); close() })
             whatsApp?.let { wa -> add("whatsapp" to { actions.startIntent(wa); close() }) }
         }
-        add("contact card" to { actions.openPerson(person); close() })
+        add("contact card" to { state.personCard = person; close() })
         if (number == null && !repo.hasContactsPermission()) {
             add("allow contacts (for call and message)" to { actions.requestPermission(android.Manifest.permission.READ_CONTACTS); close() })
         }

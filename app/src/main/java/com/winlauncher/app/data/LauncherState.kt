@@ -266,7 +266,40 @@ class LauncherState(private val prefs: Prefs) {
     var recents by mutableStateOf(prefs.recents)
         private set
 
+    /** When each app was last opened from the launcher (60 newest). */
+    var lastOpened by mutableStateOf(prefs.lastOpened)
+        private set
+    var gamesAdded by mutableStateOf(prefs.gamesAdded)
+        private set
+    var gamesRemoved by mutableStateOf(prefs.gamesRemoved)
+        private set
+
+    /** In the games hub: games the phone knows as games, plus those added by hand, minus those taken out. */
+    fun isGame(app: com.winlauncher.app.core.AppItem): Boolean =
+        app.key !in gamesRemoved && (app.isGame || app.key in gamesAdded)
+
+    fun setGame(key: String, on: Boolean) {
+        gamesAdded = if (on) gamesAdded + key else gamesAdded - key
+        gamesRemoved = if (on) gamesRemoved - key else gamesRemoved + key
+        prefs.gamesAdded = gamesAdded
+        prefs.gamesRemoved = gamesRemoved
+    }
+
+    private val _gamesInList = mutableStateOf(prefs.gamesInList)
+    var gamesInList: Boolean
+        get() = _gamesInList.value
+        set(v) { _gamesInList.value = v; prefs.gamesInList = v }
+
+    private val _photosApp = mutableStateOf(prefs.photosApp)
+    /** The package the photos tile opens; empty = the phone's own gallery. */
+    var photosApp: String
+        get() = _photosApp.value
+        set(v) { _photosApp.value = v; prefs.photosApp = v }
+
     fun noteLaunch(key: String) {
+        val now = System.currentTimeMillis()
+        lastOpened = (lastOpened + (key to now)).entries.sortedByDescending { it.value }.take(60).associate { it.key to it.value }
+        prefs.lastOpened = lastOpened
         val next = (listOf(key) + recents.filter { it != key }).take(8)
         if (next == recents) return
         recents = next
@@ -340,6 +373,10 @@ class LauncherState(private val prefs: Prefs) {
     /** In edit mode: the tile whose size picker is showing. */
     var sizingId by mutableStateOf<Long?>(null)
     var peopleOpen by mutableStateOf(false)
+    /** The games hub (from All apps or the games tile). */
+    var gamesOpen by mutableStateOf(false)
+    /** The person whose contact card is open (from the people hub or a contact tile). */
+    var personCard by mutableStateOf<Person?>(null)
     var phase by mutableStateOf(Phase.Idle)
     var launchId by mutableStateOf<Long?>(null)
     val turnstile = Animatable(0f)

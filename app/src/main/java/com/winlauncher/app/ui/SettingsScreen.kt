@@ -207,6 +207,7 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Icon pack", "tiles", "icons pack nova adw lawnchair"),
     Triple("Letter square while scrolling", "app list", "alphabet letter scroll index"),
     Triple("Recent apps", "app list", "recents last opened"),
+    Triple("Games row in the app list", "app list", "games hub play gaming"),
     Triple("Hidden apps", "hidden apps", "hide hidden private lock"),
     Triple("Live tiles on or off", "live tiles", "live flip animate"),
     Triple("Unread counts", "live tiles", "badge number unread count"),
@@ -234,6 +235,7 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Storage and memory", "storage", "space clean memory ram"),
     Triple("Weather place and units", "weather", "city location celsius fahrenheit temperature"),
     Triple("Photos tile pictures", "photos", "pictures slideshow photo tile moving"),
+    Triple("Photos tile opens (gallery app)", "photos", "gallery default photos app open google"),
     Triple("People tile", "people", "contacts favourites friends"),
     Triple("Step goal", "steps", "walk steps goal pedometer")
 )
@@ -293,7 +295,7 @@ internal fun SettingsPageContent(
         "updates" -> UpdatesPage(state, actions)
         "about" -> AboutPage(state, actions, onLicence)
         "weather" -> WeatherSection(state, weather, actions::requestPermission)
-        "photos" -> PhotosPage(state, actions)
+        "photos" -> PhotosPage(state, repo, actions)
         "people" -> PeoplePage(state, actions)
         "steps" -> StepsPage(state, live, actions)
         "calendar" -> CalendarPage(state, live, actions)
@@ -401,6 +403,9 @@ private fun AppListPage(state: LauncherState, onOpen: (String) -> Unit) {
     ) { state.letterSquare = it }
     SwitchRow("Recent apps", "A row of the last apps you opened, at the top of the app list.", state.showRecents, state.rounded) {
         state.showRecents = it
+    }
+    SwitchRow("Games", "A games row at the top of the app list opens the games hub: every game in one place.", state.gamesInList, state.rounded) {
+        state.gamesInList = it
     }
     ActionRow("Hidden apps", if (state.hidden.isEmpty()) "None hidden. Tap to hide apps from the app list." else "${state.hidden.size} hidden. Tap to see or change them.") {
         onOpen("hidden apps")
@@ -595,7 +600,7 @@ private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerA
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Notifications, NOTES_TILE to InnerApp.Notes)
-    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
+    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, com.winlauncher.app.data.GAMES_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
         .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
     fun pinTile(key: String, on: Boolean) {
         if (!on) { state.unpinKey(key); return }
@@ -635,7 +640,8 @@ private fun tileBlurb(key: String): String = when (key) {
     NOTES_TILE -> "Your newest quick note."
     CALC_TILE -> "A calculator and unit converter."
     PHOTOS_TILE -> "Your pictures, fading one to the next."
-    PEOPLE_TILE -> "Your favourite contacts' photos."
+    PEOPLE_TILE -> "Your favourite contacts' photos. Opens the people hub."
+    com.winlauncher.app.data.GAMES_TILE -> "Opens the games hub: your games in one place."
     BATTERY_TILE -> "Battery level and charging."
     STEPS_TILE -> "Today's steps against your goal."
     STORAGE_TILE -> "Free space on the phone."
@@ -915,7 +921,17 @@ private fun AboutPage(state: LauncherState, actions: LauncherActions, onLicence:
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun PhotosPage(state: LauncherState, actions: LauncherActions) {
+private fun PhotosPage(state: LauncherState, repo: AppRepository, actions: LauncherActions) {
+    // Which gallery a tap on the tile opens (set here, changed any time)
+    SectionTitle("Photos tile opens")
+    val galleries = remember { repo.galleryApps() }
+    ListPicker(
+        listOf("Phone decides (default gallery)" to "") + galleries.map { it.label to it.packageName },
+        state.photosApp.takeIf { pkg -> galleries.any { it.packageName == pkg } } ?: "",
+        state.rounded
+    ) { state.photosApp = it }
+    Hint("The app a tap on the photos tile opens. Pick another gallery any time.")
+    SectionTitle("Pictures on the tile")
     val n = state.tilePhotos.size
     // The pictures on the tile now: tap one to take it off
     if (n > 0) {

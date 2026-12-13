@@ -56,8 +56,15 @@ data class AppItem(
     val user: UserHandle,
     val isMainUser: Boolean,
     /** When the app was first installed, for the "new" label in the app list. */
-    val installedAt: Long = 0L
+    val installedAt: Long = 0L,
+    /** The app says it is a game (its category, or the old "is game" flag). */
+    val isGame: Boolean = false
 )
+
+@Suppress("DEPRECATION")
+private fun looksLikeGame(ai: android.content.pm.ApplicationInfo?): Boolean =
+    ai != null && (ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME ||
+        (ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0)
 
 class AppRepository(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -142,7 +149,8 @@ class AppRepository(private val context: Context) {
                             label = info.label?.toString()?.trim().orEmpty().ifEmpty { cn.packageName },
                             user = profile,
                             isMainUser = profile == myUser,
-                            installedAt = runCatching { info.firstInstallTime }.getOrDefault(0L)
+                            installedAt = runCatching { info.firstInstallTime }.getOrDefault(0L),
+                            isGame = runCatching { looksLikeGame(info.applicationInfo) }.getOrDefault(false)
                         )
                     )
                 }
@@ -332,18 +340,21 @@ class AppRepository(private val context: Context) {
 
     /** Opens a system screen; false when the phone has none for [intent]. */
     private val photoCache = LruCache<String, ImageBitmap>(30)
+    private val thumbCache = LruCache<String, ImageBitmap>(150)
 
     fun hasContactsPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
     /** A favourite contact's photo, or null (no photo, or contacts access not allowed). */
-    suspend fun contactPhoto(lookup: String, sizePx: Int = 240): ImageBitmap? = withContext(Dispatchers.IO) {
-        photoCache.get(lookup)?.let { return@withContext it }
+    suspend fun contactPhoto(lookup: String, sizePx: Int = 240, small: Boolean = false): ImageBitmap? = withContext(Dispatchers.IO) {
+        val cache = if (small) thumbCache else photoCache
+        cache.get(lookup)?.let { return@withContext it }
         if (!hasContactsPermission()) return@withContext null
         runCatching {
             val cr = context.contentResolver
             val uri = ContactsContract.Contacts.lookupContact(cr, Uri.parse(lookup)) ?: return@runCatching null
-            ContactsContract.Contacts.openContactPhotoInputStream(cr, uri, true)?.use { stream ->
+            // Lists take the small thumbnail: quick to read while scrolling
+            ContactsContract.Contacts.openContactPhotoInputStream(cr, uri, !small)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream) ?: return@use null
                 val big = maxOf(bmp.width, bmp.height)
                 val out = if (big > sizePx) {
@@ -352,10 +363,134 @@ class AppRepository(private val context: Context) {
                 } else bmp
                 out.asImageBitmap()
             }
-        }.getOrNull()?.also { photoCache.put(lookup, it) }
+        }.getOrNull()?.also { cache.put(lookup, it) }
     }
 
-    fun clearPhotoCache() = photoCache.evictAll()
+    fun clearPhotoCache() { photoCache.evictAll(); thumbCache.evictAll() }
+
+    /** Everyone in contacts, A to Z, with or without a number; empty without contacts access. */
+    suspend fun allContacts(): List<HubContact> = withContext(Dispatchers.IO) {
+        if (!hasContactsPermission()) return@withContext emptyList()
+        runCatching {
+            val out = ArrayList<HubContact>()
+            context.contentResolver.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.STARRED),
+                null, null, "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} COLLATE LOCALIZED ASC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val key = c.getString(1) ?: continue
+                    val name = c.getString(2)?.trim().orEmpty().ifEmpty { continue }
+                    out.add(HubContact(ContactsContract.Contacts.getLookupUri(c.getLong(0), key).toString(), name, c.getInt(3) == 1))
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
+    /** The contact's groups (family, work...) with who is in each; the phone's automatic groups left out. */
+    suspend fun contactGroups(): List<ContactGroup> = withContext(Dispatchers.IO) {
+        if (!hasContactsPermission()) return@withContext emptyList()
+        runCatching {
+            val cr = context.contentResolver
+            val titles = LinkedHashMap<Long, String>()
+            cr.query(
+                ContactsContract.Groups.CONTENT_URI,
+                arrayOf(ContactsContract.Groups._ID, ContactsContract.Groups.TITLE, ContactsContract.Groups.AUTO_ADD, ContactsContract.Groups.FAVORITES, ContactsContract.Groups.DELETED),
+                null, null, ContactsContract.Groups.TITLE
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getInt(2) == 1 || c.getInt(3) == 1 || c.getInt(4) == 1) continue
+                    val title = c.getString(1)?.trim()?.removePrefix("System Group:")?.trim().orEmpty().ifEmpty { continue }
+                    titles[c.getLong(0)] = title
+                }
+            }
+            if (titles.isEmpty()) return@runCatching emptyList<ContactGroup>()
+            val members = HashMap<Long, LinkedHashMap<String, com.winlauncher.app.data.Person>>()
+            cr.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID, ContactsContract.Data.CONTACT_ID,
+                    ContactsContract.Data.LOOKUP_KEY, ContactsContract.Data.DISPLAY_NAME_PRIMARY
+                ),
+                "${ContactsContract.Data.MIMETYPE} = ?", arrayOf(ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE),
+                "${ContactsContract.Data.DISPLAY_NAME_PRIMARY} COLLATE LOCALIZED ASC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val group = c.getLong(0)
+                    if (group !in titles) continue
+                    val key = c.getString(2) ?: continue
+                    val name = c.getString(3)?.trim().orEmpty().ifEmpty { continue }
+                    val lookup = ContactsContract.Contacts.getLookupUri(c.getLong(1), key).toString()
+                    members.getOrPut(group) { LinkedHashMap() }[lookup] = com.winlauncher.app.data.Person(lookup, name)
+                }
+            }
+            // The same group from two accounts shows once
+            titles.entries.groupBy { it.value.lowercase() }.mapNotNull { (_, same) ->
+                val people = same.flatMap { members[it.key]?.values.orEmpty() }.distinctBy { it.lookup }
+                if (people.isEmpty()) null else ContactGroup(same.first().key, same.first().value, people)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    /** One contact's numbers, emails, birthday and star, for their contact card; null if gone or not allowed. */
+    suspend fun contactDetails(lookup: String): ContactDetails? = withContext(Dispatchers.IO) {
+        if (!hasContactsPermission()) return@withContext null
+        runCatching {
+            val cr = context.contentResolver
+            val res = context.resources
+            val uri = ContactsContract.Contacts.lookupContact(cr, Uri.parse(lookup)) ?: return@runCatching null
+            val id = uri.lastPathSegment ?: return@runCatching null
+            var name = ""
+            var starred = false
+            cr.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.Contacts.STARRED), null, null, null)?.use { c ->
+                if (c.moveToFirst()) { name = c.getString(0)?.trim().orEmpty(); starred = c.getInt(1) == 1 }
+            }
+            val numbers = ArrayList<Pair<String, String>>()
+            val emails = ArrayList<Pair<String, String>>()
+            var birthday: String? = null
+            cr.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2, ContactsContract.Data.DATA3),
+                "${ContactsContract.Data.CONTACT_ID} = ?", arrayOf(id), "${ContactsContract.Data.IS_SUPER_PRIMARY} DESC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val value = c.getString(1)?.trim().orEmpty()
+                    if (value.isEmpty()) continue
+                    val type = c.getInt(2)
+                    val label = c.getString(3)
+                    when (c.getString(0)) {
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> {
+                            val tail = value.filter(Char::isDigit).takeLast(9)
+                            if (numbers.none { it.second.filter(Char::isDigit).takeLast(9) == tail }) {
+                                numbers.add(ContactsContract.CommonDataKinds.Phone.getTypeLabel(res, type, label).toString() to value)
+                            }
+                        }
+                        ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE ->
+                            if (emails.none { it.second.equals(value, ignoreCase = true) }) {
+                                emails.add(ContactsContract.CommonDataKinds.Email.getTypeLabel(res, type, label).toString() to value)
+                            }
+                        ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE ->
+                            if (type == ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY) birthday = value
+                    }
+                }
+            }
+            ContactDetails(lookup, name, numbers, emails, birthday, starred, uri.toString())
+        }.getOrNull()
+    }
+
+    /** Apps that can show pictures (galleries first asked as such), for the photos tile's choice. */
+    fun galleryApps(): List<AppItem> {
+        val pm = context.packageManager
+        val pkgs = LinkedHashSet<String>()
+        listOf(
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+            Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://media/external/images/media/1"), "image/*")
+        ).forEach { intent ->
+            runCatching { pm.queryIntentActivities(intent, 0) }.getOrNull()?.forEach { ri -> ri.activityInfo?.packageName?.let(pkgs::add) }
+        }
+        return _apps.value.filter { it.isMainUser && it.packageName in pkgs }.distinctBy { it.packageName }
+    }
 
     /** The person's main (else first) phone number, or null (none, or no contacts access). */
     suspend fun contactNumber(lookup: String): String? = withContext(Dispatchers.IO) {
@@ -584,6 +719,27 @@ data class CallEntry(
     val lookup: String? = null,
     /** The number's kind in the contact ("Mobile", "Work"...), or null. */
     val label: String? = null
+)
+
+/** A contact in the people hub. */
+data class HubContact(val lookup: String, val name: String, val starred: Boolean) {
+    val person get() = com.winlauncher.app.data.Person(lookup, name)
+}
+
+/** A contacts group (family, work...) and the people in it, A to Z. */
+data class ContactGroup(val id: Long, val title: String, val members: List<com.winlauncher.app.data.Person>)
+
+/** What a contact card shows: [numbers] and [emails] are (label, value), the main one first. */
+data class ContactDetails(
+    val lookup: String,
+    val name: String,
+    val numbers: List<Pair<String, String>>,
+    val emails: List<Pair<String, String>>,
+    /** As saved: "1990-05-14", or "--05-14" without a year. */
+    val birthday: String?,
+    val starred: Boolean,
+    /** The contact's content URI, for "edit" and "open in contacts". */
+    val uri: String
 )
 
 /** A contact on the phone app's contacts page: [numbers] are (label, number), the main one first. */

@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.9.28
+
+- **Games hub**: every game on the phone in one place, found by itself (and any app can be added with +). Pivots
+  *played* (last played first, "played today / yesterday / 5 days ago"), *collection* (all games) and *new* (installed
+  in the last two weeks). Hold a game and a dark menu unfolds under it: pin to Start, remove from games, app info,
+  uninstall. Open it from the new **Games** row at the top of All apps (switch in Win Settings > app list) or from a
+  **Games tile** (Win Settings > add a tile).
+- **People hub**: the people tile now opens a full hub. *all* (A to Z with letters, photos and search), *favorites*
+  (your starred contacts), *groups* (with how many people and their faces; tap to see them), *recent* (the people you
+  called lately) and *tile* (who is on the people tile, add or remove).
+- **Contact card**: tap anyone for their card. *profile*: photo, call or text each number (mobile, work...), WhatsApp,
+  email and birthday. *history*: your calls with them. Pin them to Start, put them on the people tile or edit them
+  from the bar at the bottom. A contact tile's "contact card" opens it too.
+- **Choose the photos app**: Win Settings > applications > photos > "Photos tile opens" picks which gallery the photos
+  tile opens. Change it any time.
+- **Bounce at the ends**: pull past the top or bottom of Start or the app list and the page follows a little, then
+  springs back. A fast flick that hits the end bounces too. Pulling down at the top of Start still opens the action
+  center.
+
 ## v0.9.27
 
 - **Medium tile spacing**: a new "Medium" choice between Small and Normal in Win Settings > tiles.

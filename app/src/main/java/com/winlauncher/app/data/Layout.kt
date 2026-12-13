@@ -108,6 +108,8 @@ const val QUICK_TILE = "w:quick"
 const val NOTES_TILE = "w:notes"
 /** The calculator: standard, scientific and converter. */
 const val CALC_TILE = "w:calc"
+/** Opens the games hub. */
+const val GAMES_TILE = "w:games"
 
 /** Folder tiles have keys "f:<number>"; what is inside is saved separately (Prefs.folders). */
 const val FOLDER_PREFIX = "f:"

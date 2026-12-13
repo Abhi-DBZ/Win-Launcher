@@ -216,6 +216,34 @@ class Prefs(context: Context) {
         get() = sp.getString("recents", null)?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
         set(v) = sp.edit().putString("recents", v.joinToString("\n")).apply()
 
+    /** Apps put in the games hub by hand (app keys). */
+    var gamesAdded: Set<String>
+        get() = sp.getStringSet("games_added", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("games_added", v.toSet()).apply()
+
+    /** Games taken out of the games hub (app keys). */
+    var gamesRemoved: Set<String>
+        get() = sp.getStringSet("games_removed", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("games_removed", v.toSet()).apply()
+
+    /** When each app was last opened from the launcher, for the games hub's played list. */
+    var lastOpened: Map<String, Long>
+        get() = sp.getString("last_opened", null)?.lineSequence()?.mapNotNull { line ->
+            val tab = line.lastIndexOf('\t')
+            if (tab <= 0) null else line.substring(tab + 1).toLongOrNull()?.let { line.substring(0, tab) to it }
+        }?.toMap() ?: emptyMap()
+        set(v) = sp.edit().putString("last_opened", v.entries.joinToString("\n") { "${it.key}\t${it.value}" }).apply()
+
+    /** A "games" row at the top of the app list. */
+    var gamesInList: Boolean
+        get() = sp.getBoolean("games_in_list", true)
+        set(v) = sp.edit().putBoolean("games_in_list", v).apply()
+
+    /** The package the photos tile opens; empty = the phone's own gallery. */
+    var photosApp: String
+        get() = sp.getString("photos_app", null) ?: ""
+        set(v) = sp.edit().putString("photos_app", v).apply()
+
     /** Hidden apps need the phone's fingerprint, face or PIN before they show (search, hidden apps page). */
     var lockHidden: Boolean
         get() = sp.getBoolean("lock_hidden", false)

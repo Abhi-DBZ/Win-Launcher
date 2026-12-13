@@ -518,6 +518,7 @@ fun StartScreen(
         val pickerH = remember { mutableIntStateOf(0) }
         // A drag down that Start cannot scroll (it is at the top) adds up; far enough opens the action center
         val pullDownAt = with(density) { 90.dp.toPx() }
+        val bounce = rememberEdgeBounce()
         val onPull by androidx.compose.runtime.rememberUpdatedState(onPullDown)
         val pullDown = remember {
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -550,6 +551,8 @@ fun StartScreen(
                         onTap = { if (state.editingId != null) state.editingId = null }
                     )
                 }
+                // Outside the pull-down catcher, so a pull at the top still opens the action center
+                .edgeBounce(bounce, state.animations)
                 .nestedScroll(pullDown)
                 .verticalScroll(scroll, enabled = state.phase == Phase.Idle)
         ) {
@@ -2211,6 +2214,7 @@ private fun buildModel(
             return TileModel(t, null, "Quick settings", Face.Iconic(0), null, Glyphs.toggles)
         }
         CALC_TILE -> return TileModel(t, null, "Calculator", Face.Iconic(0), null, Glyphs.calculator)
+        com.winlauncher.app.data.GAMES_TILE -> return TileModel(t, null, "Games", Face.Iconic(0), null, Glyphs.gamepad)
         NOTES_TILE -> {
             if (InnerApp.Notes in off) return null
             val n = notes.firstOrNull()

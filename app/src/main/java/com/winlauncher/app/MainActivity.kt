@@ -496,10 +496,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         STEPS_TILE -> if (!live.hasStepPermission()) { requestPermission(Manifest.permission.ACTIVITY_RECOGNITION); true } else false
         SETTINGS_TILE -> { state.settingsOpen = true; true }
         PHOTOS_TILE -> if (state.tilePhotos.isEmpty()) { pickTilePhotos(); true } else false
-        PEOPLE_TILE -> {
-            if (state.people.isEmpty()) pickPerson() else state.peopleOpen = true
-            true
-        }
+        PEOPLE_TILE -> { state.peopleOpen = true; true }
+        com.winlauncher.app.data.GAMES_TILE -> { state.gamesOpen = true; true }
         // A contact tile opens its call / message menu; a folder opens (or closes) in place, under its row;
         // a widget takes its own taps (nothing opens)
         else -> when {
@@ -526,7 +524,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
             CLOCK_TILE -> repo.openIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             // The Battery page of Settings; battery saver settings, then Settings itself, if a phone lacks it
             STORAGE_TILE -> repo.openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
-            PHOTOS_TILE -> repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
+            // The gallery picked in Win Settings > photos, else the phone's own
+            PHOTOS_TILE -> state.photosApp.takeIf { it.isNotEmpty() }
+                ?.let { pkg -> repo.apps.value.firstOrNull { it.packageName == pkg && it.isMainUser } }
+                ?.let { app -> runCatching { repo.launch(app, repo.launchOptions()); true }.getOrDefault(false) }
+                ?: repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
             // Music page turned off: the player itself, else the phone's music app
             // Calculator turned off: the phone's own calculator
             com.winlauncher.app.data.CALC_TILE -> repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR))

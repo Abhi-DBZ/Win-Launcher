@@ -128,6 +128,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             state.editKey != null -> state.editKey = null
             state.pickFolder != null -> state.pickFolder = null
             state.openFolder != null -> state.openFolder = null
+            state.personCard != null -> state.personCard = null
+            state.gamesOpen -> state.gamesOpen = false
             state.peopleOpen -> state.peopleOpen = false
             state.settingsOpen -> state.settingsOpen = false
             state.innerApp != null -> closeInner()
@@ -159,6 +161,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.openFolder = null
         state.pickFolder = null
         state.peopleOpen = false
+        state.gamesOpen = false
+        state.personCard = null
         state.actionCenterOpen = false
         if (state.innerApp != null) closeInner()
         // Home while Start was in front: back to the top. Coming back from an app: Start stays where it was.
@@ -253,7 +257,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 SideEffect { state.onAppsPage = pager.currentPage == 1 }
                 HorizontalPager(
                     state = pager,
-                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.pickFolder == null && !state.peopleOpen,
+                    userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.pickFolder == null && !state.peopleOpen &&
+                        !state.gamesOpen && state.personCard == null,
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
@@ -263,7 +268,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             // Live tiles and photos move only while Start is really on screen
                             active = state.visible && state.onboarded && pager.currentPage == 0 &&
                                 !state.settingsOpen && state.editKey == null &&
-                                state.pickFolder == null && !state.peopleOpen && state.innerApp == null && !state.actionCenterOpen,
+                                state.pickFolder == null && !state.peopleOpen && state.innerApp == null && !state.actionCenterOpen &&
+                                !state.gamesOpen && state.personCard == null,
                             repo = repo,
                             live = live,
                             weather = weather,
@@ -293,7 +299,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             onVoice = actions::voiceSearch,
                             onWebSearch = actions::webSearch,
                             updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded },
-                            onOpenContact = actions::openPerson,
+                            onOpenContact = { state.personCard = it },
                             onOpenIntent = { actions.startIntent(it) },
                             onOpenWinSettings = { page -> state.settingsPage = page; state.settingsOpen = true }
                         )
@@ -305,17 +311,11 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 UpdateBanner(state, actions)
                 // A contact tile was tapped: call, message, WhatsApp or their card
                 state.contactMenu?.let { person -> key(person.lookup) { ContactMenu(person, state, repo, actions) } }
-                // The people tile opened
-                AnimatedVisibility(visible = state.peopleOpen, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
-                    PeopleScreen(
-                        state = state,
-                        repo = repo,
-                        onOpenPerson = actions::openPerson,
-                        onAdd = actions::pickPerson,
-                        onAllowPhotos = { actions.requestPermission(android.Manifest.permission.READ_CONTACTS) },
-                        onClose = { state.peopleOpen = false }
-                    )
-                }
+                // The people hub (people tile) and the games hub (All apps, games tile): they turnstile in and out themselves
+                if (state.peopleOpen) PeopleHub(state, repo, actions) { state.peopleOpen = false }
+                if (state.gamesOpen) GamesScreen(state, repo, apps, actions) { state.gamesOpen = false }
+                // A contact card, over the hub or Start
+                state.personCard?.let { person -> key(person.lookup) { ContactCard(person, state, repo, actions) { state.personCard = null } } }
                 // Weather, battery, steps, calendar: the launcher's own small apps (they swing in themselves)
                 state.innerApp?.let { app ->
                     key(app) { InnerAppScreen(app, state, repo, live, weather, actions) { closeInner() } }

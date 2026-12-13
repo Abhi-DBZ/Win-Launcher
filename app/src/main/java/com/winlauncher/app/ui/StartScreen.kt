@@ -1425,7 +1425,7 @@ private fun FolderAppTile(
             // Edit mode: the app follows the finger to a new place
             .pointerInput(app.key, editing) {
                 if (!editing) return@pointerInput
-                androidx.compose.foundation.gestures.detectDragGestures(
+                detectDragGestures(
                     onDragStart = { dragStartNow() },
                     onDragEnd = { dragEndNow() },
                     onDragCancel = { dragEndNow() },

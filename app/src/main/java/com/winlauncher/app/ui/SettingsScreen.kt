@@ -404,7 +404,7 @@ private fun AppListPage(state: LauncherState, onOpen: (String) -> Unit) {
     SwitchRow("Recent apps", "A row of the last apps you opened, at the top of the app list.", state.showRecents, state.rounded) {
         state.showRecents = it
     }
-    SwitchRow("Games", "A games row at the top of the app list opens the games hub: every game in one place.", state.gamesInList, state.rounded) {
+    SwitchRow("Games", "Games shows in the app list under G, like any app. It opens the games hub: every game in one place.", state.gamesInList, state.rounded) {
         state.gamesInList = it
     }
     ActionRow("Hidden apps", if (state.hidden.isEmpty()) "None hidden. Tap to hide apps from the app list." else "${state.hidden.size} hidden. Tap to see or change them.") {

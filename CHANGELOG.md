@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.29
+
+- **Bounce removed**: the ends of Start and the app list are back to how they were before 0.9.28.
+- **Games in the app list like any app**: the games hub is no longer a row at the top of All apps. "Games" now sits in
+  the A to Z list under G, with the other apps (still switchable in Win Settings > app list).
+
 ## v0.9.28
 
 - **Games hub**: every game on the phone in one place, found by itself (and any app can be added with +). Pivots

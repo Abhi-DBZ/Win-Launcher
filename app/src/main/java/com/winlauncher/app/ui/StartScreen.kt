@@ -280,6 +280,8 @@ fun StartScreen(
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
         buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes)
             ?.let { withCustom(it, state.customs[t.key]) }
+            // The tile's own motion, else the one for all tiles (Win Settings > gestures+animations)
+            ?.let { it.copy(anim = state.customs[t.key]?.anim ?: state.tileMotion) }
             // "Animate with news" off (for all tiles, or in the tile's own menu): no turning over to notifications or info
             ?.let { if (state.customs[t.key]?.news ?: state.newsTiles) it else it.copy(back = null) }
             ?.let { if (state.liveTiles) withIdleBack(it, state.customs[t.key]?.idle ?: state.idleTiles) else it }
@@ -2076,7 +2078,10 @@ private fun buildModel(
 ): TileModel? {
     if (isFolderKey(t.key)) {
         val inside = folders[t.key].orEmpty().mapNotNull { byKey[it] }
-        if (inside.isEmpty()) return null
+        // An empty folder (its apps taken out or uninstalled) stays on Start as a plain folder tile, so it
+        // can be seen, filled again from its + or unpinned. It used to be hidden, yet still listed under
+        // "add to folder" in the app list.
+        if (inside.isEmpty()) return TileModel(t, null, "Folder", Face.Iconic(0), null, Glyphs.folder)
         val count = if (liveOn) inside.filter { it.isMainUser }.sumOf { counts[it.packageName] ?: 0 } else 0
         return TileModel(t, null, "Folder", Face.Folder(inside, count), null, Glyphs.folder)
     }

@@ -31,7 +31,7 @@ data class AppCustom(
     val live: Boolean? = null,
     /** False: no unread count on this tile. Null = shown. */
     val badge: Boolean? = null,
-    /** How a live tile shows its other side: null = flip, "slide" = slides up, "peek" = slides up for a moment. */
+    /** How a live tile shows its other side: "flip", "slide" or "peek"; null = as Win Settings > gestures+animations says. */
     val anim: String? = null,
     /** Turns over to show notifications, events or info. Null = as Win Settings > gestures+animations says. */
     val news: Boolean? = null,
@@ -86,6 +86,11 @@ class Prefs(context: Context) {
         get() = runCatching { RefreshMode.valueOf(sp.getString("refresh_mode", null) ?: "") }
             .getOrElse { if (sp.getBoolean("high_refresh", false)) RefreshMode.High else RefreshMode.Dynamic }
         set(v) = sp.edit().putString("refresh_mode", v.name).apply()
+
+    /** How live tiles show their other side, for every tile without its own choice: "flip", "slide" or "peek". */
+    var tileMotion: String
+        get() = sp.getString("tile_motion", null) ?: "flip"
+        set(v) = sp.edit().putString("tile_motion", v).apply()
 
     /** Tiles turn over to show notifications, events or info (each tile's menu can change it for that tile). */
     var newsTiles: Boolean

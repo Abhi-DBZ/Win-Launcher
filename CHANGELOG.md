@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.9.26
+
+- **No more hidden empty folders**: a folder whose apps were all taken out (or uninstalled) was hidden from Start but
+  still listed under "add to folder" in the app list, so the same name showed twice. Empty folders now stay on Start
+  as a plain folder tile you can fill again from its + or unpin. Two folders with the same name show as "name" and
+  "name (2)" in that list.
+- **Win Settings reorganised**:
+  - *system* is down to 8 items: start+theme (only the look), tiles, a new **app list** page (letter square, recent
+    apps, hidden apps), live tiles, gestures+animations, add a tile, permissions, and **backup+updates** on one page.
+    Home app and about sit apart at the bottom under "more".
+  - Screen rotation moved to gestures+animations, next to refresh rate.
+  - *applications* is split into **built-in apps** (phone, clock, music, calendar, action center, calculator, notes,
+    storage) and **tile content** (weather, photos, people, steps).
+  - **Search settings**: a search box at the top of Win Settings finds any option by name ("rotation", "icon pack",
+    "unread") and opens its page.
+  - **Motion for all tiles**: flip, slide up or peek for every tile at once in gestures+animations. A tile's own
+    menu can still pick its own afterwards.
+
 ## v0.9.25
 
 - **Tile animation for all tiles in one place**: Win Settings > gestures+animations now has "Animate with news" and

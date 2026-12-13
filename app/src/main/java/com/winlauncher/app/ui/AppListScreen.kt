@@ -500,13 +500,13 @@ private val SettingsSearch: List<SettingHit> = listOf(
     // Win Launcher's own pages
     SettingHit("Win Settings: start+theme", listOf("accent", "colour", "color", "theme", "background", "dark"), winPage = "start+theme"),
     SettingHit("Win Settings: tiles", listOf("tiles per row", "columns", "spacing", "icon pack", "rounded"), winPage = "tiles"),
+    SettingHit("Win Settings: app list", listOf("letter square", "recent apps", "app list"), winPage = "app list"),
     SettingHit("Win Settings: add a tile", listOf("folder", "new folder", "tile"), winPage = "add a tile"),
     SettingHit("Win Settings: live tiles", listOf("live", "unread", "flip"), winPage = "live tiles"),
-    SettingHit("Win Settings: gestures+animations", listOf("animations", "refresh rate", "double tap", "lock"), winPage = "gestures+animations"),
+    SettingHit("Win Settings: gestures+animations", listOf("animations", "refresh rate", "double tap", "lock", "rotation", "portrait", "motion"), winPage = "gestures+animations"),
     SettingHit("Win Settings: permissions", listOf("permission", "allow"), winPage = "permissions"),
     SettingHit("Win Settings: hidden apps", listOf("hide", "hidden"), winPage = "hidden apps"),
-    SettingHit("Win Settings: backup", listOf("restore", "export"), winPage = "backup"),
-    SettingHit("Win Settings: updates", listOf("update", "version", "download"), winPage = "updates")
+    SettingHit("Win Settings: backup+updates", listOf("restore", "export", "backup", "update", "version", "download"), winPage = "backup+updates")
 )
 
 @Composable
@@ -626,9 +626,12 @@ private fun AppRow(
                     MenuItem(if (foldersOpen) "add to folder:" else "add to folder") { foldersOpen = !foldersOpen }
                     AnimatedVisibility(foldersOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                         Column(Modifier.padding(start = 20.dp)) {
-                            folders.forEach { f ->
+                            val names = folders.map { f -> state.customs[f]?.label?.takeIf { it.isNotBlank() } ?: "folder" }
+                            folders.forEachIndexed { i, f ->
                                 val inIt = app.key in state.folders[f].orEmpty()
-                                val fname = state.customs[f]?.label?.takeIf { it.isNotBlank() } ?: "folder"
+                                // Two folders with the same name: the second shows as "name (2)", in Start's order
+                                val same = names.count { it.equals(names[i], ignoreCase = true) } > 1
+                                val fname = if (!same) names[i] else "${names[i]} (${names.take(i + 1).count { it.equals(names[i], ignoreCase = true) }})"
                                 Row(
                                     Modifier.fillMaxWidth().plainClick(if (inIt) "Take out of $fname" else "Add to $fname") { onFolder(f) }.padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically

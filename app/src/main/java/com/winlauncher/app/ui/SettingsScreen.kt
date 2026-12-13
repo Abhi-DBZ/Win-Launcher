@@ -91,7 +91,9 @@ fun WinSettingsScreen(
     onClose: () -> Unit
 ) {
     var page by remember { mutableStateOf<String?>(null) }
+    var parent by remember { mutableStateOf<String?>(null) }
     var direct by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     LaunchedEffect(state.settingsPage) {
         state.settingsPage?.let { page = it; direct = true; state.settingsPage = null }
     }
@@ -101,53 +103,140 @@ fun WinSettingsScreen(
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose, turnstile = state.animations) { pivot ->
-            if (pivot == 0) {
+            SettingsSearch(query, state.rounded) { query = it }
+            if (query.isNotBlank()) {
+                // Every option by name: tapping one opens the page it is on
+                val q = query.trim().lowercase()
+                val hits = SETTINGS_INDEX.filter { (option, pg, words) -> option.lowercase().contains(q) || pg.contains(q) || words.contains(q) }
+                if (hits.isEmpty()) Hint("No setting matches \"${query.trim()}\".")
+                hits.forEach { (option, pg, _) -> MetroItem(option, "in $pg") { page = pg } }
+            } else if (pivot == 0) {
                 MetroItem("start+theme", "${Accents.firstOrNull { it.second == state.accent }?.first?.lowercase() ?: "custom"} · ${state.background.name.lowercase()}") { page = "start+theme" }
                 MetroItem("tiles", "${state.columns} per row · ${if (state.rounded) "rounded" else "square"} · spacing ${spacingName(state.tileGap)}") { page = "tiles" }
-                MetroItem("add a tile", "new folder, clock, weather, photos, people...") { page = "add a tile" }
+                MetroItem("app list", listOfNotNull(if (state.letterSquare) "letter square" else null, if (state.showRecents) "recent apps" else null, if (state.hidden.isEmpty()) "nothing hidden" else "${state.hidden.size} hidden").joinToString(" · ")) { page = "app list" }
                 MetroItem("live tiles", if (state.liveTiles) "on" + if (state.notificationAccess) " · notifications allowed" else "" else "off") { page = "live tiles" }
-                MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
+                MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.portraitOnly) "portrait only" else null, if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
+                MetroItem("add a tile", "new folder, clock, weather, photos, people...") { page = "add a tile" }
                 run {
                     val perms = permissionsOf(LocalContext.current, state, repo, live, weather, actions)
                     val off = perms.count { !it.allowed }
                     MetroItem("permissions", if (off == 0) "everything allowed" else "${perms.size - off} of ${perms.size} allowed · tap to check") { page = "permissions" }
                 }
-                MetroItem("hidden apps", if (state.hidden.isEmpty()) "none" else "${state.hidden.size} hidden") { page = "hidden apps" }
-                MetroItem("backup", "save or restore your layout and settings") { page = "backup" }
                 MetroItem(
-                    "updates",
+                    "backup+updates",
                     when (val u = updates) {
                         is UpdateState.Available -> "version ${u.release.version} is ready"
                         is UpdateState.Downloaded -> "version ${u.release.version} downloaded, tap to install"
-                        else -> "version ${actions.version}"
+                        else -> "version ${actions.version} · save or restore your layout"
                     },
                     dot = actions.updater.hasUpdate
-                ) { page = "updates" }
+                ) { page = "backup+updates" }
+                Spacer(Modifier.height(4.dp))
+                GroupLabel("more")
                 MetroItem("home app", if (state.isDefaultHome) "Win Launcher is your home app" else "tap to make Win Launcher your home app") { actions.openHomeSettings() }
                 MetroItem("about", "version ${actions.version}, font, source code, guide") { page = "about" }
             } else {
+                GroupLabel("built-in apps")
+                MetroItem("phone", if (state.isOn(InnerApp.Phone)) "history, contacts, speed dial, keypad" else "off · tile opens your phone app") { page = "phone" }
+                MetroItem("clock", if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") { page = "clock" }
+                MetroItem("music", if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") { page = "music" }
+                MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
+                MetroItem("action center", if (state.isOn(InnerApp.Notifications)) "pull Start down: quick settings and notifications" + (if (state.notificationAccess) "" else " · no access yet") else "off") { page = "action center" }
+                MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
+                MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
+                MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
+                Spacer(Modifier.height(4.dp))
+                GroupLabel("tile content")
                 MetroItem("weather", weather.cityName?.let { if (weather.useLocation) "my location" else it } ?: if (weather.useLocation) "my location" else "no place yet") { page = "weather" }
                 MetroItem("photos", if (state.tilePhotos.isEmpty()) "no pictures yet" else "${state.tilePhotos.size} pictures") { page = "photos" }
                 MetroItem("people", if (state.people.isEmpty()) "nobody yet" else "${state.people.size} people") { page = "people" }
                 MetroItem("steps", "goal ${"%,d".format(state.stepGoal)}") { page = "steps" }
-                MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
-                MetroItem("clock", if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") { page = "clock" }
-                MetroItem("music", if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") { page = "music" }
-                MetroItem("action center", if (state.isOn(InnerApp.Notifications)) "pull Start down: quick settings and notifications" + (if (state.notificationAccess) "" else " · no access yet") else "off") { page = "action center" }
-                MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
-                MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
-                MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
-                MetroItem("phone", if (state.isOn(InnerApp.Phone)) "history, speed dial, keypad" else "off · tile opens your phone app") { page = "phone" }
             }
         }
         page?.let { name ->
-            SettingsPage(name, state, repo, live, weather, actions) {
+            SettingsPage(name, state, repo, live, weather, actions, onOpen = { parent = page; page = it }) {
+                // A page opened from another (app list > hidden apps) goes back to that one
+                if (parent != null) { page = parent; parent = null; return@SettingsPage }
                 page = null
                 if (direct) { direct = false; onClose() }
             }
         }
     }
 }
+
+/** The search box at the top of Win Settings. */
+@Composable
+private fun SettingsSearch(query: String, rounded: Boolean, onChange: (String) -> Unit) {
+    val p = LocalPalette.current
+    BasicTextField(
+        value = query,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = textStyle(16, color = p.fg),
+        cursorBrush = SolidColor(p.accent),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search settings" },
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.outline, shapeOf(rounded)).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Glyph(Glyphs.search, p.fg, 20.dp)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) BasicText("Search settings", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                    inner()
+                }
+                if (query.isNotEmpty()) Box(Modifier.size(36.dp).plainClick("Clear the search") { onChange("") }, contentAlignment = Alignment.Center) {
+                    BasicText("\u2715", style = textStyle(16, color = p.fg))
+                }
+            }
+        }
+    )
+}
+
+/** Every Win Settings option, the page it is on, and other words people may type for it. */
+private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
+    Triple("Accent colour", "start+theme", "color colour theme"),
+    Triple("Background: dark, light, photo, wallpaper", "start+theme", "dark light theme wallpaper photo picture black white"),
+    Triple("Tile colour over a picture", "start+theme", "tint transparent see-through"),
+    Triple("Tiles per row", "tiles", "columns grid 4 5 6"),
+    Triple("Space between tiles", "tiles", "spacing gap margin"),
+    Triple("Space above the tiles", "tiles", "top space margin status bar"),
+    Triple("Tile corners", "tiles", "rounded square shape"),
+    Triple("Tile icons: white or original colours", "tiles", "white icons themed colour"),
+    Triple("Icon pack", "tiles", "icons pack nova adw lawnchair"),
+    Triple("Letter square while scrolling", "app list", "alphabet letter scroll index"),
+    Triple("Recent apps", "app list", "recents last opened"),
+    Triple("Hidden apps", "hidden apps", "hide hidden private lock"),
+    Triple("Live tiles on or off", "live tiles", "live flip animate"),
+    Triple("Unread counts", "live tiles", "badge number unread count"),
+    Triple("Live tiles from your apps", "live tiles", "notification access notifications"),
+    Triple("Animations", "gestures+animations", "turnstile tilt motion"),
+    Triple("Animate with news", "gestures+animations", "live tiles notifications flip"),
+    Triple("Animate with nothing new", "gestures+animations", "idle live tiles flip name people"),
+    Triple("Motion: flip, slide up, peek", "gestures+animations", "flip slide peek animation live tile"),
+    Triple("Screen rotation: portrait only", "gestures+animations", "rotate rotation portrait landscape orientation"),
+    Triple("Refresh rate", "gestures+animations", "hz 90 120 smooth ltpo display"),
+    Triple("Double-tap to lock", "gestures+animations", "double tap lock screen off sleep"),
+    Triple("Add a tile or folder", "add a tile", "new folder tile pin"),
+    Triple("Permissions", "permissions", "allow access permission"),
+    Triple("Check for updates", "backup+updates", "update version download new"),
+    Triple("Download updates on Wi-Fi", "backup+updates", "auto update wifi"),
+    Triple("Save or restore a backup", "backup+updates", "backup restore export import"),
+    Triple("About, font, source code, guide", "about", "version licence license guide help font"),
+    Triple("Phone: history, contacts, speed dial", "phone", "call dialer contacts keypad"),
+    Triple("Clock: alarms, world clocks, timer", "clock", "alarm timer stopwatch world clock"),
+    Triple("Music player and album art", "music", "song player album art queue"),
+    Triple("Calendar tile and agenda", "calendar", "events agenda calendar"),
+    Triple("Action center, quick actions, brightness", "action center", "quick settings toggles brightness notifications pull down"),
+    Triple("Calculator", "calculator", "calc converter scientific"),
+    Triple("Notes", "notes", "note memo"),
+    Triple("Storage and memory", "storage", "space clean memory ram"),
+    Triple("Weather place and units", "weather", "city location celsius fahrenheit temperature"),
+    Triple("Photos tile pictures", "photos", "pictures slideshow photo tile moving"),
+    Triple("People tile", "people", "contacts favourites friends"),
+    Triple("Step goal", "steps", "walk steps goal pedometer")
+)
 
 private fun spacingName(gap: Int) = when {
     gap <= 2 -> "tight"
@@ -164,11 +253,14 @@ private fun SettingsPage(
     live: LiveInfo,
     weather: WeatherRepository,
     actions: LauncherActions,
+    onOpen: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     var licenceOpen by remember { mutableStateOf(false) }
-    MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack, turnstile = state.animations) {
-        SettingsPageContent(name, state, repo, live, weather, actions) { licenceOpen = true }
+    androidx.compose.runtime.key(name) {
+        MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack, turnstile = state.animations) {
+            SettingsPageContent(name, state, repo, live, weather, actions, onLicence = { licenceOpen = true }, onOpen = onOpen)
+        }
     }
     if (licenceOpen) LicencePage(state.animations) { licenceOpen = false }
 }
@@ -182,7 +274,9 @@ internal fun SettingsPageContent(
     live: LiveInfo,
     weather: WeatherRepository,
     actions: LauncherActions,
-    onLicence: () -> Unit = {}
+    onLicence: () -> Unit = {},
+    /** Opens another Win Settings page (app list > hidden apps). */
+    onOpen: (String) -> Unit = {}
 ) {
     when (name) {
         "start+theme" -> ThemePage(state, actions)
@@ -191,6 +285,8 @@ internal fun SettingsPageContent(
         "live tiles" -> LiveTilesPage(state, live, actions)
         "gestures+animations" -> GesturesPage(state, actions)
         "hidden apps" -> HiddenAppsPage(state, repo, actions)
+        "app list" -> AppListPage(state, onOpen)
+        "backup+updates" -> BackupUpdatesPage(state, actions)
         "permissions" -> PermissionsPage(state, repo, live, weather, actions)
         "backup" -> BackupPage(actions)
         "updates" -> UpdatesPage(state, actions)
@@ -292,29 +388,34 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
             Hint("How much of your accent colour covers each tile. Clear shows the whole picture; solid hides it.")
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("All apps")
-        SwitchRow(
-            "Letter square while scrolling",
-            "An accent square on the right edge shows the letter as you scroll; hold and drag it to run quickly through the list. The letter at the top of the list stays either way.",
-            state.letterSquare, state.rounded
-        ) { state.letterSquare = it }
+}
+
+/** The app list: its letter square, the recent apps row, and the way to hidden apps. */
+@Composable
+private fun AppListPage(state: LauncherState, onOpen: (String) -> Unit) {
+    SwitchRow(
+        "Letter square while scrolling",
+        "An accent square on the right edge shows the letter as you scroll; hold and drag it to run quickly through the list. The letter at the top of the list stays either way.",
+        state.letterSquare, state.rounded
+    ) { state.letterSquare = it }
+    SwitchRow("Recent apps", "A row of the last apps you opened, at the top of the app list.", state.showRecents, state.rounded) {
+        state.showRecents = it
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Screen rotation")
-        SwitchRow(
-            "Portrait only",
-            "Start and Win Launcher's own apps stay upright, as on Windows Phone, and Android's rotate button no longer appears. Off: they turn with the phone when auto-rotate is on. Other apps are not affected.",
-            state.portraitOnly, state.rounded
-        ) { state.portraitOnly = it }
+    ActionRow("Hidden apps", if (state.hidden.isEmpty()) "None hidden. Tap to hide apps from the app list." else "${state.hidden.size} hidden. Tap to see or change them.") {
+        onOpen("hidden apps")
     }
+}
+
+/** Updates, then backup: keeping the launcher current and your layout safe. */
+@Composable
+private fun BackupUpdatesPage(state: LauncherState, actions: LauncherActions) {
+    UpdatesPage(state, actions)
+    SectionTitle("Backup")
+    BackupPage(actions)
 }
 
 @Composable
 private fun TilesPage(state: LauncherState, repo: AppRepository) {
-    SwitchRow("Recent apps in the app list", "A row of the last apps you opened, at the top of the app list.", state.showRecents, state.rounded) {
-        state.showRecents = it
-    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Tiles per row")
         ChipRow(listOf("4 per row" to 4, "5 per row" to 5, "6 per row" to 6), state.columns, state.rounded) { state.columns = it }
@@ -581,7 +682,21 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
         "App and contact tiles turn over to their name, and the people tile swaps faces, even with no notifications.",
         state.idleTiles, state.rounded
     ) { state.setIdleForAll(it) }
-    Hint("Changing these resets every tile to match. Afterwards, a single tile can still be changed from its own menu.")
+    SectionTitle("Motion")
+    ChipRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), state.tileMotion, state.rounded) { state.setMotionForAll(it) }
+    Hint(
+        when (state.tileMotion) {
+            "slide" -> "The other side slides up from below and stays until the next turn."
+            "peek" -> "The other side slides up for a moment, then the tile slides back."
+            else -> "The tile turns over, Windows Phone style."
+        } + " Changing these resets every tile to match. Afterwards, a single tile can still be changed from its own menu."
+    )
+    SectionTitle("Screen rotation")
+    SwitchRow(
+        "Portrait only",
+        "Start and Win Launcher's own apps stay upright, as on Windows Phone, and Android's rotate button no longer appears. Off: they turn with the phone when auto-rotate is on. Other apps are not affected.",
+        state.portraitOnly, state.rounded
+    ) { state.portraitOnly = it }
     SectionTitle("Refresh rate")
     ChipRow(
         listOf("dynamic" to RefreshMode.Dynamic, "always highest" to RefreshMode.High, "phone decides" to RefreshMode.Auto),

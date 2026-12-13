@@ -256,11 +256,12 @@ fun EditAppScreen(
             if (!folder && key != com.winlauncher.app.data.PHOTOS_TILE && key != PEOPLE_TILE && com.winlauncher.app.data.parseWidget(key) == null && custom?.live != false) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Live tile motion")
-                    ChipRow(listOf("Flip" to "", "Slide up" to "slide", "Peek" to "peek"), custom?.anim ?: "", state.rounded) { v ->
-                        state.editCustom(key) { it.copy(anim = v.ifEmpty { null }) }
+                    val motion = custom?.anim ?: state.tileMotion
+                    ChipRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), motion, state.rounded) { v ->
+                        state.editCustom(key) { it.copy(anim = if (v == state.tileMotion) null else v) }
                     }
                     Hint(
-                        when (custom?.anim) {
+                        when (motion) {
                             "slide" -> "The other side slides up from below and stays until the next turn."
                             "peek" -> "The other side slides up for a moment, then the tile slides back."
                             else -> "The tile turns over, Windows Phone style."

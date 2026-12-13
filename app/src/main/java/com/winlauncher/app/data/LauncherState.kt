@@ -62,6 +62,10 @@ class LauncherState(private val prefs: Prefs) {
         get() = _refreshMode.value
         set(v) { _refreshMode.value = v; prefs.refreshMode = v }
 
+    private val _tileMotion = mutableStateOf(prefs.tileMotion)
+    var tileMotion: String
+        get() = _tileMotion.value
+        set(v) { _tileMotion.value = v; prefs.tileMotion = v }
     private val _newsTiles = mutableStateOf(prefs.newsTiles)
     var newsTiles: Boolean
         get() = _newsTiles.value
@@ -200,6 +204,12 @@ class LauncherState(private val prefs: Prefs) {
 
     fun editCustom(key: String, change: (AppCustom) -> AppCustom) =
         setCustom(key, change(customs[key] ?: AppCustom()))
+
+    /** Sets the live tile motion for every tile at once: tiles' own choices are dropped. */
+    fun setMotionForAll(v: String) {
+        tileMotion = v
+        customs.keys.toList().forEach { k -> customs[k]?.let { c -> if (c.anim != null) setCustom(k, c.copy(anim = null)) } }
+    }
 
     /** Sets "animate with news" for every tile at once: tiles' own choices are dropped. */
     fun setNewsForAll(on: Boolean) {

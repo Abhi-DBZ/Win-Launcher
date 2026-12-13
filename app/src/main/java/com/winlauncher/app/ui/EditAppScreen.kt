@@ -242,9 +242,9 @@ fun EditAppScreen(
                 if (canNews) SwitchRow(
                     "Animate with news",
                     "Turns over to show notifications, events or info.",
-                    custom?.news != false,
+                    custom?.news ?: state.newsTiles,
                     state.rounded
-                ) { on -> state.editCustom(key) { it.copy(news = if (on) null else false) } }
+                ) { on -> state.editCustom(key) { it.copy(news = if (on == state.newsTiles) null else on) } }
                 if (canIdle) SwitchRow(
                     "Animate with nothing new",
                     if (key == PEOPLE_TILE) "Swaps a few faces now and then." else "Turns over to its name when there are no notifications.",

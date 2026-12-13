@@ -545,11 +545,7 @@ private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: Launche
     SwitchRow("Live tiles", "Tiles flip to show the next alarm, events, messages and music", state.liveTiles, state.rounded) {
         state.liveTiles = it
     }
-    if (state.liveTiles) SwitchRow(
-        "Animate tiles with nothing new",
-        "App and contact tiles turn over to their name, and the people tile swaps faces, even with no notifications. Each tile's own menu can change this for that tile.",
-        state.idleTiles, state.rounded
-    ) { state.idleTiles = it }
+    if (state.liveTiles) Hint("When tiles animate (with news, with nothing new) is set for all tiles in gestures+animations.")
     SwitchRow("Unread counts", "The number of unread messages beside the icon on Messages, WhatsApp, mail and other tiles", state.unreadCounts, state.rounded) {
         state.unreadCounts = it
     }
@@ -572,6 +568,20 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
     SwitchRow("Animations", "Turnstile when apps open, tilt when you press a tile", state.animations, state.rounded) {
         state.animations = it
     }
+    // Both switches set every tile at once; a tile's own menu can still change it for that tile afterwards
+    SectionTitle("Live tiles, for all tiles")
+    if (!state.liveTiles) Hint("Live tiles are off (Settings > live tiles), so no tile animates.")
+    SwitchRow(
+        "Animate with news",
+        "Tiles turn over to show notifications, events or info.",
+        state.newsTiles, state.rounded
+    ) { state.setNewsForAll(it) }
+    SwitchRow(
+        "Animate with nothing new",
+        "App and contact tiles turn over to their name, and the people tile swaps faces, even with no notifications.",
+        state.idleTiles, state.rounded
+    ) { state.setIdleForAll(it) }
+    Hint("Changing these resets every tile to match. Afterwards, a single tile can still be changed from its own menu.")
     SectionTitle("Refresh rate")
     ChipRow(
         listOf("dynamic" to RefreshMode.Dynamic, "always highest" to RefreshMode.High, "phone decides" to RefreshMode.Auto),

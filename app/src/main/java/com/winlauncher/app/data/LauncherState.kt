@@ -62,6 +62,10 @@ class LauncherState(private val prefs: Prefs) {
         get() = _refreshMode.value
         set(v) { _refreshMode.value = v; prefs.refreshMode = v }
 
+    private val _newsTiles = mutableStateOf(prefs.newsTiles)
+    var newsTiles: Boolean
+        get() = _newsTiles.value
+        set(v) { _newsTiles.value = v; prefs.newsTiles = v }
     private val _idleTiles = mutableStateOf(prefs.idleTiles)
     var idleTiles: Boolean
         get() = _idleTiles.value
@@ -196,6 +200,18 @@ class LauncherState(private val prefs: Prefs) {
 
     fun editCustom(key: String, change: (AppCustom) -> AppCustom) =
         setCustom(key, change(customs[key] ?: AppCustom()))
+
+    /** Sets "animate with news" for every tile at once: tiles' own choices are dropped. */
+    fun setNewsForAll(on: Boolean) {
+        newsTiles = on
+        customs.keys.toList().forEach { k -> customs[k]?.let { c -> if (c.news != null) setCustom(k, c.copy(news = null)) } }
+    }
+
+    /** Sets "animate with nothing new" for every tile at once: tiles' own choices are dropped. */
+    fun setIdleForAll(on: Boolean) {
+        idleTiles = on
+        customs.keys.toList().forEach { k -> customs[k]?.let { c -> if (c.idle != null) setCustom(k, c.copy(idle = null)) } }
+    }
 
     /** Start background picture for the Photo look, null until the user picks one. */
     var photo by mutableStateOf<ImageBitmap?>(null)

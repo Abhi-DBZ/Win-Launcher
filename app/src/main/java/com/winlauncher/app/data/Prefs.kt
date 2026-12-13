@@ -33,7 +33,7 @@ data class AppCustom(
     val badge: Boolean? = null,
     /** How a live tile shows its other side: null = flip, "slide" = slides up, "peek" = slides up for a moment. */
     val anim: String? = null,
-    /** False: the tile no longer turns over to show notifications, events or info. Null = it does. */
+    /** Turns over to show notifications, events or info. Null = as Win Settings > gestures+animations says. */
     val news: Boolean? = null,
     /** Turns over to its name when there is nothing new. Null = as Win Settings > live tiles says. */
     val idle: Boolean? = null
@@ -86,6 +86,11 @@ class Prefs(context: Context) {
         get() = runCatching { RefreshMode.valueOf(sp.getString("refresh_mode", null) ?: "") }
             .getOrElse { if (sp.getBoolean("high_refresh", false)) RefreshMode.High else RefreshMode.Dynamic }
         set(v) = sp.edit().putString("refresh_mode", v.name).apply()
+
+    /** Tiles turn over to show notifications, events or info (each tile's menu can change it for that tile). */
+    var newsTiles: Boolean
+        get() = sp.getBoolean("news_tiles", true)
+        set(v) = sp.edit().putBoolean("news_tiles", v).apply()
 
     /** Tiles with nothing new still animate: app and contact tiles turn to their name, the people tile swaps faces. */
     var idleTiles: Boolean

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.25
+
+- **Tile animation for all tiles in one place**: Win Settings > gestures+animations now has "Animate with news" and
+  "Animate with nothing new" for every tile at once. Changing one resets all tiles to match; a single tile can still
+  be changed from its own menu afterwards. The "nothing new" switch moved here from the live tiles page.
+
 ## v0.9.24
 
 - **Choose when each tile animates**: a tile's own menu (under Live tile) now has two switches, "Animate with news"

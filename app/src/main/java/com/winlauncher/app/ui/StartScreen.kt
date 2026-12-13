@@ -280,6 +280,8 @@ fun StartScreen(
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
         buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes)
             ?.let { withCustom(it, state.customs[t.key]) }
+            // "Animate with news" off (for all tiles, or in the tile's own menu): no turning over to notifications or info
+            ?.let { if (state.customs[t.key]?.news ?: state.newsTiles) it else it.copy(back = null) }
             ?.let { if (state.liveTiles) withIdleBack(it, state.customs[t.key]?.idle ?: state.idleTiles) else it }
             ?.let { i to it }
     }
@@ -2041,8 +2043,7 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
         iconScale = c.iconScale ?: 1f,
         still = liveOff,
         anim = c.anim,
-        // "Animate with news" off in the tile's menu: it no longer turns over to its notifications or info
-        back = if (liveOff || c.news == false) null else m.back,
+        back = if (liveOff) null else m.back,
         reply = if (liveOff) null else m.reply,
         // A still folder or people tile shows its plain icon instead of the little pictures
         front = when {

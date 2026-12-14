@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,9 +39,7 @@ data class Perm(
     val why: String,
     val allowed: Boolean,
     val runtime: String? = null,
-    val ask: () -> Unit,
-    /** More pop-ups asked together with [runtime] (photos and videos are two on Android 13+). */
-    val extra: List<String> = emptyList()
+    val ask: () -> Unit
 )
 
 /** Everything the launcher may ask for, on this phone (some only exist on newer Android versions). */
@@ -81,7 +80,7 @@ fun permissionsOf(
         }
         val media = com.winlauncher.app.core.MediaLibrary(context.applicationContext)
         add(Perm("Photos and videos", "The built-in photos app: your collection, albums and favorites.", media.canReadAll(),
-            media.permissions().first(), { actions.requestPermissions(media.permissions()) }, extra = media.permissions().drop(1)))
+            media.permissions().first()) { actions.requestPermissions(media.permissions()) })
         add(Perm("Usage access", "Splits the storage page into apps, photos and videos, audio, other files and system.",
             com.winlauncher.app.core.StorageBreakdown.hasAccess(context)) {
             com.winlauncher.app.core.StorageBreakdown.accessIntents(context).firstOrNull { actions.startIntent(it) }
@@ -117,7 +116,9 @@ fun PermissionsPage(
     val context = LocalContext.current
     val perms = permissionsOf(context, state, repo, live, weather, actions)
     val missing = perms.filter { !it.allowed }
-    val missingPopups = missing.flatMap { listOfNotNull(it.runtime) + it.extra }
+    // Photos and videos are two pop-ups on Android 13+: both go with the photos row
+    val mediaPerms = remember { com.winlauncher.app.core.MediaLibrary(context.applicationContext).permissions() }
+    val missingPopups = missing.flatMap { m -> if (m.runtime == mediaPerms.first()) mediaPerms else listOfNotNull(m.runtime) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BasicText(
             if (missing.isEmpty()) "Everything is allowed." else "${perms.size - missing.size} of ${perms.size} allowed",

@@ -197,10 +197,10 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
 // ---------------------------------------------------------------- grids
 
 /** The collection's lines: a day's title, then its first five (one big and four small), then four to a line. */
-private sealed interface GridLine { val key: String }
-private data class DayTitle(val title: String, val count: Int, override val key: String) : GridLine
-private data class BigBlock(val at: List<Int>, override val key: String) : GridLine
-private data class Line(val at: List<Int>, override val key: String) : GridLine
+private sealed interface PhotoRow { val key: String }
+private data class PhotoDay(val title: String, val count: Int, override val key: String) : PhotoRow
+private data class PhotoBig(val at: List<Int>, override val key: String) : PhotoRow
+private data class PhotoLine(val at: List<Int>, override val key: String) : PhotoRow
 
 private fun dayTitle(ms: Long, today: LocalDate): String {
     val d = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -213,18 +213,18 @@ private fun dayTitle(ms: Long, today: LocalDate): String {
     }
 }
 
-private fun collectionLines(list: List<MediaItem>): List<GridLine> {
+private fun collectionLines(list: List<MediaItem>): List<PhotoRow> {
     val today = LocalDate.now()
-    val out = ArrayList<GridLine>()
+    val out = ArrayList<PhotoRow>()
     var i = 0
     while (i < list.size) {
         val title = dayTitle(list[i].takenMs, today)
         var j = i
         while (j < list.size && dayTitle(list[j].takenMs, today) == title) j++
         val group = (i until j).toList()
-        out += DayTitle(title, group.size, "t$i")
-        val rest = if (group.size >= 5) { out += BigBlock(group.take(5), "b$i"); group.drop(5) } else group
-        rest.chunked(4).forEach { out += Line(it, "l${it.first()}") }
+        out += PhotoDay(title, group.size, "t$i")
+        val rest = if (group.size >= 5) { out += PhotoBig(group.take(5), "b$i"); group.drop(5) } else group
+        rest.chunked(4).forEach { out += PhotoLine(it, "l${it.first()}") }
         i = j
     }
     return out
@@ -256,12 +256,12 @@ private fun CollectionGrid(
         }
         items(lines, key = { it.key }) { line ->
             when (line) {
-                is DayTitle -> Row(Modifier.padding(start = 2.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
+                is PhotoDay -> Row(Modifier.padding(start = 2.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
                     BasicText(line.title, style = textStyle(24, FontWeight.Light, p.fg))
                     Spacer(Modifier.width(8.dp))
                     BasicText("${line.count}", style = textStyle(14, color = p.accentText), modifier = Modifier.padding(bottom = 3.dp))
                 }
-                is BigBlock -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                is PhotoBig -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     val big = list[line.at[0]]
                     Thumb(big, lib, big.id in favs, Modifier.weight(2f).aspectRatio(1f), px = 512) { r -> onOpen(line.at[0], r) }
                     Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -273,7 +273,7 @@ private fun CollectionGrid(
                         }
                     }
                 }
-                is Line -> ThumbLine(line.at, list, favs, lib, onOpen)
+                is PhotoLine -> ThumbLine(line.at, list, favs, lib, onOpen)
             }
         }
     }

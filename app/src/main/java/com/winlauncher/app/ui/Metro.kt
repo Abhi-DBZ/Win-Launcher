@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.draw.drawBehind
@@ -270,8 +272,8 @@ fun MetroPage(
             .onGloballyPositioned { rootAt = it.positionInWindow() }
             // Every touch on the page is seen first (and left alone), so an open drop-down can fold up
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.awaitEachGesture {
-                    val down = androidx.compose.foundation.gestures.awaitFirstDown(
+                awaitEachGesture {
+                    val down = awaitFirstDown(
                         requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
                     )
                     taps.fire(rootAt + down.position)

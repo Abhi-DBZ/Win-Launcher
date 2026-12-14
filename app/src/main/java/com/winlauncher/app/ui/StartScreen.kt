@@ -68,6 +68,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1015,7 +1016,9 @@ private fun TileView(
                         cameraDistance = 14f * density.density
                     }
             ) {
-                if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
+                if (m.tile.key == PHOTOS_TILE && state.tilePhotos.size >= 3 && state.photoMosaic && m.tile.size == com.winlauncher.app.data.TileSize.Wide) {
+                    PhotoMosaic(state.tilePhotos, m, shape, cycle = state.liveTiles && active && seen && !m.still, seed = m.tile.id)
+                } else if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
                     PhotoCycle(
                         state.tilePhotos, m, shape, small,
                         cycle = state.liveTiles && active && seen && !m.still,
@@ -1123,6 +1126,69 @@ private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
             )
         }
+    }
+}
+
+/**
+ * The wide photos tile as on Windows Phone 8.1: one big picture on the left and four small ones on the right.
+ * While the tile is live and on screen, one square at a time turns over to the next picture, never the same
+ * square twice running. Nothing runs while Start is resting or the tile is off screen ([cycle] false).
+ */
+@Composable
+private fun PhotoMosaic(photos: List<ImageBitmap>, m: TileModel, shape: androidx.compose.ui.graphics.Shape, cycle: Boolean, seed: Long) {
+    val shown = remember(photos.size) { androidx.compose.runtime.mutableStateListOf<Int>().apply { repeat(5) { add(it % photos.size) } } }
+    var next by remember(photos.size) { mutableIntStateOf(5 % photos.size) }
+    val flips = remember { List(5) { Animatable(0f) } }
+    LaunchedEffect(photos.size, cycle) {
+        if (!cycle || photos.size < 2) return@LaunchedEffect
+        delay(1500L + (seed % 5) * 700L)
+        var last = -1
+        while (true) {
+            delay(MOSAIC_EVERY_MS)
+            if (Idle.resting()) continue
+            var cell = kotlin.random.Random.nextInt(5)
+            if (cell == last) cell = (cell + 1) % 5
+            last = cell
+            val f = flips[cell]
+            f.animateTo(90f, tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+            shown[cell] = next
+            next = (next + 1) % photos.size
+            f.snapTo(-90f)
+            f.animateTo(0f, tween(340, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+        }
+    }
+    Box(Modifier.fillMaxSize().clip(shape).background(Color.Black)) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            MosaicCell(photos, shown[0], flips[0], Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (r in 0..1) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        for (c in 0..1) {
+                            val k = 1 + r * 2 + c
+                            MosaicCell(photos, shown[k], flips[k], Modifier.weight(1f).fillMaxHeight())
+                        }
+                    }
+                }
+            }
+        }
+        BasicText(
+            m.label,
+            style = textStyle(13, SemiLight, m.textColor).copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 4f)),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
+        )
+    }
+}
+
+/** How often the wide photos tile turns one of its squares. */
+private const val MOSAIC_EVERY_MS = 3200L
+
+@Composable
+private fun MosaicCell(photos: List<ImageBitmap>, at: Int, flip: Animatable<Float, *>, modifier: Modifier) {
+    val density = LocalDensity.current.density
+    Box(modifier.graphicsLayer { rotationX = flip.value; cameraDistance = 12f * density }) {
+        Image(photos[at.coerceIn(0, photos.size - 1)], contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 

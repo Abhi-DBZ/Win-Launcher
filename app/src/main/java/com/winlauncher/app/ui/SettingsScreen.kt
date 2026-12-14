@@ -196,7 +196,7 @@ private fun SettingsSearch(query: String, rounded: Boolean, onChange: (String) -
 }
 
 /** Every Win Settings option, the page it is on, and other words people may type for it. */
-private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
+internal val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Accent colour", "start+theme", "color colour theme"),
     Triple("Background: dark, light, photo, wallpaper", "start+theme", "dark light theme wallpaper photo picture black white"),
     Triple("Tile colour over a picture", "start+theme", "tint transparent see-through"),
@@ -218,7 +218,7 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Motion: flip, slide up, peek", "gestures+animations", "flip slide peek animation live tile"),
     Triple("Screen rotation: portrait only", "gestures+animations", "rotate rotation portrait landscape orientation"),
     Triple("Refresh rate", "gestures+animations", "hz 90 120 smooth ltpo display"),
-    Triple("Double-tap to lock", "gestures+animations", "double tap lock screen off sleep"),
+    Triple("Double-tap to lock", "gestures+animations", "double tap lock screen off sleep accessibility device admin fingerprint bank"),
     Triple("Add a tile or folder", "add a tile", "new folder tile pin"),
     Triple("Permissions", "permissions", "allow access permission"),
     Triple("Check for updates", "backup+updates", "update version download new"),
@@ -236,8 +236,9 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Storage and memory", "storage", "space clean memory ram"),
     Triple("Weather place and units", "weather", "city location celsius fahrenheit temperature"),
     Triple("Photos tile pictures", "photos", "pictures slideshow photo tile moving"),
+    Triple("Photos wide tile mosaic", "photos", "mosaic wide tile five pictures flip"),
     Triple("Photos tile opens (gallery app)", "photos", "gallery default photos app open google built in hub"),
-    Triple("Photos background photo", "photos", "photos hub backdrop background picture behind headers"),
+    Triple("Pictures behind pages", "start+theme", "photos games people contact music backdrop background picture behind headers dimmed"),
     Triple("People tile", "people", "contacts favourites friends"),
     Triple("Step goal", "steps", "walk steps goal pedometer")
 )
@@ -394,6 +395,12 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
             ) { state.seeThroughColours = it }
             Hint("How much of your accent colour covers each tile. Clear shows the whole picture; solid hides it.")
         }
+        SwitchRow(
+            "Pictures behind pages",
+            "A dimmed picture behind the title and headers: a favourite photo in photos, the last game played in games, " +
+                "a favourite's photo in people, the person's photo on a contact card and the song's art in music.",
+            state.photosBackdrop, state.rounded
+        ) { state.photosBackdrop = it }
     }
 }
 
@@ -746,11 +753,10 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
     )
     SwitchRow(
         "Double-tap to lock",
-        "Double-tap an empty part of Start to turn the screen off. Needs the screen-lock permission. " +
-            "After a lock like this the phone asks for your PIN once, not your fingerprint. " +
-            "Turn this off before you uninstall Win Launcher.",
+        "Double-tap an empty part of Start to turn the screen off. Pick how below.",
         state.doubleTapLock, state.rounded
     ) { actions.setLockEnabled(it) }
+    LockChoice(state.lockMethod, state.rounded) { actions.setLockMethod(it) }
 }
 
 @Composable
@@ -984,9 +990,6 @@ private fun PhotosPage(state: LauncherState, repo: AppRepository, actions: Launc
         if (!lib.canRead()) ActionRow("Allow photos and videos", "So the built-in photos app can show them. They stay on your phone.") {
             actions.requestPermissions(lib.permissions())
         }
-        SwitchRow("Background photo", "A favourite (or your newest photo) dimmed behind the headers, moving slower than the page.", state.photosBackdrop, state.rounded) {
-            state.photosBackdrop = it
-        }
     }
     SectionTitle("Pictures on the tile")
     val n = state.tilePhotos.size
@@ -1020,6 +1023,11 @@ private fun PhotosPage(state: LauncherState, repo: AppRepository, actions: Launc
     SwitchRow("Moving photos", "Each picture zooms in slowly. Uses a little more battery.", state.photoMotion, state.rounded) {
         state.photoMotion = it
     }
+    SwitchRow(
+        "Mosaic on the wide tile",
+        "A wide photos tile shows five pictures (one big, four small) and turns one at a time to the next. Needs three pictures or more.",
+        state.photoMosaic, state.rounded
+    ) { state.photoMosaic = it }
 }
 
 @Composable
@@ -1134,5 +1142,48 @@ private fun LicencePage(animate: Boolean, onClose: () -> Unit) {
     }
     MetroPage(app = "win settings", pivots = listOf("font licence"), onBack = onClose, turnstile = animate) {
         BasicText(text, style = textStyle(13, color = p.muted).copy(lineHeight = 19.sp))
+    }
+}
+
+/** The three ways double-tap-to-lock can work, each with what it needs and what it costs. */
+private val LOCK_CHOICES = listOf(
+    Triple(
+        com.winlauncher.app.data.LockMethod.Screen, "screen off (best for banking)",
+        "Black at once; the phone really locks about 10 seconds later. Fingerprint and banking apps keep working. " +
+            "Until then, waking the phone goes straight back to Start. Needs: change system settings."
+    ),
+    Triple(
+        com.winlauncher.app.data.LockMethod.Access, "accessibility (instant)",
+        "Locks at once and fingerprint keeps working. Some banking and UPI apps refuse to open while it is on. " +
+            "Needs: Win Launcher screen lock in Accessibility (if greyed out: App info > menu > Allow restricted settings)."
+    ),
+    Triple(
+        com.winlauncher.app.data.LockMethod.Admin, "device admin (instant)",
+        "Locks at once, but the next unlock needs your PIN, not your fingerprint, and many banking apps refuse to open. " +
+            "Needs: the screen-lock permission. Turn the switch off before uninstalling Win Launcher."
+    )
+)
+
+@Composable
+private fun LockChoice(selected: com.winlauncher.app.data.LockMethod, rounded: Boolean, onPick: (com.winlauncher.app.data.LockMethod) -> Unit) {
+    val p = LocalPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LOCK_CHOICES.forEach { (method, title, about) ->
+            val on = method == selected
+            Row(Modifier.fillMaxWidth().plainClick(title) { onPick(method) }.padding(vertical = 2.dp)) {
+                Box(
+                    Modifier.padding(top = 3.dp).size(20.dp)
+                        .border(2.dp, if (on) p.accent else p.fg, androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (on) Box(Modifier.size(10.dp).background(p.accent, androidx.compose.foundation.shape.CircleShape))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    BasicText(title, style = textStyle(17, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accentText else p.fg))
+                    BasicText(about, style = textStyle(13, color = p.muted))
+                }
+            }
+        }
     }
 }

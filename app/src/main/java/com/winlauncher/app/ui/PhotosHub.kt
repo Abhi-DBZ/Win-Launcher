@@ -12,7 +12,10 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -131,24 +134,49 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
     val backItem = remember(list, favs) { favItems.firstOrNull { !it.video } ?: list.firstOrNull { !it.video } }
     fun open(items: List<MediaItem>, i: Int, from: Rect?) { viewer = ViewerAt(items, i, from) }
     val backdrop: @Composable (() -> Float) -> Unit = { pos -> backItem?.let { Backdrop(lib, it, state.animations, pos) } }
+    // Select mode: hold a picture, then tap more; share or delete them all at once
+    val pick = remember { PhotoPick() }
+    val byId = remember(list) { list.associateBy { it.id } }
+    val chosen = pick.ids.mapNotNull { byId[it] }
+    fun shareChosen() {
+        if (chosen.isEmpty()) return
+        val uris = ArrayList(chosen.map { it.uri })
+        val type = when {
+            chosen.all { !it.video } -> "image/*"
+            chosen.all { it.video } -> "video/*"
+            else -> "*/*"
+        }
+        val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+        else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        actions.startIntent(Intent.createChooser(send, null))
+        pick.clear()
+    }
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = "photos",
+            app = if (pick.on) "${pick.ids.size} selected" else "photos",
             pivots = listOf("collection", "albums", "favorites"),
             onBack = onClose,
             turnstile = state.animations,
             fill = true,
             covered = album != null,
-            actions = listOf(
+            actions = if (pick.on) listOfNotNull(
+                BarAction(Glyphs.share, "share") { shareChosen() },
+                if (Build.VERSION.SDK_INT >= 30) BarAction(Glyphs.trash, "delete") {
+                    actions.deleteMedia(chosen.map { it.uri }) { ok -> if (ok) { pick.clear(); reload++ } }
+                } else null,
+                BarAction(Glyphs.close, "cancel") { pick.clear() }
+            ) else listOf(
                 BarAction(Glyphs.camera, "camera") { actions.startIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
+                BarAction(Glyphs.select, "select") { pick.on = true },
                 BarAction(Glyphs.open, "gallery app") {
                     actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
                 }
             ),
             backdrop = backdrop.takeIf { state.photosBackdrop && backItem != null }
         ) { page ->
-            when {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPick provides pick) { when {
                 !allowed -> Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Hint("Win Launcher needs access to your photos and videos to show them here. They stay on your phone.")
                     MetroButton("allow", state.rounded) { actions.requestPermissions(lib.permissions()) }
@@ -164,8 +192,9 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
                 else -> if (favItems.isEmpty()) {
                     Box(Modifier.padding(horizontal = 20.dp)) { Hint("Open a photo and tap the heart to keep it here.") }
                 } else FavouritesMosaic(favItems, lib) { i, r -> open(favItems, i, r) }
-            }
+            } }
         }
+        BackHandler(enabled = pick.on && album == null && viewer == null) { pick.clear() }
         album?.let { a ->
             key(a.id) {
                 AlbumPage(state, a, lib, favs, onBack = { album = null }) { i, r -> open(a.items, i, r) }
@@ -303,11 +332,11 @@ private fun AlbumList(albums: List<MediaAlbum>, lib: MediaLibrary, onOpen: (Medi
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(top = 6.dp, end = 6.dp)) {
                             a.items.getOrNull(1)?.let { second ->
                                 Box(Modifier.matchParentSize().offset(6.dp, (-6).dp)) {
-                                    Thumb(second, lib, false, Modifier.fillMaxSize(), px = 384) { onOpen(a) }
+                                    Thumb(second, lib, false, Modifier.fillMaxSize(), px = 384, selectable = false) { onOpen(a) }
                                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
                                 }
                             }
-                            Thumb(a.items.first(), lib, false, Modifier.matchParentSize(), px = 384) { onOpen(a) }
+                            Thumb(a.items.first(), lib, false, Modifier.matchParentSize(), px = 384, selectable = false) { onOpen(a) }
                         }
                         Spacer(Modifier.height(8.dp))
                         BasicText(a.name, style = textStyle(18, FontWeight.Light, p.fg), maxLines = 1)
@@ -359,9 +388,20 @@ private fun FavouritesMosaic(list: List<MediaItem>, lib: MediaLibrary, onOpen: (
 }
 
 /** One picture in a grid: loads its thumbnail a few at a time, tilts in a little when pressed. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Thumb(item: MediaItem, lib: MediaLibrary, fav: Boolean, modifier: Modifier, px: Int = 256, onOpen: (Rect?) -> Unit) {
+private fun Thumb(
+    item: MediaItem,
+    lib: MediaLibrary,
+    fav: Boolean,
+    modifier: Modifier,
+    px: Int = 256,
+    selectable: Boolean = true,
+    onOpen: (Rect?) -> Unit
+) {
     val p = LocalPalette.current
+    val pick = if (selectable) LocalPick.current else null
+    val chosen = pick != null && item.id in pick.ids
     val cacheKey = if (px > 300) -item.id else item.id
     val bmp by produceState<ImageBitmap?>(MediaLibrary.thumbs.get(cacheKey) ?: MediaLibrary.thumbs.get(-cacheKey), item.id, px) {
         if (MediaLibrary.thumbs.get(cacheKey) != null) return@produceState
@@ -377,11 +417,17 @@ private fun Thumb(item: MediaItem, lib: MediaLibrary, fav: Boolean, modifier: Mo
     Box(
         modifier
             .onGloballyPositioned { where[0] = it }
-            .graphicsLayer { val s = if (pressed) 0.94f else 1f; scaleX = s; scaleY = s }
+            .graphicsLayer { val s = if (pressed) 0.94f else if (chosen) 0.88f else 1f; scaleX = s; scaleY = s }
             .background(p.fg.copy(alpha = 0.08f))
-            .clickable(interactionSource = press, indication = null) {
-                onOpen(where[0]?.takeIf { it.isAttached }?.boundsInWindow())
-            }
+            .combinedClickable(
+                interactionSource = press,
+                indication = null,
+                onLongClick = pick?.let { pk -> { pk.on = true; pk.toggle(item.id) } },
+                onClick = {
+                    if (pick?.on == true) pick.toggle(item.id)
+                    else onOpen(where[0]?.takeIf { it.isAttached }?.boundsInWindow())
+                }
+            )
     ) {
         bmp?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         val shadow = Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 4f)
@@ -393,8 +439,29 @@ private fun Thumb(item: MediaItem, lib: MediaLibrary, fav: Boolean, modifier: Mo
             )
         }
         if (fav) Glyph(Glyphs.heartSolid, Color.White, 12.dp, Modifier.align(Alignment.BottomStart).padding(4.dp))
+        // Select mode: an empty ring on every picture, the accent tick on the chosen ones
+        if (pick?.on == true) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp)
+                    .then(if (chosen) Modifier.background(p.accent, CircleShape) else Modifier.border(2.dp, Color.White, CircleShape)),
+                contentAlignment = Alignment.Center
+            ) { if (chosen) Glyph(Glyphs.check, Color.White, 13.dp) }
+        }
     }
 }
+
+/** Which pictures are ticked in select mode. Only the hub's own pages provide it (see [LocalPick]). */
+private class PhotoPick {
+    var on by mutableStateOf(false)
+    var ids by mutableStateOf(setOf<Long>())
+    fun toggle(id: Long) {
+        ids = if (id in ids) ids - id else ids + id
+    }
+    fun clear() { on = false; ids = emptySet() }
+}
+
+/** The hub's selection; null in an album and on album covers, where a hold does nothing. */
+private val LocalPick = androidx.compose.runtime.compositionLocalOf<PhotoPick?> { null }
 
 private fun clockText(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -435,30 +502,10 @@ private fun AlbumPage(
 /** A photo dimmed behind the title and headers, moving slower than the pages when they are swiped. */
 @Composable
 private fun Backdrop(lib: MediaLibrary, item: MediaItem, animate: Boolean, pos: () -> Float) {
-    val p = LocalPalette.current
     val bmp by produceState<ImageBitmap?>(null, item.id) {
         value = withContext(Dispatchers.IO) { lib.full(item, 1280) }?.asImageBitmap()
     }
-    val fade = remember { Animatable(0f) }
-    LaunchedEffect(bmp != null) { if (bmp != null) { if (animate) fade.animateTo(1f, tween(700)) else fade.snapTo(1f) } }
-    val shift = with(LocalDensity.current) { 70.dp.toPx() }
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val extra = 160.dp
-        val extraPx = with(LocalDensity.current) { extra.toPx() }
-        bmp?.let {
-            Image(
-                it, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .requiredWidth(maxWidth + extra)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        translationX = extraPx / 2f - pos() * shift
-                        alpha = 0.38f * fade.value
-                    }
-            )
-        }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to p.bg.copy(alpha = 0.15f), 0.5f to p.bg)))
-    }
+    PageBackdrop(bmp, animate, pos, bright = true)
 }
 
 // ---------------------------------------------------------------- the photo, full screen
@@ -610,7 +657,7 @@ private fun PhotoViewer(
                         })
                         if (Build.VERSION.SDK_INT >= 30) add(BarAction(Glyphs.trash, "delete") {
                             val at2 = pager.currentPage
-                            actions.deleteMedia(current.uri) { ok -> if (ok) onDeleted(current, at2) }
+                            actions.deleteMedia(listOf(current.uri)) { ok -> if (ok) onDeleted(current, at2) }
                         })
                     })
                 }

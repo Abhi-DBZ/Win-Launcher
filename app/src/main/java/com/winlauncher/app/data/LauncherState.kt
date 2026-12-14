@@ -79,6 +79,10 @@ class LauncherState(private val prefs: Prefs) {
         get() = _photosBackdrop.value
         set(v) { _photosBackdrop.value = v; prefs.photosBackdrop = v }
 
+    private val _photoMosaic = mutableStateOf(prefs.photoMosaic)
+    var photoMosaic: Boolean
+        get() = _photoMosaic.value
+        set(v) { _photoMosaic.value = v; prefs.photoMosaic = v }
     private val _photoMotion = mutableStateOf(prefs.photoMotion)
     var photoMotion: Boolean
         get() = _photoMotion.value
@@ -352,6 +356,13 @@ class LauncherState(private val prefs: Prefs) {
         if (people.removeAll { it.lookup == lookup }) prefs.people = people.toList()
     }
 
+    private val _lockMethod = mutableStateOf(LockMethod.from(prefs.lockMethod))
+    var lockMethod: LockMethod
+        get() = _lockMethod.value
+        set(v) { _lockMethod.value = v; prefs.lockMethod = v.id }
+    /** The "screen off" lock is waiting for the screen to go off: Start is covered in black. Not saved. */
+    var blackout by mutableStateOf(false)
+
     private val _doubleTapLock = mutableStateOf(prefs.doubleTapLock)
     var doubleTapLock: Boolean
         get() = _doubleTapLock.value
@@ -564,4 +575,18 @@ class LauncherState(private val prefs: Prefs) {
     private fun nextId(): Long = maxOf(System.currentTimeMillis(), (tiles.maxOfOrNull { it.id } ?: 0L) + 1L)
 
     private fun save() { prefs.tiles = tiles.toList() }
+}
+
+/**
+ * How double-tap-to-lock turns the screen off.
+ * [Screen]: black at once, Android's own timeout locks a few seconds later (fingerprint and banking apps fine).
+ * [Access]: an accessibility service presses the lock action, instantly (some banking apps object).
+ * [Admin]: device admin, instantly (the next unlock needs the PIN, and many banking apps refuse to open).
+ */
+enum class LockMethod(val id: String) {
+    Screen("screen"), Access("access"), Admin("admin");
+
+    companion object {
+        fun from(id: String): LockMethod = entries.firstOrNull { it.id == id } ?: Screen
+    }
 }

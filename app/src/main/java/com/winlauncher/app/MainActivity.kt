@@ -44,6 +44,9 @@ import com.winlauncher.app.data.BATTERY_TILE
 import com.winlauncher.app.data.Background
 import com.winlauncher.app.data.CLOCK_TILE
 import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.data.LockMethod
+import com.winlauncher.app.service.LockService
+import com.winlauncher.app.service.ScreenLock
 import com.winlauncher.app.data.Prefs
 import com.winlauncher.app.data.Backup
 import com.winlauncher.app.data.PEOPLE_TILE
@@ -292,8 +295,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 .filter { id -> state.tiles.none { it.key == com.winlauncher.app.data.widgetKey(id) } }
                 .forEach { widgetHost.deleteAppWidgetId(it) }
         }
-        // The screen-lock permission was taken away in the phone's settings
-        if (state.doubleTapLock && !isLockAdmin()) state.doubleTapLock = false
+        // The chosen way of locking was taken away in the phone's settings
+        if (state.doubleTapLock && !ScreenLock.ready(this, state.lockMethod)) state.doubleTapLock = false
+        // The "screen off" lock had the screen timeout at its shortest when the launcher was stopped: put it back
+        restoreTimeout()
 
         repo.refresh()
         lifecycleScope.launch {
@@ -339,6 +344,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun onStop() {
+        // The screen went off (or another app came): the black cover goes and the timeout is put back
+        endBlackout()
         runCatching { widgetHost.stopListening() }
         state.visible = false
         repo.setOnScreen(false)
@@ -379,6 +386,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
         updater.onResumed()
         updater.dailyCheck(state.autoUpdate)
         state.resumeSignal++
+        // Back from Android's page for the chosen way of locking: turn double-tap-to-lock on if it was allowed
+        if (lockPending) {
+            lockPending = false
+            if (ScreenLock.ready(this, state.lockMethod)) state.doubleTapLock = true
+        }
+        if (state.doubleTapLock && !ScreenLock.ready(this, state.lockMethod)) state.doubleTapLock = false
         // The tiles swing back in on return
         boostRefresh(1200L)
     }
@@ -668,11 +681,35 @@ class MainActivity : ComponentActivity(), LauncherActions {
             .onFailure { toast("No file app found") }
     }
 
+    /** Asked Android for the chosen way of locking; onResume turns the switch on when it was allowed. */
+    private var lockPending = false
+    private val lockPrefs by lazy { Prefs(this) }
+    private var screenOffReceiver: android.content.BroadcastReceiver? = null
+
     override fun setLockEnabled(enabled: Boolean) {
         if (!enabled) {
             state.doubleTapLock = false
             runCatching { if (isLockAdmin()) policy.removeActiveAdmin(lockAdmin) }
             return
+        }
+        when (state.lockMethod) {
+            LockMethod.Screen -> {
+                if (Settings.System.canWrite(this)) { state.doubleTapLock = true; return }
+                lockPending = true
+                runCatching { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) }
+                    .onFailure { lockPending = false; toast("This phone does not allow it") }
+                return
+            }
+            LockMethod.Access -> {
+                if (Build.VERSION.SDK_INT < 28) { toast("Needs Android 9 or later"); return }
+                if (LockService.isOn(this)) { state.doubleTapLock = true; return }
+                lockPending = true
+                toast("Turn on \"Win Launcher screen lock\"")
+                runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    .onFailure { lockPending = false; toast("This phone does not allow it") }
+                return
+            }
+            LockMethod.Admin -> Unit
         }
         if (isLockAdmin()) { state.doubleTapLock = true; return }
         val ask = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
@@ -684,9 +721,69 @@ class MainActivity : ComponentActivity(), LauncherActions {
         runCatching { adminAsk.launch(ask) }.onFailure { toast("This phone does not allow it") }
     }
 
+    override fun setLockMethod(method: LockMethod) {
+        if (method == state.lockMethod) return
+        val wasOn = state.doubleTapLock
+        // Leaving device admin gives it back, so banking apps stop objecting
+        if (method != LockMethod.Admin) runCatching { if (isLockAdmin()) policy.removeActiveAdmin(lockAdmin) }
+        state.lockMethod = method
+        state.doubleTapLock = false
+        if (wasOn) setLockEnabled(true)
+    }
+
     override fun lockScreen() {
-        if (isLockAdmin()) runCatching { policy.lockNow() }
-        else state.doubleTapLock = false
+        when (state.lockMethod) {
+            LockMethod.Admin -> if (isLockAdmin()) runCatching { policy.lockNow() } else state.doubleTapLock = false
+            LockMethod.Access -> if (!LockService.lockNow()) {
+                if (LockService.isOn(this)) toast("The screen lock is starting. Try again.")
+                else { state.doubleTapLock = false; toast("Turn the screen lock on again in Win Settings") }
+            }
+            LockMethod.Screen -> startBlackout()
+        }
+    }
+
+    /**
+     * The "screen off" lock: Start goes black at once (lowest brightness, no bars) and the phone's screen timeout is
+     * set to its shortest, so Android turns the screen off and locks it as after any timeout (about 10 seconds on
+     * most phones). The timeout is put back as soon as the screen goes off, or when a touch takes the cover away.
+     */
+    private fun startBlackout() {
+        if (state.blackout) return
+        if (!Settings.System.canWrite(this)) { state.doubleTapLock = false; toast("Allow Win Launcher to change system settings again"); return }
+        val ok = runCatching {
+            if (lockPrefs.savedTimeout < 0) lockPrefs.savedTimeout = Settings.System.getInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT)
+            Settings.System.putInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 1000)
+        }.getOrDefault(false)
+        if (!ok) { restoreTimeout(); toast("This phone did not allow it"); return }
+        state.blackout = true
+        window.attributes = window.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let {
+            it.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            it.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) = endBlackout()
+        }
+        screenOffReceiver = receiver
+        runCatching { registerReceiver(receiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)) }
+    }
+
+    override fun endBlackout() {
+        screenOffReceiver?.let { r -> runCatching { unregisterReceiver(r) } }
+        screenOffReceiver = null
+        restoreTimeout()
+        if (!state.blackout) return
+        state.blackout = false
+        window.attributes = window.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** Puts the phone's own screen timeout back after the "screen off" lock. */
+    private fun restoreTimeout() {
+        val saved = lockPrefs.savedTimeout
+        if (saved < 0) return
+        runCatching { Settings.System.putInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, saved) }
+        lockPrefs.savedTimeout = -1
     }
 
     private fun isLockAdmin() = runCatching { policy.isAdminActive(lockAdmin) }.getOrDefault(false)
@@ -804,10 +901,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
         deleteDone = null
     }
 
-    override fun deleteMedia(uri: Uri, onDone: (Boolean) -> Unit) {
-        if (Build.VERSION.SDK_INT < 30) { onDone(false); return }
+    override fun deleteMedia(uris: List<Uri>, onDone: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30 || uris.isEmpty()) { onDone(false); return }
         runCatching {
-            val ask = android.provider.MediaStore.createDeleteRequest(contentResolver, listOf(uri))
+            val ask = android.provider.MediaStore.createDeleteRequest(contentResolver, uris)
             deleteDone = onDone
             deleteAsk.launch(androidx.activity.result.IntentSenderRequest.Builder(ask.intentSender).build())
         }.onFailure { deleteDone = null; onDone(false) }

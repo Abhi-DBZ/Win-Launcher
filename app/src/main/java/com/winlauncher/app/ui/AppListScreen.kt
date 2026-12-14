@@ -140,12 +140,16 @@ fun AppListScreen(
     updateReady: Boolean,
     onOpenContact: (Person) -> Unit = {},
     onOpenIntent: (android.content.Intent) -> Unit = {},
-    onOpenWinSettings: (String) -> Unit = {}
+    onOpenWinSettings: (String) -> Unit = {},
+    onCallContact: (Person) -> Unit = {},
+    onTextContact: (Person) -> Unit = {},
+    onOpenMessage: (String) -> Unit = {}
 ) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
     var jumpOpen by remember { mutableStateOf(false) }
@@ -206,7 +210,17 @@ fun AppListScreen(
     val contacts by produceState(emptyList<Person>(), q) {
         value = if (q.length >= 2) { kotlinx.coroutines.delay(150); repo.searchContacts(q) } else emptyList()
     }
-    val settingHits = remember(q) { if (q.length >= 2) SettingsSearch.filter { s -> matches(s.name, q) || s.words.any { matches(it, q) } }.take(6) else emptyList() }
+    // Messages (with the launcher's messaging app on): one line per conversation whose text has the words
+    val smsRepo = remember { com.winlauncher.app.core.SmsRepository(context.applicationContext) }
+    val messagingOn = state.isOn(com.winlauncher.app.data.InnerApp.Messages)
+    val messageHits by produceState(emptyList<com.winlauncher.app.core.SmsHit>(), q, messagingOn) {
+        value = if (q.length >= 3 && messagingOn) { kotlinx.coroutines.delay(200); smsRepo.search(q) } else emptyList()
+    }
+    // The phone's settings pages, Win Settings' pages, and every single Win Settings option
+    val settingHits = remember(q) {
+        if (q.length < 2) emptyList()
+        else (SettingsSearch + WinOptions).filter { s -> matches(s.name, q) || s.words.any { matches(it, q) } }.distinctBy { it.name }.take(8)
+    }
     // Index of each letter box in the list, for the jump grid
     val headerIndex = remember(groups, settingsShown, selecting, recentApps.isNotEmpty()) {
         var i = (if (settingsShown) 1 else 0) + (if (selecting) 1 else 0) + (if (recentApps.isNotEmpty()) 1 else 0)
@@ -346,7 +360,15 @@ fun AppListScreen(
                     swingItem(state, key = "h:people") { SearchHeader("people") }
                     contacts.forEach { person ->
                         swingItem(state, key = "c:${person.lookup}") {
-                            SearchRow(person.name, Glyphs.people, state.rounded) { onOpenContact(person) }
+                            PersonSearchRow(person, state, repo, onOpen = { onOpenContact(person) }, onCall = { onCallContact(person) }, onText = { onTextContact(person) })
+                        }
+                    }
+                }
+                if (messageHits.isNotEmpty()) {
+                    swingItem(state, key = "h:messages") { SearchHeader("messages") }
+                    messageHits.forEach { m ->
+                        swingItem(state, key = "m:${m.threadId}") {
+                            MessageSearchRow(m, q, state.rounded) { onOpenMessage(m.address) }
                         }
                     }
                 }
@@ -469,6 +491,56 @@ private fun SearchRow(text: String, glyph: androidx.compose.ui.graphics.vector.I
     }
 }
 
+/** A contact found by the search: tap for their card, or call or text them straight from the round buttons. */
+@Composable
+private fun PersonSearchRow(person: Person, state: LauncherState, repo: AppRepository, onOpen: () -> Unit, onCall: () -> Unit, onText: () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).plainClick(person.name, onOpen), verticalAlignment = Alignment.CenterVertically) {
+            PersonThumb(person.lookup, person.name, 48.dp, state, repo)
+            Spacer(Modifier.width(14.dp))
+            BasicText(person.name, style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        SearchCircle(Glyphs.phone, "Call ${person.name}", onCall)
+        Spacer(Modifier.width(10.dp))
+        SearchCircle(Glyphs.send, "Text ${person.name}", onText)
+    }
+}
+
+@Composable
+private fun SearchCircle(glyph: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.size(40.dp).border(2.dp, p.fg, androidx.compose.foundation.shape.CircleShape).plainClick(label, onClick), contentAlignment = Alignment.Center) {
+        Glyph(glyph, p.fg, 18.dp)
+    }
+}
+
+/** A message found by the search: who it is with, and its text around the words searched for (in the accent). */
+@Composable
+private fun MessageSearchRow(m: com.winlauncher.app.core.SmsHit, q: String, rounded: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val body = m.body.replace('\n', ' ')
+    val at = body.lowercase(Locale.getDefault()).indexOf(q)
+    val from = if (at > 24) at - 18 else 0
+    val shown = (if (from > 0) "..." else "") + body.substring(from)
+    val hit = if (at >= 0) at - from + (if (from > 0) 3 else 0) else -1
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        append(shown)
+        if (hit >= 0 && hit + q.length <= shown.length) {
+            addStyle(androidx.compose.ui.text.SpanStyle(color = p.accentText, fontWeight = FontWeight.SemiBold), hit, hit + q.length)
+        }
+    }
+    Row(Modifier.fillMaxWidth().plainClick(m.title, onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).border(2.dp, p.fg, shapeOf(rounded)), contentAlignment = Alignment.Center) { Glyph(Glyphs.reply, p.fg, 24.dp) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(m.title, style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(text, style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 /** A settings page the app list's search can find: the phone's own ([intent]) or a Win Settings page. */
 private class SettingHit(val name: String, val words: List<String>, val winPage: String? = null, val intent: () -> android.content.Intent? = { null })
 
@@ -508,6 +580,11 @@ private val SettingsSearch: List<SettingHit> = listOf(
     SettingHit("Win Settings: hidden apps", listOf("hide", "hidden"), winPage = "hidden apps"),
     SettingHit("Win Settings: backup+updates", listOf("restore", "export", "backup", "update", "version", "download"), winPage = "backup+updates")
 )
+
+/** Every single Win Settings option (the same list Win Settings' own search uses), each opening its page. */
+private val WinOptions: List<SettingHit> = SETTINGS_INDEX.map { (name, page, words) ->
+    SettingHit(name, words.split(' ').filter { it.isNotBlank() }, winPage = page)
+}
 
 @Composable
 private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> Unit) {
@@ -697,7 +774,7 @@ private const val JUMP_STEP_MS = 14f
 private const val JUMP_FLIP_MS = 220f
 
 @Composable
-private fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val shape = shapeOf(rounded)
     // One clock for all tiles; each starts a little after the one before (row by row, left to right)

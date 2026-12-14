@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.9.37
+
+- **Pictures behind pages**: the dimmed picture behind the title and headers, first seen in photos, now also
+  shows in **games** (the last game played, its own icon in its own colours, blurred), **people** (a favourite's
+  photo), a **contact card** (the person's photo, when they have one) and **music** (the song's art, which zooms
+  slowly in and out while the song plays and cross-fades when the song changes). Every one of them moves slower
+  than the page as you swipe.
+- These pages are darker than the photos hub, so the text on top stays easy to read. Photos keeps its look.
+- One switch for all of them: Win Settings > start+theme > "Pictures behind pages" (it was on the photos page).
+- **Games**: the last game played is a big "continue playing" banner (its tile colour, its own icon, and the
+  same icon big and faint off the right edge); the other games are tiles, three across, with their names on them.
+  Hold a game: its menu unfolds under the banner or under its row of tiles.
+- **Contact card**: the person's photo across the top (their initials when they have none), then round
+  **call**, **text**, **whatsapp** and **email** buttons. Each number is a line to tap to call, with a small round
+  button to text it.
+- **People**: tap a letter box in "all" for the letter grid, then a letter to jump there, as in the app list.
+- **Photos: select several**: hold a picture (or tap the select button), tap more, then share them all or delete
+  them all (Android asks once for the lot). Back or "cancel" ends it.
+- **Wide photos tile**: one big picture and four small ones; one square at a time turns over to the next picture.
+  Needs three pictures or more; switch it off in Win Settings > photos.
+- **Double-tap to lock, three ways** (Win Settings > gestures+animations, each with what it needs and costs):
+  **screen off** (new default): Start goes black at once and the phone locks itself about 10 seconds later through
+  the screen timeout, so fingerprint and banking apps keep working; **accessibility**: locks instantly, fingerprint
+  works, some banking apps object; **device admin**: locks instantly, as before. Leaving device admin gives it
+  back. The permissions page shows the one the chosen way needs.
+- **Search everything**: in All apps, the search now also finds **messages** (with the messaging app on), each
+  contact has round **call** and **text** buttons, and every single Win Settings option turns up, not just its pages.
+
 ## v0.9.36
 
 - **Photos app, built in**: the photos tile now opens Win Launcher's own photos hub, in the Windows Phone 8.1

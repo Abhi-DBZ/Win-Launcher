@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -43,6 +44,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -83,6 +86,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
@@ -95,6 +99,7 @@ private const val DAY_MS = 24L * 60 * 60 * 1000
  */
 @Composable
 fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, actions: LauncherActions, onClose: () -> Unit) {
+    val p = LocalPalette.current
     var adding by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<String?>(null) }
     val games = remember(apps, state.gamesAdded, state.gamesRemoved, state.hidden) {
@@ -104,6 +109,10 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
     val opened = state.lastOpened
     val played = games.filter { opened[it.key] != null }.sortedByDescending { opened[it.key] }
     val fresh = games.filter { it.installedAt > 0 && now - it.installedAt < 14 * DAY_MS }.sortedByDescending { it.installedAt }
+    // Behind the headers: the last game played (else the first one), its own icon in its own colours, blurred
+    val backGame = played.firstOrNull() ?: games.firstOrNull()
+    val backIcon by produceState<ImageBitmap?>(null, backGame?.key) { value = backGame?.let { repo.icon(it, white = false, sizePx = 256) } }
+    val backdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(backIcon, state.animations, pos, soft = true) }
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
@@ -112,7 +121,8 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
             onBack = onClose,
             actions = listOf(BarAction(Glyphs.plus, "add a game") { menuFor = null; adding = true }),
             turnstile = state.animations,
-            startPivot = if (played.isEmpty()) 1 else 0
+            startPivot = if (played.isEmpty()) 1 else 0,
+            backdrop = backdrop.takeIf { state.photosBackdrop && backIcon != null }
         ) { page ->
             val list = when (page) { 0 -> played; 1 -> games; else -> fresh }
             if (list.isEmpty()) {
@@ -124,27 +134,53 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
                     }
                 )
             }
+            // "played" starts with a big banner for the last game played; every page then shows games as tiles
+            val first = if (page == 0) list.firstOrNull() else null
+            val rest = if (first != null) list.drop(1) else list
+            fun nameOf(app: AppItem) = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label
+            fun subOf(app: AppItem) = when (page) {
+                2 -> agoText("installed", app.installedAt, now)
+                else -> opened[app.key]?.let { agoText("played", it, now) }
+            }
+            val menu: @Composable (AppItem) -> Unit = { app ->
+                GameMenu(
+                    name = nameOf(app),
+                    pinned = state.isOnStart(app.key),
+                    canUninstall = app.isMainUser,
+                    onPin = { if (state.isOnStart(app.key)) state.unpinTile(app.key) else state.pin(app.key); menuFor = null },
+                    onRemove = { state.setGame(app.key, false); menuFor = null },
+                    onInfo = { menuFor = null; repo.openAppInfo(app) },
+                    onUninstall = { menuFor = null; repo.uninstall(app) }
+                )
+            }
+            fun tap(app: AppItem) { if (menuFor != null) menuFor = null else actions.openApp(app) }
+            fun hold(app: AppItem) { menuFor = if (menuFor == app.key) null else app.key }
             Column {
-                list.forEach { app ->
-                    key(app.key) {
-                        val sub = when (page) {
-                            2 -> agoText("installed", app.installedAt, now)
-                            else -> opened[app.key]?.let { agoText("played", it, now) }
+                first?.let { app ->
+                    ContinueBanner(app, nameOf(app), subOf(app), state, repo, onTap = { tap(app) }, onHold = { hold(app) })
+                    AnimatedVisibility(menuFor == app.key, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { menu(app) }
+                    if (rest.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        BasicText("more games", style = textStyle(15, FontWeight.SemiBold, p.muted))
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+                rest.chunked(GAME_COLUMNS).forEach { row ->
+                    key(row.first().key) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { app ->
+                                GameTile(
+                                    app, nameOf(app), if (page == 0) null else subOf(app), state, repo,
+                                    Modifier.weight(1f), onTap = { tap(app) }, onHold = { hold(app) }
+                                )
+                            }
+                            repeat(GAME_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        GameRow(
-                            app = app,
-                            name = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label,
-                            sub = sub,
-                            repo = repo,
-                            state = state,
-                            menuOpen = menuFor == app.key,
-                            onTap = { if (menuFor != null) menuFor = null else actions.openApp(app) },
-                            onLongPress = { menuFor = if (menuFor == app.key) null else app.key },
-                            onPin = { if (state.isOnStart(app.key)) state.unpinTile(app.key) else state.pin(app.key); menuFor = null },
-                            onRemove = { state.setGame(app.key, false); menuFor = null },
-                            onInfo = { menuFor = null; repo.openAppInfo(app) },
-                            onUninstall = { menuFor = null; repo.uninstall(app) }
-                        )
+                        // The held game's menu unfolds under its row of tiles
+                        val held = row.firstOrNull { it.key == menuFor }
+                        AnimatedVisibility(held != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            held?.let { menu(it) }
+                        }
                     }
                 }
             }
@@ -168,52 +204,122 @@ private fun agoText(verb: String, time: Long, now: Long): String {
     }
 }
 
-/** One game: its own colourful icon, name and when it was last played. Hold unfolds our dark menu under it. */
+private const val GAME_COLUMNS = 3
+
+/**
+ * The last game played, as a wide banner: the tile colour with the game's own icon (in its own colours) and,
+ * big and faint, the same icon running off the right edge. Tap plays it, hold unfolds the menu under it.
+ */
 @Composable
-private fun GameRow(
+private fun ContinueBanner(
     app: AppItem,
     name: String,
     sub: String?,
-    repo: AppRepository,
     state: LauncherState,
-    menuOpen: Boolean,
+    repo: AppRepository,
     onTap: () -> Unit,
-    onLongPress: () -> Unit,
+    onHold: () -> Unit
+) {
+    val p = LocalPalette.current
+    val colour = state.customs[app.key]?.tileColor?.let { Color(it) } ?: p.accent
+    val icon by produceState<ImageBitmap?>(null, app.key) { value = repo.icon(app, white = false, sizePx = 256) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(156.dp)
+            .clip(shapeOf(state.rounded))
+            .background(colour)
+            .semantics {
+                contentDescription = "Continue playing $name"
+                role = Role.Button
+                onClick { onTap(); true }
+                onLongClick(label = "Options") { onHold(); true }
+            }
+            .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
+    ) {
+        icon?.let {
+            Image(
+                it, contentDescription = null,
+                modifier = Modifier
+                    .size(190.dp)
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 46.dp)
+                    .alpha(0.22f)
+            )
+        }
+        Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.Bottom) {
+            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(68.dp)) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                BasicText("CONTINUE PLAYING", style = textStyle(12, FontWeight.SemiBold, Color.White.copy(alpha = 0.8f)))
+                BasicText(name, style = textStyle(26, FontWeight.Light, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sub != null) BasicText(sub, style = textStyle(13, color = Color.White.copy(alpha = 0.8f)), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A game as a square tile: its icon as set in Win Settings, its name at the bottom, and [sub] under the tile. */
+@Composable
+private fun GameTile(
+    app: AppItem,
+    name: String,
+    sub: String?,
+    state: LauncherState,
+    repo: AppRepository,
+    modifier: Modifier,
+    onTap: () -> Unit,
+    onHold: () -> Unit
+) {
+    val p = LocalPalette.current
+    val custom = state.customs[app.key]
+    val white = state.whiteIcons
+    val pack = state.iconPack
+    val spec = custom?.icon
+    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 160, pack, spec) }
+    Column(modifier) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shapeOf(state.rounded))
+                .background(custom?.tileColor?.let { Color(it) } ?: p.accent)
+                .semantics {
+                    contentDescription = name
+                    role = Role.Button
+                    onClick { onTap(); true }
+                    onLongClick(label = "Options") { onHold(); true }
+                }
+                .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
+        ) {
+            icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(0.46f).align(Alignment.Center)) }
+            BasicText(
+                name, style = textStyle(12, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, end = 7.dp, bottom = 5.dp)
+            )
+        }
+        if (sub != null) BasicText(sub, style = textStyle(12, color = p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+/** The dark menu that unfolds under a held game (its banner, or its row of tiles). */
+@Composable
+private fun GameMenu(
+    name: String,
+    pinned: Boolean,
+    canUninstall: Boolean,
     onPin: () -> Unit,
     onRemove: () -> Unit,
     onInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .semantics {
-                    contentDescription = name
-                    role = Role.Button
-                    onClick { onTap(); true }
-                    onLongClick(label = "Options") { onLongPress(); true }
-                }
-                .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress() }) }
-                .padding(vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppSquare(app, 60.dp, state, repo)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                BasicText(name, style = textStyle(22, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sub != null) BasicText(sub, style = textStyle(14, color = p.accentText), maxLines = 1)
-            }
-        }
-        AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(Modifier.padding(start = 74.dp, top = 2.dp, bottom = 8.dp)) {
-                HubMenuItem(if (state.isOnStart(app.key)) "unpin from Start" else "pin to Start", onPin)
-                HubMenuItem("remove from games", onRemove)
-                HubMenuItem("app info", onInfo)
-                if (app.isMainUser) HubMenuItem("uninstall", onUninstall)
-            }
-        }
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 10.dp)) {
+        BasicText(name, style = textStyle(14, FontWeight.SemiBold, p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        HubMenuItem(if (pinned) "unpin from Start" else "pin to Start", onPin)
+        HubMenuItem("remove from games", onRemove)
+        HubMenuItem("app info", onInfo)
+        if (canUninstall) HubMenuItem("uninstall", onUninstall)
     }
 }
 
@@ -298,7 +404,18 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
     val calls by produceState(emptyList<CallEntry>(), callsAllowed, tick) { value = repo.recentCalls() }
     var tileMenu by remember { mutableStateOf<Person?>(null) }
     val open: (Person) -> Unit = { state.personCard = it }
+    // The letter grid: tap a letter box in "all" to jump to a letter, as in the app list
+    var jumpOpen by remember { mutableStateOf(false) }
+    var letterIndex by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    val allList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val askContacts = { actions.requestPermission(Manifest.permission.READ_CONTACTS) }
+    // Behind the headers: the photo of a favourite (else someone on the people tile)
+    val backPhoto by produceState<ImageBitmap?>(null, contacts, state.people) {
+        val lookups = (contacts.orEmpty().filter { it.starred }.map { it.lookup } + state.people.map { it.lookup }).distinct().take(12)
+        value = lookups.firstNotNullOfOrNull { repo.contactPhoto(it, sizePx = 720) }
+    }
+    val backdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(backPhoto, state.animations, pos) }
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
@@ -312,7 +429,8 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
                 }
             ),
             turnstile = state.animations,
-            fill = true
+            fill = true,
+            backdrop = backdrop.takeIf { state.photosBackdrop && backPhoto != null }
         ) { page ->
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -320,7 +438,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
                     !allowed -> Column(Modifier.padding(horizontal = 20.dp)) {
                         ActionRow("Allow contacts", "Your people, their photos, favourites and groups show here. Nothing leaves your phone.", askContacts)
                     }
-                    page == 0 -> AllPeople(contacts, state, repo, open)
+                    page == 0 -> AllPeople(contacts, state, repo, open, allList, onLetters = { jumpOpen = true }, onIndex = { letterIndex = it })
                     page == 1 -> FavoritePeople(contacts, state, repo, open)
                     page == 2 -> GroupList(groups, state, repo, open)
                     else -> RecentPeople(calls, callsAllowed, state, repo, open, actions)
@@ -328,6 +446,23 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
             }
         }
         BackHandler(enabled = tileMenu != null) { tileMenu = null }
+        BackHandler(enabled = jumpOpen) { jumpOpen = false }
+        AnimatedVisibility(
+            jumpOpen,
+            enter = fadeIn(tween(if (state.animations) 90 else 0)),
+            exit = if (state.animations) fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 1.06f) else fadeOut(tween(0))
+        ) {
+            JumpGrid(
+                animate = state.animations,
+                present = letterIndex.keys,
+                rounded = state.rounded,
+                onPick = { letter ->
+                    jumpOpen = false
+                    letterIndex[letter]?.let { at -> scope.launch { allList.scrollToItem(at) } }
+                },
+                onDismiss = { jumpOpen = false }
+            )
+        }
         tileMenu?.let { person ->
             BottomMenu(
                 person.name,
@@ -367,7 +502,15 @@ private fun letterOfName(name: String): String {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun AllPeople(contacts: List<HubContact>?, state: LauncherState, repo: AppRepository, onOpen: (Person) -> Unit) {
+private fun AllPeople(
+    contacts: List<HubContact>?,
+    state: LauncherState,
+    repo: AppRepository,
+    onOpen: (Person) -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onLetters: () -> Unit,
+    onIndex: (Map<String, Int>) -> Unit
+) {
     val p = LocalPalette.current
     var query by remember { mutableStateOf("") }
     val q = query.trim()
@@ -376,6 +519,11 @@ private fun AllPeople(contacts: List<HubContact>?, state: LauncherState, repo: A
             .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
             .groupBy { letterOfName(it.name) }
             .toSortedMap(compareBy { if (it == "#") "" else it })
+    }
+    // Where each letter box sits in the list, for the letter grid
+    LaunchedEffect(groups) {
+        var i = 0
+        onIndex(groups.entries.associate { (letter, list) -> (letter to i).also { i += 1 + list.size } })
     }
     Column(Modifier.fillMaxSize()) {
         BasicTextField(
@@ -405,12 +553,14 @@ private fun AllPeople(contacts: List<HubContact>?, state: LauncherState, repo: A
             groups.isEmpty() -> Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 BasicText(if (q.isEmpty()) "nobody here yet" else "nobody matches", style = textStyle(22, FontWeight.Light, p.muted))
             }
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 12.dp, bottom = 12.dp)) {
+            else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 12.dp, bottom = 12.dp)) {
                 groups.forEach { (letter, list) ->
                     stickyHeader(key = "h:$letter") {
                         Box(Modifier.fillMaxWidth().background(p.bg).padding(top = 8.dp, bottom = 4.dp)) {
                             Box(
-                                Modifier.size(44.dp).border(2.dp, p.accent, shapeOf(state.rounded)).padding(start = 7.dp, bottom = 1.dp),
+                                Modifier.size(44.dp).border(2.dp, p.accent, shapeOf(state.rounded))
+                                    .plainClick("Jump to a letter") { if (q.isEmpty()) onLetters() }
+                                    .padding(start = 7.dp, bottom = 1.dp),
                                 contentAlignment = Alignment.BottomStart
                             ) { BasicText(letter.lowercase(), style = textStyle(24, FontWeight.Light, p.fg)) }
                         }
@@ -658,6 +808,9 @@ fun ContactCard(person: Person, state: LauncherState, repo: AppRepository, actio
     val pinned = state.tiles.firstOrNull { parseContact(it.key)?.lookup == person.lookup }
     val onTile = state.people.any { it.lookup == person.lookup }
     val ctx = LocalContext.current
+    // Their photo, dimmed behind the name and headers (none when they have no photo)
+    val photo by produceState<ImageBitmap?>(null, person.lookup, allowed, tick) { value = repo.contactPhoto(person.lookup, sizePx = 720) }
+    val backdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(photo, state.animations, pos) }
 
     MetroPage(
         app = name,
@@ -665,6 +818,7 @@ fun ContactCard(person: Person, state: LauncherState, repo: AppRepository, actio
         onBack = onClose,
         turnstile = state.animations,
         enterDelayMs = if (state.peopleOpen) 135 else 0,
+        backdrop = backdrop.takeIf { state.photosBackdrop && photo != null },
         actions = listOf(
             BarAction(Glyphs.pin, if (pinned != null) "unpin" else "pin to Start") {
                 if (pinned != null) state.unpinKey(pinned.key) else state.pin(contactKey(person.lookup, name), TileSize.Medium)
@@ -699,11 +853,20 @@ private fun ColumnScope.Profile(
     actions: LauncherActions
 ) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.Bottom) {
-        PersonThumb(person.lookup, name, 140.dp, state, repo, big = true)
+    fun text(number: String) {
+        if (state.isOn(com.winlauncher.app.data.InnerApp.Messages)) state.openMessages(number)
+        else actions.startIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))
+    }
+    fun mail(email: String) { actions.startIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(email)))) }
+    // Their photo across the top (their initials on the accent when they have none)
+    Box(Modifier.fillMaxWidth().height(210.dp)) {
+        PersonHero(person.lookup, name, state, repo)
         if (details?.starred == true) {
-            Spacer(Modifier.width(12.dp))
-            BasicText("★ favourite", style = textStyle(14, FontWeight.SemiBold, p.accentText))
+            BasicText(
+                "★ favourite", style = textStyle(13, FontWeight.SemiBold, Color.White),
+                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), shapeOf(state.rounded)).padding(horizontal = 8.dp, vertical = 3.dp)
+            )
         }
     }
     when {
@@ -711,29 +874,73 @@ private fun ColumnScope.Profile(
         loaded && details == null -> Hint("This contact is no longer on the phone.")
     }
     details?.let { d ->
-        d.numbers.forEach { (label, number) ->
-            MetroItem("call ${label.lowercase(Locale.getDefault())}", number) { actions.callNumber(number) }
-        }
-        d.numbers.forEach { (label, number) ->
-            MetroItem("text ${label.lowercase(Locale.getDefault())}", number) {
-                if (state.isOn(com.winlauncher.app.data.InnerApp.Messages)) state.openMessages(number)
-                else actions.startIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))
+        // The four ways to reach them, as round buttons under the photo
+        val number = d.numbers.firstOrNull()?.second
+        val email = d.emails.firstOrNull()?.second
+        if (number != null || email != null || whatsApp != null) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                number?.let { n ->
+                    CardAction(Glyphs.phone, "call") { actions.callNumber(n) }
+                    CardAction(Glyphs.message, "text") { text(n) }
+                }
+                whatsApp?.let { wa -> CardAction(Glyphs.chat, "whatsapp") { actions.startIntent(wa) } }
+                email?.let { e -> CardAction(Glyphs.mail, "email") { mail(e) } }
             }
         }
-        whatsApp?.let { wa -> MetroItem("whatsapp", "chat with ${name.substringBefore(' ')}") { actions.startIntent(wa) } }
-        d.emails.forEach { (label, email) ->
-            MetroItem("email ${label.lowercase(Locale.getDefault())}", email) {
-                actions.startIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(email))))
+        // Every number and email: tap the line to call or write, the small round button to text
+        d.numbers.forEach { (label, n) ->
+            DetailLine(label.lowercase(Locale.getDefault()), n, "Call $n", { actions.callNumber(n) }) {
+                Box(Modifier.size(40.dp).border(2.dp, p.fg, androidx.compose.foundation.shape.CircleShape).plainClick("Text $n") { text(n) }, contentAlignment = Alignment.Center) {
+                    Glyph(Glyphs.message, p.fg, 18.dp)
+                }
             }
         }
+        d.emails.forEach { (label, e) -> DetailLine("email ${label.lowercase(Locale.getDefault())}", e, "Email $e", { mail(e) }) {} }
         d.birthday?.let { b ->
             Column {
-                BasicText("birthday", style = textStyle(24, FontWeight.Light, p.fg))
+                BasicText("birthday", style = textStyle(22, FontWeight.Light, p.fg))
                 BasicText(birthdayText(b), style = textStyle(14, color = p.accentText))
             }
         }
     }
     MetroItem("open in contacts", "the phone's own contact page") { actions.openPerson(person) }
+}
+
+/** A contact's photo filling the box, or their initials big on the accent. */
+@Composable
+private fun PersonHero(lookup: String, name: String, state: LauncherState, repo: AppRepository) {
+    val photo by produceState<ImageBitmap?>(null, lookup, state.resumeSignal) { value = repo.contactPhoto(lookup, sizePx = 720) }
+    Box(Modifier.fillMaxSize().clip(shapeOf(state.rounded)).background(LocalPalette.current.accent), contentAlignment = Alignment.Center) {
+        val ph = photo
+        if (ph != null) Image(ph, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else BasicText(initialsOf(name), style = textStyle(72, FontWeight.Light, Color.White))
+    }
+}
+
+/** A round button with its word under it (call, text, whatsapp, email). */
+@Composable
+private fun CardAction(glyph: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.plainClick(label, onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp).border(2.dp, p.fg, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Glyph(glyph, p.fg, 24.dp)
+        }
+        Spacer(Modifier.height(5.dp))
+        BasicText(label, style = textStyle(13, color = p.fg))
+    }
+}
+
+/** One number or email: its label over the value (in the accent), tappable; [end] sits on the right. */
+@Composable
+private fun DetailLine(label: String, value: String, describe: String, onClick: () -> Unit, end: @Composable () -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).plainClick(describe, onClick).padding(vertical = 2.dp)) {
+            BasicText(label, style = textStyle(20, FontWeight.Light, p.fg), maxLines = 1)
+            BasicText(value, style = textStyle(15, color = p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        end()
+    }
 }
 
 @Composable

@@ -475,6 +475,7 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
     }
     val queue = remember(version, np?.title) { live.mediaQueue() }
     val active = remember(version, np?.title) { live.activeQueueId() }
+    val musicBackdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(np?.art, state.animations, pos, drift = np?.playing == true) }
 
     MetroPage(
         app = "music",
@@ -482,6 +483,8 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
         onBack = onClose,
         turnstile = state.animations,
         fillPage = { it == 0 && state.notificationAccess && np != null },
+        // The song's picture fills the page behind the player, zooming slowly while it plays
+        backdrop = musicBackdrop.takeIf { state.photosBackdrop && state.notificationAccess && np?.art != null },
         actions = listOf(
             BarAction(Glyphs.open, "player") {
                 if (!live.openPlayer()) actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))

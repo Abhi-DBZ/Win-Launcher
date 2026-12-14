@@ -197,6 +197,9 @@ object Glyphs {
     val heartSolid = solid("M12 20.5s-7.5-4.7-7.5-10.5a4.3 4.3 0 0 1 7.5-2.9 4.3 4.3 0 0 1 7.5 2.9c0 5.8-7.5 10.5-7.5 10.5z")
     val share = line("M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7", 1.8f)
     val camera = line("M3 8h4l2-3h6l2 3h4v11H3z M8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", 1.6f)
+    val message = line("M4 5h16v11H10l-6 4z", 1.8f)
+    val mail = line("M3 6h18v12H3z M3 6l9 7 9-7", 1.6f)
+    val chat = line("M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z", 1.5f)
 }
 
 @Composable

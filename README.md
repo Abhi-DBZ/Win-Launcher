@@ -158,7 +158,9 @@ Every release is signed with the same key, so new versions install over the old 
 | Photos and videos (optional, asked when you open the built-in photos app) | Showing your photos and videos in the photos hub. Read on the phone only; delete always goes through Android's own confirmation. |
 | Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system. |
 | Phone state (optional, phones with two SIMs) | Listing the SIMs, so a message can go from SIM 1 or SIM 2. |
-| Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
+| Change system settings (optional, double-tap to lock the "screen off" way, the default) | Sets the screen timeout to its shortest for a moment so Android turns the screen off and locks it, then puts yours back. Fingerprint and banking apps keep working. |
+| Accessibility: Win Launcher screen lock (optional, double-tap to lock the "accessibility" way) | Presses Android's lock-screen action, instantly. It reads nothing on screen. Some banking and UPI apps refuse to open while it is on. |
+| Screen lock, a device admin with only the "lock the screen" policy (optional, double-tap to lock the "device admin" way) | Turning the screen off, instantly. After such a lock Android asks for your PIN once instead of your fingerprint, and many banking apps refuse to open. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 
 Win Launcher collects nothing and has no analytics. The only thing that ever leaves the phone is the place for
 the weather forecast (a city's coordinates, or your approximate location), and only while a weather tile is on

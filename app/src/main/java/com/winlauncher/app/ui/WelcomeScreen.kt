@@ -199,7 +199,7 @@ private fun HowPage(pager: PagerState, page: Int, state: LauncherState, onSetLoc
         Box(Modifier.weight(1f)) {
             SwitchRow(
                 "Double-tap to lock",
-                "Double-tap empty space on Start to turn the screen off. Android asks once to allow it; after a lock like this the phone wants your PIN, not your fingerprint.",
+                "Double-tap empty space on Start to turn the screen off. Start goes black at once and the phone locks a few seconds later; fingerprint and banking apps keep working. Other ways: Win Settings > gestures+animations.",
                 state.doubleTapLock, state.rounded
             ) { onSetLock(it) }
         }

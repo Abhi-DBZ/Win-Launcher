@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.Uri
+import android.provider.ContactsContract
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -108,6 +110,40 @@ class SmsRepository(private val context: Context) {
             out.reverse()
             out
         }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Messages whose text contains [q], newest first, one per conversation and [limit] at most: for the app list's
+     * search. The sender's name comes from contacts when the launcher may read them.
+     */
+    suspend fun search(q: String, limit: Int = 5): List<SmsHit> = withContext(Dispatchers.IO) {
+        if (q.isBlank() || !canRead()) return@withContext emptyList()
+        runCatching {
+            val out = ArrayList<SmsHit>()
+            val threads = HashSet<Long>()
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                Telephony.Sms.BODY + " LIKE ?", arrayOf("%" + q.trim() + "%"), Telephony.Sms.DATE + " DESC"
+            )?.use { c ->
+                while (c.moveToNext() && out.size < limit) {
+                    if (!threads.add(c.getLong(0))) continue
+                    val address = c.getString(1) ?: continue
+                    out.add(SmsHit(c.getLong(0), address, nameFor(address), c.getString(2).orEmpty(), c.getLong(3)))
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
+    private fun nameFor(address: String): String? {
+        if (!granted(Manifest.permission.READ_CONTACTS)) return null
+        return runCatching {
+            context.contentResolver.query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()
     }
 
     /** Calls [onChange] whenever the SMS store changes, until the returned function is called. Only while a screen shows it. */
@@ -245,3 +281,8 @@ data class SmsItem(val id: Long, val body: String, val date: Long, val type: Int
 }
 
 data class Sim(val subId: Int, val slot: Int, val name: String)
+
+/** A message the app list's search found: its conversation, who it is with and its text. */
+data class SmsHit(val threadId: Long, val address: String, val name: String?, val body: String, val date: Long) {
+    val title: String get() = name ?: address
+}

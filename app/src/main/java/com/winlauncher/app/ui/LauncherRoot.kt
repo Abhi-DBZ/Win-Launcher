@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,7 +78,11 @@ interface LauncherActions {
     fun importBackup()
     /** Turns double-tap-to-lock on (asks for the screen-lock admin) or off (gives it back). */
     fun setLockEnabled(enabled: Boolean)
+    /** Picks how double-tap-to-lock locks; gives the device admin back when leaving it. */
+    fun setLockMethod(method: com.winlauncher.app.data.LockMethod)
     fun lockScreen()
+    /** Takes the black cover of the "screen off" lock away (a touch on it) and puts the screen timeout back. */
+    fun endBlackout()
     /** Shows the phone's wallpaper behind the launcher window, or a solid colour. */
     fun setShowWallpaper(show: Boolean)
     /** Portrait only, or turning with the phone. */
@@ -99,7 +105,7 @@ interface LauncherActions {
     /** Opens what a notification leads to (or its app), from the notifications page. */
     fun openNotification(item: com.winlauncher.app.service.NotifItem)
     /** Asks Android to delete a photo or video (it shows its own confirmation); [onDone] says if it went. */
-    fun deleteMedia(uri: android.net.Uri, onDone: (Boolean) -> Unit)
+    fun deleteMedia(uris: List<android.net.Uri>, onDone: (Boolean) -> Unit)
     val updater: Updater
     val version: String
 }
@@ -357,7 +363,24 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             updateReady = updateState.let { it is UpdateState.Available || it is UpdateState.Downloaded },
                             onOpenContact = { state.personCard = it },
                             onOpenIntent = { actions.startIntent(it) },
-                            onOpenWinSettings = { page -> state.settingsPage = page; state.settingsOpen = true }
+                            onOpenWinSettings = { page -> state.settingsPage = page; state.settingsOpen = true },
+                            onCallContact = { person ->
+                                scope.launch {
+                                    val number = repo.contactDetails(person.lookup)?.numbers?.firstOrNull()?.second
+                                    if (number != null) actions.callNumber(number) else state.personCard = person
+                                }
+                            },
+                            onTextContact = { person ->
+                                scope.launch {
+                                    val number = repo.contactDetails(person.lookup)?.numbers?.firstOrNull()?.second
+                                    when {
+                                        number == null -> state.personCard = person
+                                        state.isOn(InnerApp.Messages) -> state.openMessages(number)
+                                        else -> actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(number))))
+                                    }
+                                }
+                            },
+                            onOpenMessage = { address -> state.openMessages(address) }
                         )
                     }
                 }
@@ -434,6 +457,16 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                                 swingIn(state)
                             }
                         }
+                    )
+                }
+                // The "screen off" lock: black over everything until Android turns the screen off; a touch takes it away
+                if (state.blackout) {
+                    BackHandler { actions.endBlackout() }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Color.Black)
+                            .pointerInput(Unit) { detectTapGestures(onPress = { actions.endBlackout() }) }
                     )
                 }
             }

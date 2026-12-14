@@ -107,6 +107,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("photos_backdrop", true)
         set(v) = sp.edit().putBoolean("photos_backdrop", v).apply()
 
+    /** A wide photos tile shows five pictures at once, one flipping to the next at a time. */
+    var photoMosaic: Boolean
+        get() = sp.getBoolean("photo_mosaic", true)
+        set(v) = sp.edit().putBoolean("photo_mosaic", v).apply()
+
     /** Slow zoom on the photos tile. Off by default: it redraws the tile on every frame. */
     var photoMotion: Boolean
         get() = sp.getBoolean("photo_motion", false)
@@ -285,6 +290,16 @@ class Prefs(context: Context) {
     var people: List<Person>
         get() = parsePeople(sp.getString("people", null))
         set(v) = sp.edit().putString("people", peopleJson(v)).apply()
+
+    /** How double-tap-to-lock locks: "screen" (default), "access" or "admin" (see LockMethod). */
+    var lockMethod: String
+        get() = sp.getString("lock_method", null) ?: if (sp.getBoolean("double_tap_lock", false)) "admin" else "screen"
+        set(v) = sp.edit().putString("lock_method", v).apply()
+
+    /** The phone's own screen timeout while the "screen off" lock has it at its shortest; -1 when nothing to put back. */
+    var savedTimeout: Int
+        get() = sp.getInt("lock_saved_timeout", -1)
+        set(v) = sp.edit().putInt("lock_saved_timeout", v).commit().let { }
 
     /** Double-tap empty space on Start to lock the phone (needs the device admin switch). */
     var doubleTapLock: Boolean

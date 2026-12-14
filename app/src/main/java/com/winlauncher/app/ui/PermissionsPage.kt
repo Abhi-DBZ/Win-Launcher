@@ -89,7 +89,13 @@ fun permissionsOf(
             actions.startIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) ||
                 actions.startIntent(appDetails(context))
         })
-        add(Perm("Screen lock", "Double-tap empty space on Start to turn the screen off. It can do nothing else.", state.doubleTapLock) { actions.setLockEnabled(true) })
+        // Double-tap-to-lock: the one permission its chosen way needs (Win Settings > gestures+animations)
+        val lockWhy = when (state.lockMethod) {
+            com.winlauncher.app.data.LockMethod.Screen -> "Change system settings" to "Double-tap to lock, the \"screen off\" way: sets the screen timeout to its shortest for a moment, then puts yours back."
+            com.winlauncher.app.data.LockMethod.Access -> "Accessibility: screen lock" to "Double-tap to lock, the \"accessibility\" way: it only presses Android's lock action and reads nothing on screen."
+            com.winlauncher.app.data.LockMethod.Admin -> "Screen lock (device admin)" to "Double-tap to lock, the \"device admin\" way: it can only turn the screen off."
+        }
+        add(Perm(lockWhy.first, lockWhy.second, state.doubleTapLock && com.winlauncher.app.service.ScreenLock.ready(context, state.lockMethod)) { actions.setLockEnabled(true) })
     }
 }
 

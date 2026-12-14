@@ -165,21 +165,12 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
                         Spacer(Modifier.height(8.dp))
                     }
                 }
-                rest.chunked(GAME_COLUMNS).forEach { row ->
-                    key(row.first().key) {
-                        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { app ->
-                                GameTile(
-                                    app, nameOf(app), if (page == 0) null else subOf(app), state, repo,
-                                    Modifier.weight(1f), onTap = { tap(app) }, onHold = { hold(app) }
-                                )
-                            }
-                            repeat(GAME_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                        // The held game's menu unfolds under its row of tiles
-                        val held = row.firstOrNull { it.key == menuFor }
-                        AnimatedVisibility(held != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            held?.let { menu(it) }
+                rest.forEach { app ->
+                    key(app.key) {
+                        GameListRow(app, nameOf(app), subOf(app), state, repo, onTap = { tap(app) }, onHold = { hold(app) })
+                        // The held game's menu unfolds under it, as in the app list
+                        AnimatedVisibility(menuFor == app.key, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            Box(Modifier.padding(start = 70.dp)) { menu(app) }
                         }
                     }
                 }
@@ -203,8 +194,6 @@ private fun agoText(verb: String, time: Long, now: Long): String {
         else -> "$verb $days days ago"
     }
 }
-
-private const val GAME_COLUMNS = 3
 
 /**
  * The last game played, as a wide banner: the tile colour with the game's own icon (in its own colours) and,
@@ -259,50 +248,41 @@ private fun ContinueBanner(
     }
 }
 
-/** A game as a square tile: its icon as set in Win Settings, its name at the bottom, and [sub] under the tile. */
+/** One game in the list: its square (as in the app list), its name, and when it was last played or installed. */
 @Composable
-private fun GameTile(
+private fun GameListRow(
     app: AppItem,
     name: String,
     sub: String?,
     state: LauncherState,
     repo: AppRepository,
-    modifier: Modifier,
     onTap: () -> Unit,
     onHold: () -> Unit
 ) {
     val p = LocalPalette.current
-    val custom = state.customs[app.key]
-    val white = state.whiteIcons
-    val pack = state.iconPack
-    val spec = custom?.icon
-    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 160, pack, spec) }
-    Column(modifier) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shapeOf(state.rounded))
-                .background(custom?.tileColor?.let { Color(it) } ?: p.accent)
-                .semantics {
-                    contentDescription = name
-                    role = Role.Button
-                    onClick { onTap(); true }
-                    onLongClick(label = "Options") { onHold(); true }
-                }
-                .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
-        ) {
-            icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(0.46f).align(Alignment.Center)) }
-            BasicText(
-                name, style = textStyle(12, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, end = 7.dp, bottom = 5.dp)
-            )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = name
+                role = Role.Button
+                onClick { onTap(); true }
+                onLongClick(label = "Options") { onHold(); true }
+            }
+            .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
+            .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppSquare(app, 56.dp, state, repo)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            BasicText(name, style = textStyle(22, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = textStyle(14, color = p.accentText), maxLines = 1)
         }
-        if (sub != null) BasicText(sub, style = textStyle(12, color = p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
     }
 }
 
-/** The dark menu that unfolds under a held game (its banner, or its row of tiles). */
+/** The dark menu that unfolds under a held game (its banner, or its line in the list). */
 @Composable
 private fun GameMenu(
     name: String,

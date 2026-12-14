@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.38
+
+- **Games**: back to a list (the game's square, its name and when it was played), with the "continue playing"
+  banner kept at the top of "played". Hold a game: its menu unfolds under it again.
+
 ## v0.9.37
 
 - **Pictures behind pages**: the dimmed picture behind the title and headers, first seen in photos, now also

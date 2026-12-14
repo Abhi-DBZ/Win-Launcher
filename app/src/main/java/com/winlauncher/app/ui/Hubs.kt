@@ -140,7 +140,7 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
                             menuOpen = menuFor == app.key,
                             onTap = { if (menuFor != null) menuFor = null else actions.openApp(app) },
                             onLongPress = { menuFor = if (menuFor == app.key) null else app.key },
-                            onPin = { if (state.isPinned(app.key)) state.unpinKey(app.key) else state.pin(app.key); menuFor = null },
+                            onPin = { if (state.isOnStart(app.key)) state.unpinTile(app.key) else state.pin(app.key); menuFor = null },
                             onRemove = { state.setGame(app.key, false); menuFor = null },
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
                             onUninstall = { menuFor = null; repo.uninstall(app) }
@@ -185,7 +185,6 @@ private fun GameRow(
     onUninstall: () -> Unit
 ) {
     val p = LocalPalette.current
-    val icon by produceState<ImageBitmap?>(null, app.key) { value = repo.icon(app, false, 160) }
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -200,9 +199,7 @@ private fun GameRow(
                 .padding(vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(60.dp).clip(shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
-                icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
-            }
+            AppSquare(app, 60.dp, state, repo)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(name, style = textStyle(22, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -211,12 +208,32 @@ private fun GameRow(
         }
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 74.dp, top = 2.dp, bottom = 8.dp)) {
-                HubMenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
+                HubMenuItem(if (state.isOnStart(app.key)) "unpin from Start" else "pin to Start", onPin)
                 HubMenuItem("remove from games", onRemove)
                 HubMenuItem("app info", onInfo)
                 if (app.isMainUser) HubMenuItem("uninstall", onUninstall)
             }
         }
+    }
+}
+
+/**
+ * An app as a square tile, the same as in the app list: the tile colour (the accent, or the app's own colour
+ * set on its edit page) with its icon as set in Win Settings (white or original colours, icon pack, picked icon).
+ */
+@Composable
+private fun AppSquare(app: AppItem, size: Dp, state: LauncherState, repo: AppRepository) {
+    val p = LocalPalette.current
+    val white = state.whiteIcons
+    val pack = state.iconPack
+    val custom = state.customs[app.key]
+    val spec = custom?.icon
+    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 128, pack, spec) }
+    Box(
+        Modifier.size(size).background(custom?.tileColor?.let { Color(it) } ?: p.accent, shapeOf(state.rounded)),
+        contentAlignment = Alignment.Center
+    ) {
+        icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(size * 2 / 3)) }
     }
 }
 
@@ -251,14 +268,11 @@ private fun AddGamePicker(state: LauncherState, repo: AppRepository, apps: List<
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             items(others, key = { it.key }) { app ->
-                val icon by produceState<ImageBitmap?>(null, app.key) { value = repo.icon(app, false, 128) }
                 Row(
                     Modifier.fillMaxWidth().plainClick("Add ${app.label} to games") { onPick(app) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.size(44.dp).clip(shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
-                        icon?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) }
-                    }
+                    AppSquare(app, 48.dp, state, repo)
                     Spacer(Modifier.width(14.dp))
                     BasicText(app.label, style = textStyle(20, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -291,6 +305,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
             app = "people",
             pivots = listOf("all", "favorites", "groups", "recent", "tile"),
             onBack = onClose,
+            covered = state.personCard != null,
             actions = listOf(
                 BarAction(Glyphs.plus, "new contact") {
                     actions.startIntent(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
@@ -649,6 +664,7 @@ fun ContactCard(person: Person, state: LauncherState, repo: AppRepository, actio
         pivots = listOf("profile", "history"),
         onBack = onClose,
         turnstile = state.animations,
+        enterDelayMs = if (state.peopleOpen) 150 else 0,
         actions = listOf(
             BarAction(Glyphs.pin, if (pinned != null) "unpin" else "pin to Start") {
                 if (pinned != null) state.unpinKey(pinned.key) else state.pin(contactKey(person.lookup, name), TileSize.Medium)

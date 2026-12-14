@@ -102,7 +102,7 @@ fun WinSettingsScreen(
     val updates by actions.updater.state.collectAsState()
 
     Box(Modifier.fillMaxSize()) {
-        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose, turnstile = state.animations) { pivot ->
+        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose, turnstile = state.animations, covered = page != null) { pivot ->
             SettingsSearch(query, state.rounded) { query = it }
             if (query.isNotBlank()) {
                 // Every option by name: tapping one opens the page it is on
@@ -154,7 +154,7 @@ fun WinSettingsScreen(
             }
         }
         page?.let { name ->
-            SettingsPage(name, state, repo, live, weather, actions, onOpen = { parent = page; page = it }) {
+            SettingsPage(name, state, repo, live, weather, actions, enterDelayMs = if (direct) 0 else 150, onOpen = { parent = page; page = it }) {
                 // A page opened from another (app list > hidden apps) goes back to that one
                 if (parent != null) { page = parent; parent = null; return@SettingsPage }
                 page = null
@@ -255,12 +255,13 @@ private fun SettingsPage(
     live: LiveInfo,
     weather: WeatherRepository,
     actions: LauncherActions,
+    enterDelayMs: Int = 0,
     onOpen: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     var licenceOpen by remember { mutableStateOf(false) }
     androidx.compose.runtime.key(name) {
-        MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack, turnstile = state.animations) {
+        MetroPage(app = "win settings", pivots = listOf(name), onBack = onBack, turnstile = state.animations, enterDelayMs = enterDelayMs) {
             SettingsPageContent(name, state, repo, live, weather, actions, onLicence = { licenceOpen = true }, onOpen = onOpen)
         }
     }
@@ -355,7 +356,7 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
     var pickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionTitle("Accent colour", Accents.firstOrNull { it.second == state.accent }?.first ?: "Custom")
-        ChipRow(listOf("choose my own colour" to true), pickerOpen, state.rounded) { pickerOpen = !pickerOpen }
+        ChoiceRow(listOf("choose my own colour" to true), pickerOpen, state.rounded) { pickerOpen = !pickerOpen }
         Unfold(pickerOpen) {
             ColourPicker(state.accent, state.rounded) { state.accent = it; pickerOpen = false }
         }
@@ -363,7 +364,7 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Background")
-        ChipRow(
+        ChoiceRow(
             listOf("Dark" to Background.Dark, "Light" to Background.Light, "Like phone" to Background.System, "Photo" to Background.Photo, "Wallpaper" to Background.Wallpaper),
             state.background, state.rounded
         ) { b -> if (b == Background.Photo && state.photo == null) actions.pickPhoto() else state.background = b }
@@ -377,7 +378,7 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
             }
         )
         if (state.background == Background.Photo) {
-            ChipRow(listOf("choose another photo" to 0), -1, state.rounded) { actions.pickPhoto() }
+            ChoiceRow(listOf("choose another photo" to 0), -1, state.rounded) { actions.pickPhoto() }
         }
         if (state.background == Background.Photo || state.background == Background.Wallpaper) {
             SectionTitle("Tile colour", if (state.tileTint == 0) "clear" else if (state.tileTint == 100) "solid" else "${state.tileTint}%")
@@ -420,24 +421,24 @@ private fun BackupUpdatesPage(state: LauncherState, actions: LauncherActions) {
 private fun TilesPage(state: LauncherState, repo: AppRepository) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Tiles per row")
-        ChipRow(listOf("4 per row" to 4, "5 per row" to 5, "6 per row" to 6), state.columns, state.rounded) { state.columns = it }
+        ChoiceRow(listOf("4 per row" to 4, "5 per row" to 5, "6 per row" to 6), state.columns, state.rounded) { state.columns = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Space between tiles", spacingName(state.tileGap))
-        ChipRow(listOf("Tight" to 2, "Small" to 4, "Medium" to 6, "Normal" to 8, "Wide" to 12), state.tileGap, state.rounded) { state.tileGap = it }
+        ChoiceRow(listOf("Tight" to 2, "Small" to 4, "Medium" to 6, "Normal" to 8, "Wide" to 12), state.tileGap, state.rounded) { state.tileGap = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Space above the tiles")
-        ChipRow(listOf("None" to 0, "Tight" to 6, "Small" to 12, "Normal" to 28, "Large" to 56), state.topSpace, state.rounded) { state.topSpace = it }
+        ChoiceRow(listOf("None" to 0, "Tight" to 6, "Small" to 12, "Normal" to 28, "Large" to 56), state.topSpace, state.rounded) { state.topSpace = it }
         Hint("Below the status bar, before the first row.")
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Tile corners")
-        ChipRow(listOf("Square" to false, "Rounded" to true), state.rounded, state.rounded) { state.rounded = it }
+        ChoiceRow(listOf("Square" to false, "Rounded" to true), state.rounded, state.rounded) { state.rounded = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Tile icons")
-        ChipRow(listOf("White" to true, "Original colours" to false), state.whiteIcons, state.rounded) { state.whiteIcons = it }
+        ChoiceRow(listOf("White" to true, "Original colours" to false), state.whiteIcons, state.rounded) { state.whiteIcons = it }
         Hint("White uses the app's themed icon. Apps without one keep their colours.")
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -447,17 +448,8 @@ private fun TilesPage(state: LauncherState, repo: AppRepository) {
             packs == null -> MetroLoading("Looking for icon packs...")
             packs!!.isEmpty() -> Hint("No icon pack installed. Any pack made for Nova, ADW or Lawnchair works.")
             else -> {
-                // Three at first (the one in use always among them); the rest unfold under "more"
                 val all = listOf("None" to "") + packs!!.map { it.label to it.packageName }
-                val inUse = all.firstOrNull { it.second == state.iconPack }
-                val first = all.take(3).let { f -> if (inUse != null && inUse !in f) f.dropLast(1) + inUse else f }
-                val rest = all.filter { it !in first }
-                var morePacks by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                ChipRow(first, state.iconPack, state.rounded) { state.iconPack = it }
-                if (rest.isNotEmpty()) {
-                    Unfold(morePacks, 10.dp) { ChipRow(rest, state.iconPack, state.rounded) { state.iconPack = it } }
-                    MoreToggle(morePacks, if (morePacks) "fewer packs" else "${rest.size} more icon packs") { morePacks = !morePacks }
-                }
+                ChoiceRow(all, state.iconPack, state.rounded) { state.iconPack = it }
             }
         }
         Hint("To change one tile's name, icon, icon size or colour, hold it and tap the pencil.")
@@ -686,7 +678,7 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
         state.idleTiles, state.rounded
     ) { state.setIdleForAll(it) }
     SectionTitle("Motion")
-    ChipRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), state.tileMotion, state.rounded) { state.setMotionForAll(it) }
+    ChoiceRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), state.tileMotion, state.rounded) { state.setMotionForAll(it) }
     Hint(
         when (state.tileMotion) {
             "slide" -> "The other side slides up from below and stays until the next turn."
@@ -701,7 +693,7 @@ private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
         state.portraitOnly, state.rounded
     ) { state.portraitOnly = it }
     SectionTitle("Refresh rate")
-    ChipRow(
+    ChoiceRow(
         listOf("dynamic" to RefreshMode.Dynamic, "always highest" to RefreshMode.High, "phone decides" to RefreshMode.Auto),
         state.refreshMode, state.rounded
     ) { state.refreshMode = it }
@@ -977,7 +969,7 @@ private fun PeoplePage(state: LauncherState, actions: LauncherActions) {
 private fun StepsPage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Daily goal")
-        ChipRow(listOf(5000, 8000, 10000, 12000, 15000).map { "%,d".format(it) to it }, state.stepGoal, state.rounded) { state.stepGoal = it }
+        ChoiceRow(listOf(5000, 8000, 10000, 12000, 15000).map { "%,d".format(it) to it }, state.stepGoal, state.rounded) { state.stepGoal = it }
     }
     if (!live.hasStepPermission()) {
         ActionRow("Allow activity access", "So the steps tile and app can read the phone's step counter.") {
@@ -1018,8 +1010,8 @@ private fun WeatherSection(state: LauncherState, weather: WeatherRepository, onR
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle("Place", place)
-        ChipRow(listOf("°C" to false, "°F" to true), weather.fahrenheit, state.rounded) { weather.fahrenheit = it }
-        ChipRow(listOf("Use my location" to true), weather.useLocation, state.rounded) {
+        ChoiceRow(listOf("°C" to false, "°F" to true), weather.fahrenheit, state.rounded) { weather.fahrenheit = it }
+        ChoiceRow(listOf("Use my location" to true), weather.useLocation, state.rounded) {
             if (weather.useLocation) {
                 weather.useLocation = false
             } else {

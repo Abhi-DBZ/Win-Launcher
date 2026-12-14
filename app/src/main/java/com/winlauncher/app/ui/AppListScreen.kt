@@ -322,7 +322,7 @@ fun AppListScreen(
                                 else menuFor = app.key
                             },
                             onPin = {
-                                if (state.isPinned(app.key)) state.unpinKey(app.key) else state.pin(app.key)
+                                if (state.isOnStart(app.key)) state.unpinTile(app.key) else state.pin(app.key)
                                 menuFor = null
                             },
                             onEdit = { menuFor = null; state.editKey = app.key },
@@ -604,14 +604,14 @@ private fun AppRow(
                 Spacer(Modifier.width(8.dp))
                 BasicText("hidden", style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
-            if (selecting && state.isPinned(app.key)) {
+            if (selecting && state.isOnStart(app.key)) {
                 Spacer(Modifier.width(8.dp))
                 BasicText("on Start", style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
         }
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
-                MenuItem(if (state.isPinned(app.key)) "unpin from Start" else "pin to Start", onPin)
+                MenuItem(if (state.isOnStart(app.key)) "unpin from Start" else "pin to Start", onPin)
                 // The app's own shortcuts: tap one to open it, or pin it to Start as its own tile
                 val shortcuts by produceState(emptyList<AppShortcut>(), app.key) { value = repo.shortcuts(app) }
                 if (shortcuts.isNotEmpty()) {

@@ -867,9 +867,12 @@ private fun TileView(
     var press by remember { mutableStateOf<Offset?>(null) }
     val pr = press
     val flat = pr == null || (abs(pr.x / wPx - 0.5f) < 0.18f && abs(pr.y / hPx - 0.5f) < 0.18f)
-    val tiltX by animateFloatAsState(if (pr == null || flat) 0f else (0.5f - pr.y / hPx) * 18f, tween(120), label = "tiltX")
-    val tiltY by animateFloatAsState(if (pr == null || flat) 0f else (pr.x / wPx - 0.5f) * 18f, tween(120), label = "tiltY")
-    val sink by animateFloatAsState(if (pr == null) 1f else if (flat) 0.95f else 0.98f, tween(120), label = "sink")
+    // Pressed: quick lean in. Let go: back with a small spring, so the tile settles instead of stopping dead
+    val pressSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        if (pr != null) tween(120) else spring(dampingRatio = 0.45f, stiffness = 520f)
+    val tiltX by animateFloatAsState(if (pr == null || flat) 0f else (0.5f - pr.y / hPx) * 18f, pressSpec, label = "tiltX")
+    val tiltY by animateFloatAsState(if (pr == null || flat) 0f else (pr.x / wPx - 0.5f) * 18f, pressSpec, label = "tiltY")
+    val sink by animateFloatAsState(if (pr == null) 1f else if (flat) 0.95f else 0.98f, pressSpec, label = "sink")
 
     val flip by animateFloatAsState(if (flipped) 180f else 0f, tween(800, easing = FastOutSlowInEasing), label = "flip")
     // Slide: the other side slides up and stays until the next turn. Peek: it slides up, then back

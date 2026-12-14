@@ -84,6 +84,12 @@ fun <T> ChipRow(options: List<Pair<String, T>>, selected: T, rounded: Boolean, o
     }
 }
 
+/** A settings choice: up to three as buttons in a row, more as a drop-down list (keeps the page compact). */
+@Composable
+fun <T> ChoiceRow(options: List<Pair<String, T>>, selected: T, rounded: Boolean, onPick: (T) -> Unit) {
+    if (options.size > 3) ListPicker(options, selected, rounded, onPick) else ChipRow(options, selected, rounded, onPick)
+}
+
 @Composable
 fun SwitchRow(title: String, sub: String, on: Boolean, rounded: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current

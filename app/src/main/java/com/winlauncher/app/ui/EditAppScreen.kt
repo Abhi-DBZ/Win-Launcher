@@ -212,7 +212,7 @@ fun EditAppScreen(
             if (!folder) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Icon", if (custom?.icon != null) "from icon pack" else "default")
-                    ChipRow(listOf("Default" to false, "Choose from icon pack" to true), custom?.icon != null, state.rounded) { fromPack ->
+                    ChoiceRow(listOf("Default" to false, "Choose from icon pack" to true), custom?.icon != null, state.rounded) { fromPack ->
                         if (fromPack) pickerOpen = true else state.editCustom(key) { it.copy(icon = null) }
                     }
                 }
@@ -258,7 +258,7 @@ fun EditAppScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionTitle("Live tile motion")
                     val motion = custom?.anim ?: state.tileMotion
-                    ChipRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), motion, state.rounded) { v ->
+                    ChoiceRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), motion, state.rounded) { v ->
                         state.editCustom(key) { it.copy(anim = if (v == state.tileMotion) null else v) }
                     }
                     Hint(
@@ -287,7 +287,7 @@ fun EditAppScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Tile colour", if (custom?.tileColor == null) "accent" else Accents.firstOrNull { it.second == custom.tileColor }?.first)
                 var ownColour by remember { mutableStateOf(false) }
-                ChipRow(listOf("Use accent" to 0, "My own colour" to 1), if (ownColour) 1 else if (custom?.tileColor == null) 0 else -1, state.rounded) { v ->
+                ChoiceRow(listOf("Use accent" to 0, "My own colour" to 1), if (ownColour) 1 else if (custom?.tileColor == null) 0 else -1, state.rounded) { v ->
                     if (v == 0) { ownColour = false; state.editCustom(key) { it.copy(tileColor = null) } } else ownColour = !ownColour
                 }
                 Unfold(ownColour) {
@@ -361,7 +361,7 @@ private fun IconPicker(
             )
             else -> {
                 if (packs!!.size > 1) {
-                    ChipRow(packs!!.map { it.label to it.packageName }, pack, state.rounded) { pack = it; query = "" }
+                    ChoiceRow(packs!!.map { it.label to it.packageName }, pack, state.rounded) { pack = it; query = "" }
                     Spacer(Modifier.height(12.dp))
                 }
                 BasicTextField(

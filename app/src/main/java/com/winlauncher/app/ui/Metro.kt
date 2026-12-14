@@ -57,6 +57,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -65,15 +75,119 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 
+/** How far Home has turned the launcher's own pages away (0..1), read while drawing only. */
+val LocalHomeExit = androidx.compose.runtime.staticCompositionLocalOf<() -> Float> { { 0f } }
+
 /** A round button on a page's app bar. */
 data class BarAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
 
+// Turnstile timing, as on Windows Phone 8.1: each row turns on its own, the next one a moment later
+private const val ROW_IN_MS = 260f
+private const val STAGGER_IN_MS = 22f
+private const val ROW_OUT_MS = 170f
+private const val STAGGER_OUT_MS = 15f
+private const val LAST_ROW = 9f
+private const val PAGE_IN_MS = 460
+/** How long a page takes to turn away (back, Home, or another page opening over it). */
+const val PAGE_OUT_MS = 305
+private val RowInEasing = androidx.compose.animation.core.CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)
+
+/**
+ * How a page's rows turn: in from the left edge one after another as the page opens, and away the other
+ * way (top rows first) on back, on Home, or when another page opens over it.
+ */
+@androidx.compose.runtime.Stable
+private class PageMotion(
+    val swing: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    private val homeExit: () -> Float,
+    private val camera: Float
+) {
+    /** The page is turning away (back, or covered by another page). */
+    var closing by mutableStateOf(false)
+    /** Turning away because another page opens over it; it turns back in when that page closes. */
+    var covering by mutableStateOf(false)
+
+    private fun outOf(elapsed: Float, row: Float): Float =
+        FastOutLinearInEasing.transform(((elapsed - row * STAGGER_OUT_MS) / ROW_OUT_MS).coerceIn(0f, 1f))
+
+    /** Turns one row ([row] 0 = the app name, 1 = the pivot headers, then the page's rows) and shifts it by [shiftX]. */
+    fun apply(g: GraphicsLayerScope, row: Float, shiftX: Float = 0f) {
+        val s = swing.value
+        var turn = 0f
+        var alpha = 1f
+        if (!closing) {
+            if (s < 1f) {
+                val local = ((s * PAGE_IN_MS - row * STAGGER_IN_MS) / ROW_IN_MS).coerceIn(0f, 1f)
+                turn = 75f * (1f - RowInEasing.transform(local))
+                alpha = local
+            }
+        } else {
+            val e = outOf((1f - s) * PAGE_OUT_MS, row)
+            turn = -75f * e
+            alpha = 1f - e
+        }
+        val h = homeExit()
+        if (h > 0f) {
+            val e = outOf(h * PAGE_OUT_MS, row)
+            turn = minOf(turn, -75f * e)
+            alpha = minOf(alpha, 1f - e)
+        }
+        g.translationX = shiftX
+        if (turn != 0f || alpha != 1f) {
+            g.transformOrigin = TransformOrigin(0f, 0.5f)
+            g.rotationY = turn
+            g.cameraDistance = camera
+            g.alpha = alpha
+        } else {
+            g.rotationY = 0f
+            g.alpha = 1f
+        }
+    }
+
+    /** The page's own background: quickly there as it opens, gone at the very end of leaving. */
+    fun bgAlpha(): Float {
+        val s = swing.value
+        val h = homeExit()
+        val fadeOut = { elapsed: Float -> 1f - ((elapsed - (PAGE_OUT_MS - 100f)) / 100f).coerceIn(0f, 1f) }
+        var a = when {
+            !closing -> (s * PAGE_IN_MS / 110f).coerceIn(0f, 1f)
+            covering -> 1f
+            else -> fadeOut((1f - s) * PAGE_OUT_MS)
+        }
+        if (h > 0f) a = minOf(a, fadeOut(h * PAGE_OUT_MS))
+        return a
+    }
+}
+
+/**
+ * The title of the item just tapped, flying off toward the top left as the next page opens over this
+ * one (and back into place when that page closes), as Windows Phone's titles do.
+ */
+@androidx.compose.runtime.Stable
+class TitleFly {
+    var key by mutableStateOf<Any?>(null)
+    var text = ""
+    var style: androidx.compose.ui.text.TextStyle? = null
+    var from = Offset.Zero
+    var tick by mutableStateOf(0)
+    val t = Animatable(0f)
+
+    fun start(who: Any, title: String, titleStyle: androidx.compose.ui.text.TextStyle, at: Offset) {
+        key = who; text = title; style = titleStyle; from = at; tick++
+    }
+}
+
+/** Given by pages that other pages open over (Win Settings' list): items there fly their title when tapped. */
+val LocalTitleFly = androidx.compose.runtime.compositionLocalOf<TitleFly?> { null }
+
 /**
  * A full page in the Windows Phone style: the small upper-case app name, big light pivot
- * headers that swipe sideways (the current one bright, the next ones dimmed), and an app bar of
+ * headers that follow the finger sideways (the current one bright, the others dimmed), and an app bar of
  * round buttons along the bottom. With one pivot it is a plain page with a big title.
  *
- * [turnstile]: the page swings in from the left edge as it opens, and swings away again on back.
+ * [turnstile]: the rows turn in from the left edge one after another as it opens, and turn away on back.
+ * [covered]: another page is open over this one (it turns away, and back in when that page closes);
+ * null for pages nothing opens over. [enterDelayMs]: wait for the page underneath to turn away first.
  */
 @Composable
 fun MetroPage(
@@ -87,95 +201,217 @@ fun MetroPage(
     fill: Boolean = false,
     /** Like [fill], for some pages only (the music player's now playing page). */
     fillPage: ((Int) -> Boolean)? = null,
+    covered: Boolean? = null,
+    enterDelayMs: Int = 0,
     content: @Composable ColumnScope.(page: Int) -> Unit
 ) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = startPivot.coerceIn(0, (pivots.size - 1).coerceAtLeast(0))) { pivots.size }
-    val swing = remember { Animatable(if (turnstile) 0f else 1f) }
-    LaunchedEffect(Unit) { if (turnstile) swing.animateTo(1f, tween(300, easing = LinearOutSlowInEasing)) }
-    var closing by remember { mutableStateOf(false) }
-    // Back swings the page away first, then closes it
-    val close: () -> Unit = {
-        if (!closing) {
-            closing = true
-            if (turnstile) scope.launch {
-                swing.stop()
-                swing.animateTo(0f, tween(200, easing = FastOutLinearInEasing))
-                onBack()
-            } else onBack()
+    val density = LocalDensity.current
+    val homeExit = LocalHomeExit.current
+    val motion = remember { PageMotion(Animatable(if (turnstile) 0f else 1f), homeExit, 14f * density.density) }
+    val swing = motion.swing
+    LaunchedEffect(Unit) {
+        if (turnstile) {
+            if (enterDelayMs > 0) kotlinx.coroutines.delay(enterDelayMs.toLong())
+            swing.animateTo(1f, tween(PAGE_IN_MS, easing = LinearEasing))
         }
     }
+    val fly = remember { if (covered != null) TitleFly() else null }
+    val coveredNow by androidx.compose.runtime.rememberUpdatedState(covered == true)
+    // Another page opened over this one: turn away (the tapped title flies); it closed: turn back in
+    LaunchedEffect(covered) {
+        if (covered == null || !turnstile) return@LaunchedEffect
+        if (covered) {
+            motion.covering = true
+            motion.closing = true
+            swing.animateTo(0f, tween(PAGE_OUT_MS, easing = LinearEasing))
+        } else if (motion.covering) {
+            motion.closing = false
+            motion.covering = false
+            swing.snapTo(0f)
+            fly?.let { f -> if (f.key != null) launch { f.t.animateTo(0f, tween(380, easing = LinearOutSlowInEasing)); f.key = null } }
+            swing.animateTo(1f, tween(PAGE_IN_MS, easing = LinearEasing))
+        }
+    }
+    fly?.let { f ->
+        LaunchedEffect(f.tick) {
+            if (f.tick == 0) return@LaunchedEffect
+            f.t.snapTo(0f)
+            f.t.animateTo(1f, tween(320, easing = FastOutLinearInEasing))
+            // Nothing opened over the page (the item opened another app): the title comes back
+            kotlinx.coroutines.delay(250)
+            if (!coveredNow) { f.t.animateTo(0f, tween(240, easing = LinearOutSlowInEasing)); f.key = null }
+        }
+    }
+    // Back turns the rows away first, then closes the page
+    val close: () -> Unit = {
+        if (!motion.closing) {
+            motion.closing = true
+            if (turnstile) scope.launch {
+                swing.stop()
+                swing.animateTo(0f, tween((PAGE_OUT_MS * swing.value).toInt().coerceAtLeast(1), easing = LinearEasing))
+                onBack()
+            } else onBack()
+        } else if (motion.covering) onBack()
+    }
     BackHandler(onBack = close)
-    val density = LocalDensity.current
+    var rootAt by remember { mutableStateOf(Offset.Zero) }
 
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInWindow() }) {
     Column(
         Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val t = swing.value
-                if (t < 1f) {
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                    // In: from the left edge, turned away. Out: turning away the other way, like a page flipping off
-                    rotationY = if (closing) -70f * (1f - t) else 70f * (1f - t)
-                    cameraDistance = 14f * density.density
-                    alpha = t
-                }
-            }
-            .background(p.bg)
+            .drawBehind { drawRect(p.bg, alpha = motion.bgAlpha()) }
             // Taps on empty parts of the page must not reach Start underneath
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.graphicsLayer { motion.apply(this, 0f) }.padding(start = 6.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(Modifier.size(40.dp).plainClick("Back", close), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.back, p.fg, 20.dp)
             }
             BasicText(app.uppercase(), style = textStyle(13, FontWeight.SemiBold, p.fg).copy(letterSpacing = 1.sp))
         }
-        // Pivot headers: the current one first and bright, the rest following it, dimmed
-        val current = pager.currentPage
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clipToBounds()
-                .horizontalScroll(rememberScrollState(), enabled = false)
-                .padding(start = 18.dp, top = 2.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            val order = if (pivots.isEmpty()) emptyList() else (pivots.indices.map { (current + it) % pivots.size })
-            order.forEach { i ->
-                BasicText(
-                    pivots[i],
-                    style = textStyle(52, FontWeight.Light, if (i == current) p.fg else p.fg.copy(alpha = 0.35f)),
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.plainClick(pivots[i]) { scope.launch { pager.animateScrollToPage(i) } }
-                )
-            }
-        }
+        PivotHeaders(pivots, pager, motion) { i -> scope.launch { pager.animateScrollToPage(i) } }
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 0) { page ->
+            // How far this page is from where the pager rests, in pages (+ = to the right)
+            val offset = { page - (pager.currentPage + pager.currentPageOffsetFraction) }
             if (fill || fillPage?.invoke(page) == true) {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().graphicsLayer { motion.apply(this, 2f) }) {
                     content(page)
                     if (actions.isEmpty()) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             } else {
+                val scroll = rememberScrollState()
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                        .verticalScroll(scroll)
+                        .padding(horizontal = 20.dp)
                 ) {
-                    content(page)
+                    val columnScope = this
+                    androidx.compose.runtime.CompositionLocalProvider(LocalTitleFly provides fly) {
+                        FeatherColumn(18.dp, motion, { scroll.value }, offset) { columnScope.content(page) }
+                    }
                     Spacer(Modifier.height(if (actions.isEmpty()) 24.dp else 8.dp))
                     if (actions.isEmpty()) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
         }
-        if (actions.isNotEmpty()) MetroAppBar(actions)
+        if (actions.isNotEmpty()) Box(Modifier.graphicsLayer { motion.apply(this, 3f) }) { MetroAppBar(actions) }
+    }
+    // The tapped title in flight, over the page
+    fly?.let { f ->
+        if (f.key != null) {
+            val style = f.style
+            if (style != null) {
+                BasicText(
+                    f.text,
+                    style = style,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .offset { IntOffset((f.from.x - rootAt.x).roundToInt(), (f.from.y - rootAt.y).roundToInt()) }
+                        .graphicsLayer {
+                            val t = f.t.value
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            translationX = -28.dp.toPx() * t
+                            translationY = -(f.from.y - rootAt.y) * 0.45f * t
+                            scaleX = 1f + 0.35f * t
+                            scaleY = 1f + 0.35f * t
+                            rotationY = -35f * t
+                            cameraDistance = 14f * density.density
+                            alpha = 1f - t * t
+                        }
+                )
+            }
+        }
+    }
+    }
+}
+
+/**
+ * The pivot headers: the current one bright and the others after it dimmed, moving with the finger
+ * as the pages are swiped, so the next header slides into the place of the current one.
+ */
+@Composable
+private fun PivotHeaders(pivots: List<String>, pager: androidx.compose.foundation.pager.PagerState, motion: PageMotion, onPick: (Int) -> Unit) {
+    val p = LocalPalette.current
+    val n = pivots.size
+    val gapPx = with(LocalDensity.current) { 22.dp.roundToPx() }
+    val widths = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    fun pos() = pager.currentPage + pager.currentPageOffsetFraction
+    fun wrap(i: Int) = if (n == 0) 0 else ((i % n) + n) % n
+    val base by remember(n) { androidx.compose.runtime.derivedStateOf { floor(pos()).toInt().coerceIn(0, (n - 1).coerceAtLeast(0)) } }
+    // The header before the current one waits off to the left, so a swipe back can bring it in
+    val order = if (n <= 1) (0 until n).toList() else listOf(wrap(base - 1)) + (0 until n).map { wrap(base + it) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer { motion.apply(this, 1f) }
+            .clipToBounds()
+            .padding(start = 18.dp, top = 2.dp, bottom = 10.dp)
+    ) {
+        Row(
+            Modifier
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .offset {
+                    if (n <= 1) IntOffset.Zero else {
+                        val b = base
+                        val f = pos() - b
+                        val x = -((widths[wrap(b - 1)] ?: 0) + gapPx) - f * ((widths[b] ?: 0) + gapPx)
+                        IntOffset(x.roundToInt(), 0)
+                    }
+                },
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            order.forEachIndexed { slot, i ->
+                // Where this header stands among the pages, to dim it by its distance from the one in view
+                val place = if (n <= 1) slot.toFloat() else (base - 1 + slot).toFloat()
+                BasicText(
+                    pivots[i],
+                    style = textStyle(52, FontWeight.Light, p.fg),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .onSizeChanged { widths[i] = it.width }
+                        .graphicsLayer { alpha = 1f - 0.65f * abs(place - pos()).coerceAtMost(1f) }
+                        .plainClick(pivots[i]) { onPick(i) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A page's rows, one under the other: each turns in and out on its own (the lower, the later), and while
+ * pages are swiped the lower rows trail a little behind, as on Windows Phone.
+ */
+@Composable
+private fun FeatherColumn(spacing: androidx.compose.ui.unit.Dp, motion: PageMotion, scroll: () -> Int, pageOffset: () -> Float, content: @Composable () -> Unit) {
+    val rowUnit = with(LocalDensity.current) { 64.dp.toPx() }
+    androidx.compose.ui.layout.Layout(content) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = constraints.maxWidth)) }
+        val gap = spacing.roundToPx()
+        val height = placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)
+        val width = constraints.maxWidth
+        layout(width, height) {
+            var y = 0
+            placeables.forEach { pl ->
+                val top = y
+                pl.placeWithLayer(0, top) {
+                    val row = ((top - scroll()) / rowUnit).coerceIn(0f, LAST_ROW - 2f)
+                    motion.apply(this, 2f + row, pageOffset() * width * 0.06f * row)
+                }
+                y += pl.height + gap
+            }
+        }
     }
 }
 
@@ -224,9 +460,25 @@ fun MetroAppBar(actions: List<BarAction>) {
 @Composable
 fun MetroItem(title: String, sub: String, dot: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().plainClick(title, onClick).padding(vertical = 2.dp)) {
+    // On a page others open over, the title flies off as the next page comes (see TitleFly)
+    val fly = LocalTitleFly.current
+    val me = remember { Any() }
+    val where = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val titleStyle = textStyle(24, FontWeight.Light, p.fg)
+    Column(
+        Modifier.fillMaxWidth().plainClick(title) {
+            val at = where[0]?.takeIf { it.isAttached }?.positionInWindow()
+            if (fly != null && at != null) fly.start(me, title, titleStyle, at)
+            onClick()
+        }.padding(vertical = 2.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BasicText(title, style = textStyle(24, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(
+                title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .onGloballyPositioned { where[0] = it }
+                    .graphicsLayer { alpha = if (fly != null && fly.key === me) 0f else 1f }
+            )
             if (dot) {
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.size(8.dp).background(p.accent, CircleShape))

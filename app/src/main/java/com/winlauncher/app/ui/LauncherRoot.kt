@@ -155,16 +155,25 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             state.swingList = false
             scope.launch { swingIn(state) }
         }
-        state.settingsOpen = false
         state.editKey = null
         state.editingId = null
         state.openFolder = null
         state.pickFolder = null
-        state.peopleOpen = false
-        state.gamesOpen = false
-        state.personCard = null
         state.actionCenterOpen = false
-        if (state.innerApp != null) closeInner()
+        // The launcher's own apps (small apps, hubs, contact card, Win Settings) turn away as with back, then close
+        val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.personCard != null
+        try {
+            if (pagesOpen && state.animations) {
+                androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(PAGE_OUT_MS, easing = LinearEasing)) { v, _ -> state.homeExit = v }
+            }
+        } finally {
+            state.settingsOpen = false
+            state.peopleOpen = false
+            state.gamesOpen = false
+            state.personCard = null
+            if (state.innerApp != null) closeInner()
+            state.homeExit = 0f
+        }
         // Home while Start was in front: back to the top. Coming back from an app: Start stays where it was.
         if (state.homeToTop) {
             if (pager.currentPage != 0) pager.animateScrollToPage(0) else startScroll.animateScrollTo(0)
@@ -249,7 +258,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
 
     // Made once: a new function on each redraw would redraw all of Start (and cost battery)
     val widgetHost = remember(actions) { { id: Int -> actions.widgetView(id) } }
-    CompositionLocalProvider(LocalPalette provides palette, LocalWidgetHost provides widgetHost) {
+    val homeExit = remember(state) { { state.homeExit } }
+    CompositionLocalProvider(LocalPalette provides palette, LocalWidgetHost provides widgetHost, LocalHomeExit provides homeExit) {
         // Wallpaper mode: the window is see-through and Start paints black around its tiles itself
         BoxWithConstraints(Modifier.fillMaxSize().background(if (wallpaper) Color.Transparent else palette.bg)) {
             val screen = IntSize(constraints.maxWidth, constraints.maxHeight)

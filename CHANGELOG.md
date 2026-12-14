@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.9.31
+
+- **Square game icons**: the games hub shows each game as the launcher's own square tile (your accent or the app's
+  own tile colour, with the icon as set in Win Settings: white or original colours, icon pack, a picked icon).
+- **Pin an app that is in a folder**: the app list (and the games hub) now offers "pin to Start" for an app that is
+  only inside a folder, so it can be in the folder and on Start as its own tile. "Unpin from Start" takes away only
+  its own tile; the folder keeps it.
+- **Home closes the launcher's apps with their animation**: swiping home from Win Settings, the phone, music,
+  calendar, clock, notes, calculator, weather, the people and games hubs or a contact card now turns the page away,
+  as back does, instead of cutting it off.
+- **Pages turn row by row**: the launcher's own pages (Win Settings, phone, music, calendar, clock, notes,
+  calculator, weather, the hubs, contact cards) no longer turn as one flat card. Their rows turn in from the left one
+  after another as a page opens, and turn away top first on back or Home, as on Windows Phone 8.1.
+- **Pivot headers follow your finger**: swiping between sections (system / applications, all / favorites...) now
+  slides the big headers along with the finger, the next one moving into place and brightening as it comes. The lower
+  rows of the page trail a little behind while swiping.
+- **Flying titles**: tap an item in Win Settings and its title flies off toward the top as the list turns away and the
+  page opens; on back the list turns in again and the title flies back into place. People does the same when a
+  contact card opens over it.
+- **Tiles settle back**: a pressed tile now springs back with a small settle when you let go.
+- **Compact settings**: a setting with more than three choices (background, space between tiles, space above the
+  tiles, step goal, icon pack) is now a drop-down list instead of a block of buttons.
+
 ## v0.9.30
 
 - **Games out of the app list**: All apps no longer shows a Games entry. Open the games hub from the Games tile

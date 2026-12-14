@@ -373,6 +373,8 @@ class LauncherState(private val prefs: Prefs) {
     /** In edit mode: the tile whose size picker is showing. */
     var sizingId by mutableStateOf<Long?>(null)
     var peopleOpen by mutableStateOf(false)
+    /** 0..1 while Home closes the launcher's own apps: their pages turn away before they go. */
+    var homeExit by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** The games hub (from All apps or the games tile). */
     var gamesOpen by mutableStateOf(false)
     /** The person whose contact card is open (from the people hub or a contact tile). */
@@ -416,9 +418,18 @@ class LauncherState(private val prefs: Prefs) {
     /** On Start as a tile, or inside a folder. */
     fun isPinned(key: String) = tiles.any { it.key == key } || folders.values.any { key in it }
 
+    /** A tile of its own on Start (an app only inside a folder is not). */
+    fun isOnStart(key: String) = tiles.any { it.key == key }
+
+    /** Pins [key] as its own tile, also when it is already inside a folder (it then shows in both places). */
     fun pin(key: String, size: TileSize = TileSize.Medium) {
-        if (isPinned(key)) return
+        if (isOnStart(key)) return
         tiles.add(Tile(nextId(), key, size)); save()
+    }
+
+    /** Takes [key]'s own tile off Start; a copy inside a folder stays there. */
+    fun unpinTile(key: String) {
+        if (tiles.removeAll { it.key == key }) save()
     }
 
     fun unpinKey(key: String) {

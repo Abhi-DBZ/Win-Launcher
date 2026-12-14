@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.33
+
+- **Quicker way back**: going back or home, pages now turn away about 20% faster, and the page underneath turns
+  back in (with its title flying home) about 20% faster too. Opening a page keeps its old speed.
+
 ## v0.9.32
 
 - **No flash going back in Win Settings**: coming back from a settings page to the main list, the list's background

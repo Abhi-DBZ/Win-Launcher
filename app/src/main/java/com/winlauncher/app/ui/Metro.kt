@@ -86,12 +86,14 @@ data class BarAction(val icon: ImageVector, val label: String, val onClick: () -
 // Turnstile timing, as on Windows Phone 8.1: each row turns on its own, the next one a moment later
 private const val ROW_IN_MS = 260f
 private const val STAGGER_IN_MS = 22f
-private const val ROW_OUT_MS = 170f
-private const val STAGGER_OUT_MS = 15f
+private const val ROW_OUT_MS = 136f
+private const val STAGGER_OUT_MS = 12f
 private const val LAST_ROW = 9f
 private const val PAGE_IN_MS = 460
 /** How long a page takes to turn away (back, Home, or another page opening over it). */
-const val PAGE_OUT_MS = 305
+const val PAGE_OUT_MS = 244
+/** A page turning back in after the one over it closes: a little quicker than a fresh open. */
+private const val BACK_IN_MS = 368
 private val RowInEasing = androidx.compose.animation.core.CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)
 
 /**
@@ -236,8 +238,8 @@ fun MetroPage(
             motion.closing = false
             motion.covering = false
             swing.snapTo(0f)
-            fly?.let { f -> if (f.key != null) launch { f.t.animateTo(0f, tween(380, easing = LinearOutSlowInEasing)); f.key = null } }
-            swing.animateTo(1f, tween(PAGE_IN_MS, easing = LinearEasing))
+            fly?.let { f -> if (f.key != null) launch { f.t.animateTo(0f, tween(304, easing = LinearOutSlowInEasing)); f.key = null } }
+            swing.animateTo(1f, tween(BACK_IN_MS, easing = LinearEasing))
         }
     }
     fly?.let { f ->

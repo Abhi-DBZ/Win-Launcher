@@ -195,7 +195,9 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
             } }
         }
         BackHandler(enabled = pick.on && album == null && viewer == null) { pick.clear() }
-        album?.let { a ->
+        album?.let { picked ->
+            // The album as the phone has it now (after a delete it is read again)
+            val a = albums.firstOrNull { it.id == picked.id } ?: picked
             key(a.id) {
                 AlbumPage(state, a, lib, favs, onBack = { album = null }) { i, r -> open(a.items, i, r) }
             }
@@ -251,9 +253,9 @@ private fun collectionLines(list: List<MediaItem>): List<PhotoRow> {
         var j = i
         while (j < list.size && dayTitle(list[j].takenMs, today) == title) j++
         val group = (i until j).toList()
-        out += PhotoDay(title, group.size, "t$i")
-        val rest = if (group.size >= 5) { out += PhotoBig(group.take(5), "b$i"); group.drop(5) } else group
-        rest.chunked(4).forEach { out += PhotoLine(it, "l${it.first()}") }
+        out += PhotoDay(title, group.size, "t${list[i].id}")
+        val rest = if (group.size >= 5) { out += PhotoBig(group.take(5), "b${list[i].id}"); group.drop(5) } else group
+        rest.chunked(4).forEach { out += PhotoLine(it, "l${list[it.first()].id}") }
         i = j
     }
     return out
@@ -404,7 +406,9 @@ private fun Thumb(
     val chosen = pick != null && item.id in pick.ids
     val cacheKey = if (px > 300) -item.id else item.id
     val bmp by produceState<ImageBitmap?>(MediaLibrary.thumbs.get(cacheKey) ?: MediaLibrary.thumbs.get(-cacheKey), item.id, px) {
-        if (MediaLibrary.thumbs.get(cacheKey) != null) return@produceState
+        val cached = MediaLibrary.thumbs.get(cacheKey)
+        if (cached != null) { value = cached; return@produceState }
+        value = MediaLibrary.thumbs.get(-cacheKey)
         withContext(MediaLibrary.loader) { lib.thumbnail(item, px) }?.let { b ->
             val img = b.asImageBitmap()
             MediaLibrary.thumbs.put(cacheKey, img)
@@ -463,7 +467,7 @@ private class PhotoPick {
 /** The hub's selection; null in an album and on album covers, where a hold does nothing. */
 private val LocalPick = androidx.compose.runtime.compositionLocalOf<PhotoPick?> { null }
 
-private fun clockText(ms: Long): String {
+internal fun clockText(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
@@ -532,6 +536,8 @@ private fun PhotoViewer(
     var size by remember { mutableStateOf(IntSize.Zero) }
     // The heart that pops in the middle when a photo becomes a favourite
     val pop = remember { Animatable(0f) }
+    // The video playing in the launcher's own player, over the viewer
+    var playing by remember { mutableStateOf<MediaItem?>(null) }
     val first = at.items.getOrNull(at.index)
     val flightThumb = first?.let { MediaLibrary.thumbs.get(-it.id) ?: MediaLibrary.thumbs.get(it.id) }
     LaunchedEffect(Unit) { if (animate) open.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
@@ -543,7 +549,7 @@ private fun PhotoViewer(
             onClose()
         }
     }
-    BackHandler { close() }
+    BackHandler(enabled = playing == null) { close() }
     val current = at.items.getOrNull(pager.currentPage)
     // Grows out of (and back into) its grid square when that square is known; else it fades
     val flight = at.from != null && flightThumb != null && pager.currentPage == at.index
@@ -579,11 +585,7 @@ private fun PhotoViewer(
                 lib = lib,
                 onTap = { chrome = !chrome },
                 onZoom = { z -> if (page == pager.currentPage) zoomed = z },
-                onPlay = {
-                    actions.startIntent(
-                        Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, item.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    )
-                }
+                onPlay = { playing = item }
             )
         }
         // In flight: the grid picture moving between its square and the full screen
@@ -663,6 +665,7 @@ private fun PhotoViewer(
                 }
             }
         }
+        playing?.let { v -> key(v.id) { VideoPlayer(v, actions) { playing = null } } }
     }
 }
 

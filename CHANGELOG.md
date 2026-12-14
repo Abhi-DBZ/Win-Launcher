@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.40 (2026-12-14)
+- People: no black bar behind the letter boxes over the picture; the letters scroll with the list.
+- Photos: after deleting, every square shows its own picture again (squares reused for another picture
+  kept the old one, so a deleted photo seemed to stay or the wrong one seemed to go). An open album
+  updates too.
+- Photos: videos play in Win Launcher's own player: full screen, play/pause, a bar to drag along the
+  video, the time; double-tap to pause, the controls hide while it plays, it pauses when you leave.
+  "Open in another app" stays one tap away, and is offered if a video can't be played here.
+
 ## 0.9.39 (2026-12-14)
 - Widgets: Win Launcher's own widget list. One row per app however many widgets it has; tap it to unfold
   its widgets, each with a preview of how it looks, its size in Start blocks and its description. Search

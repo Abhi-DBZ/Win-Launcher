@@ -535,8 +535,9 @@ private fun AllPeople(
             }
             else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 12.dp, bottom = 12.dp)) {
                 groups.forEach { (letter, list) ->
-                    stickyHeader(key = "h:$letter") {
-                        Box(Modifier.fillMaxWidth().background(p.bg).padding(top = 8.dp, bottom = 4.dp)) {
+                    // The letter box scrolls with the list (no page-coloured bar over the picture behind)
+                    item(key = "h:$letter") {
+                        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
                             Box(
                                 Modifier.size(44.dp).border(2.dp, p.accent, shapeOf(state.rounded))
                                     .plainClick("Jump to a letter") { if (q.isEmpty()) onLetters() }

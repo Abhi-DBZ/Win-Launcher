@@ -1994,7 +1994,10 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, fill: Colo
                         Box(Modifier.weight(1f).fillMaxSize().graphicsLayer {
                             rotationX = turns[sq].value
                             cameraDistance = 12f * density
-                        }) { PersonSquare(person, ink, state, repo, initialsSp = if (n > 4) 13 else 18) }
+                        }) {
+                            // No photo: a plain lighter or darker shade of the tile colour, as on Windows Phone 8.1
+                            PersonSquare(person, ink, state, repo, initialsSp = 18, shade = accentShade(fill, person.lookup), initials = n <= 4)
+                        }
                     }
                 }
             }
@@ -2008,9 +2011,23 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, fill: Colo
                     .size(cw * 2 + gap, ch * 2 + gap)
                     .graphicsLayer { rotationX = bigTurn.value; cameraDistance = 12f * density }
                     .background(fill)
-            ) { PersonSquare(people[bigWho.coerceIn(0, people.size - 1)], ink, state, repo, initialsSp = 24) }
+            ) {
+                val who = people[bigWho.coerceIn(0, people.size - 1)]
+                PersonSquare(who, ink, state, repo, initialsSp = 24, shade = accentShade(fill, who.lookup))
+            }
         }
     }
+}
+
+/**
+ * One of four shades of [base] for someone with no photo, always the same for the same person: the colour
+ * itself, two lighter ones and a darker one, so a tile of faces reads as a mosaic, as on Windows Phone 8.1.
+ */
+internal fun accentShade(base: Color, key: String): Color = when (Math.floorMod(key.hashCode(), 4)) {
+    0 -> base
+    1 -> androidx.compose.ui.graphics.lerp(base, Color.White, 0.18f)
+    2 -> androidx.compose.ui.graphics.lerp(base, Color.White, 0.36f)
+    else -> androidx.compose.ui.graphics.lerp(base, Color.Black, 0.14f)
 }
 
 /** How often the people tile turns a face (or shows someone big). */
@@ -2132,13 +2149,22 @@ private fun WidgetFace(id: Int, wDp: Float, hDp: Float, ink: Color, editing: Boo
 
 /** A contact's photo, or their initials when there is no photo (or no contacts access). */
 @Composable
-fun PersonSquare(person: Person, ink: Color, state: LauncherState, repo: AppRepository, initialsSp: Int = 18) {
+fun PersonSquare(
+    person: Person,
+    ink: Color,
+    state: LauncherState,
+    repo: AppRepository,
+    initialsSp: Int = 18,
+    /** Someone with no photo: this shade of the tile colour (the people tile, as on Windows Phone 8.1). */
+    shade: Color? = null,
+    initials: Boolean = true
+) {
     val photo by produceState<ImageBitmap?>(null, person.lookup, state.resumeSignal) { value = repo.contactPhoto(person.lookup) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(shade ?: Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
         val ph = photo
         if (ph != null) {
             Image(ph, contentDescription = person.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
+        } else if (initials) {
             val initials = person.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
             BasicText(initials.ifBlank { "?" }, style = textStyle(initialsSp, FontWeight.Light, ink))
         }

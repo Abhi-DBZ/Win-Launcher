@@ -7,6 +7,11 @@ import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -15,17 +20,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -55,13 +56,16 @@ import com.winlauncher.app.core.MediaItem
 import kotlinx.coroutines.delay
 
 /**
- * The photos hub's own video player: the video full screen on black, playing at once. A tap shows or hides
- * the controls (play/pause in the middle, a bar to drag along the video, the time); back closes it. It
- * pauses when the launcher leaves the screen and lets the video go when closed.
+ * The photos hub's own video player, as on Windows Phone 8.1: the video full screen on black, the title at the
+ * top, and at the bottom the time played and left over a thin accent bar, with round buttons (back 10 s,
+ * play/pause, forward 10 s, another app). It opens on the very frame the viewer was showing ([poster]) and
+ * swaps to the video once its first frame is drawn, so there is no black flash. A tap shows or hides the
+ * controls, a double tap pauses, back closes. It pauses when the launcher leaves the screen.
  */
 @Composable
-fun VideoPlayer(item: MediaItem, actions: LauncherActions, onClose: () -> Unit) {
+fun VideoPlayer(item: MediaItem, poster: ImageBitmap?, actions: LauncherActions, onClose: () -> Unit) {
     val p = LocalPalette.current
+    val dark = p.copy(bg = Color.Black, fg = Color.White, muted = Color(0xFFA6A6A6), dark = true)
     var view by remember { mutableStateOf<VideoView?>(null) }
     var playing by remember { mutableStateOf(true) }
     var ready by remember { mutableStateOf(false) }
@@ -72,20 +76,22 @@ fun VideoPlayer(item: MediaItem, actions: LauncherActions, onClose: () -> Unit) 
     var dragAt by remember { mutableStateOf<Float?>(null) }
     var controls by remember { mutableStateOf(true) }
     var touch by remember { mutableIntStateOf(0) }
-    val fade = remember { Animatable(1f) }
+    val fade = remember { Animatable(0f) }
+    // The still frame over the video until the video draws its first frame
+    val cover = remember { Animatable(1f) }
+    var drawn by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     BackHandler { onClose() }
-    // Pauses when the launcher leaves the screen (home, another app, screen off)
     DisposableEffect(lifecycle) {
         val watch = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_PAUSE) { view?.pause(); playing = false }
+            if (e == Lifecycle.Event.ON_PAUSE) { view?.pause(); playing = false; controls = true }
         }
         lifecycle.addObserver(watch)
         onDispose { lifecycle.removeObserver(watch) }
     }
     DisposableEffect(Unit) { onDispose { view?.stopPlayback() } }
-    // Where the video is, while it plays and the bar shows
+    LaunchedEffect(drawn) { if (drawn) cover.animateTo(0f, tween(160)) }
     LaunchedEffect(view, playing, controls, ready) {
         val v = view ?: return@LaunchedEffect
         while (ready && controls) {
@@ -93,15 +99,23 @@ fun VideoPlayer(item: MediaItem, actions: LauncherActions, onClose: () -> Unit) 
             delay(250)
         }
     }
-    // The controls hide by themselves a few seconds after the last touch while it plays
     LaunchedEffect(controls, playing, touch) {
         if (controls && playing) { delay(3000); controls = false }
     }
-    LaunchedEffect(controls) { fade.animateTo(if (controls) 1f else 0f, tween(200)) }
+    LaunchedEffect(controls) { fade.animateTo(if (controls) 1f else 0f, tween(220)) }
 
     fun toggle() {
         val v = view ?: return
         if (v.isPlaying) { v.pause(); playing = false } else { v.start(); playing = true }
+        controls = true
+        touch++
+    }
+    fun skip(ms: Int) {
+        val v = view ?: return
+        if (!ready) return
+        val to = (runCatching { v.currentPosition }.getOrDefault(position) + ms).coerceIn(0, duration.coerceAtLeast(0))
+        v.seekTo(to)
+        position = to
         touch++
     }
 
@@ -114,10 +128,15 @@ fun VideoPlayer(item: MediaItem, actions: LauncherActions, onClose: () -> Unit) 
         AndroidView(
             factory = { ctx ->
                 FrameLayout(ctx).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
                     val v = VideoView(ctx)
                     v.setOnPreparedListener { mp ->
                         duration = mp.duration.coerceAtLeast(0)
                         ready = true
+                        mp.setOnInfoListener { _, what, _ ->
+                            if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) drawn = true
+                            false
+                        }
                         mp.start()
                     }
                     v.setOnCompletionListener { playing = false; controls = true; position = duration }
@@ -129,43 +148,52 @@ fun VideoPlayer(item: MediaItem, actions: LauncherActions, onClose: () -> Unit) 
             },
             modifier = Modifier.fillMaxSize()
         )
+        // The frame the viewer showed, exactly where it was, until the video takes over
+        if (poster != null && cover.value > 0f) {
+            Image(
+                poster, contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().background(Color.Black).graphicsLayer { alpha = cover.value }
+            )
+        }
 
-        if (failed) {
-            Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                BasicText("This video can't be played here.", style = textStyle(18, color = Color.White))
-                Spacer(Modifier.height(16.dp))
-                CompositionLocalProvider(LocalPalette provides p.copy(bg = Color.Black, fg = Color.White, dark = true)) {
+        CompositionLocalProvider(LocalPalette provides dark) {
+            if (failed) {
+                Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText("This video can't be played here.", style = textStyle(20, FontWeight.Light, Color.White))
+                    Spacer(Modifier.height(16.dp))
                     MetroButton("open in another app", false) { openElsewhere(actions, item); onClose() }
                 }
-            }
-        } else {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
-                // Play / pause in the middle
-                Box(
-                    Modifier.align(Alignment.Center).size(76.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape)
-                        .plainClick(if (playing) "Pause" else "Play") { if (controls) toggle() else { controls = true; touch++ } },
-                    contentAlignment = Alignment.Center
-                ) { Glyph(if (playing) Glyphs.pauseSolid else Glyphs.playSolid, Color.White, 34.dp) }
-
-                // Back at the top left
-                Column(Modifier.fillMaxWidth()) {
+            } else if (fade.value > 0f) {
+                // (Hidden controls are not there at all, so a tap on their place only brings them back)
+                // The title at the top, as on the launcher's pages
+                Column(Modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                    Row(Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).plainClick("Close") { onClose() }, contentAlignment = Alignment.Center) {
-                            Glyph(Glyphs.back, Color.White, 24.dp)
+                    Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).plainClick("Back") { if (controls) onClose() else { controls = true; touch++ } }, contentAlignment = Alignment.Center) {
+                            Glyph(Glyphs.back, Color.White, 20.dp)
                         }
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.size(44.dp).plainClick("Open in another app") { openElsewhere(actions, item); onClose() }, contentAlignment = Alignment.Center) {
-                            Glyph(Glyphs.open, Color.White, 22.dp)
-                        }
+                        BasicText(
+                            item.album.ifBlank { "video" }.uppercase(),
+                            style = textStyle(13, FontWeight.SemiBold, Color.White).copy(letterSpacing = 1.sp)
+                        )
                     }
                 }
-
-                // The bar and the time at the bottom
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.35f))) {
-                    val shownAt = dragAt ?: if (duration > 0) position.toFloat() / duration else 0f
+                // The time, the bar and the round buttons at the bottom
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer {
+                        alpha = fade.value
+                        translationY = (1f - fade.value) * 24.dp.toPx()
+                    }
+                ) {
+                    val shownAt = (dragAt ?: if (duration > 0) position.toFloat() / duration else 0f).coerceIn(0f, 1f)
+                    val nowMs = (shownAt * duration).toLong()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        BasicText(clockText(nowMs), style = textStyle(15, FontWeight.Light, Color.White))
+                        Spacer(Modifier.weight(1f))
+                        BasicText("-" + clockText((duration - nowMs).coerceAtLeast(0)), style = textStyle(15, FontWeight.Light, Color(0xFFCCCCCC)))
+                    }
                     SeekBar(
-                        at = shownAt.coerceIn(0f, 1f),
+                        at = shownAt,
                         accent = p.accent,
                         onDrag = { f -> dragAt = f; touch++ },
                         onDone = { f ->
@@ -176,13 +204,12 @@ fun VideoPlayer(item: MediaItem, actions: LauncherActions, onClose: () -> Unit) 
                             touch++
                         }
                     )
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        BasicText(clockText(((dragAt ?: -1f).takeIf { it >= 0f }?.let { it * duration }?.toLong()) ?: position.toLong()), style = textStyle(13, color = Color.White))
-                        Spacer(Modifier.weight(1f))
-                        BasicText(clockText(duration.toLong()), style = textStyle(13, color = Color(0xFFCCCCCC)))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                    MetroAppBar(listOf(
+                        BarAction(Glyphs.prev, "back 10 s") { skip(-10_000) },
+                        BarAction(if (playing) Glyphs.pause else Glyphs.play, if (playing) "pause" else "play") { toggle() },
+                        BarAction(Glyphs.next, "forward 10 s") { skip(10_000) },
+                        BarAction(Glyphs.open, "open in") { openElsewhere(actions, item); onClose() }
+                    ))
                 }
             }
         }

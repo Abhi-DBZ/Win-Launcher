@@ -128,6 +128,7 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
     var album by remember { mutableStateOf<MediaAlbum?>(null) }
     var viewer by remember { mutableStateOf<ViewerAt?>(null) }
     var viewerGen by remember { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<MediaItem?>(null) }
     val albums = remember(list) { lib.albums(list) }
     val favItems = remember(list, favs) { list.filter { it.id in favs } }
     // The picture behind the headers: a favourite, else the newest photo
@@ -218,10 +219,13 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
                         viewer = if (left.isEmpty()) null else ViewerAt(left, at.coerceAtMost(left.size - 1), null, instant = true)
                         viewerGen++
                     },
+                    onEdit = { editing = it },
                     onClose = { viewer = null }
                 )
             }
         }
+        // The editor, over the photo; a saved edit is a new photo, so the list is read again
+        editing?.let { e -> key(e.id) { PhotoEditor(e, lib, actions, onSaved = { reload++ }) { editing = null } } }
     }
 }
 
@@ -523,6 +527,7 @@ private fun PhotoViewer(
     actions: LauncherActions,
     onFavourite: (MediaItem, Boolean) -> Unit,
     onDeleted: (MediaItem, Int) -> Unit,
+    onEdit: (MediaItem) -> Unit,
     onClose: () -> Unit
 ) {
     val p = LocalPalette.current
@@ -538,6 +543,8 @@ private fun PhotoViewer(
     val pop = remember { Animatable(0f) }
     // The video playing in the launcher's own player, over the viewer
     var playing by remember { mutableStateOf<MediaItem?>(null) }
+    // The frame the viewer shows for that video, for the player to open on (no black flash)
+    var poster by remember { mutableStateOf<ImageBitmap?>(null) }
     val first = at.items.getOrNull(at.index)
     val flightThumb = first?.let { MediaLibrary.thumbs.get(-it.id) ?: MediaLibrary.thumbs.get(it.id) }
     LaunchedEffect(Unit) { if (animate) open.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
@@ -585,7 +592,7 @@ private fun PhotoViewer(
                 lib = lib,
                 onTap = { chrome = !chrome },
                 onZoom = { z -> if (page == pager.currentPage) zoomed = z },
-                onPlay = { playing = item }
+                onPlay = { frame -> poster = frame; playing = item }
             )
         }
         // In flight: the grid picture moving between its square and the full screen
@@ -648,15 +655,7 @@ private fun PhotoViewer(
                             onFavourite(current, !fav)
                             if (!fav) scope.launch { pop.snapTo(0f); pop.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)); pop.snapTo(0f) }
                         })
-                        if (!current.video) add(BarAction(Glyphs.pencil, "edit") {
-                            actions.startIntent(
-                                Intent.createChooser(
-                                    Intent(Intent.ACTION_EDIT).setDataAndType(current.uri, current.mime)
-                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION),
-                                    null
-                                )
-                            )
-                        })
+                        if (!current.video) add(BarAction(Glyphs.pencil, "edit") { onEdit(current) })
                         if (Build.VERSION.SDK_INT >= 30) add(BarAction(Glyphs.trash, "delete") {
                             val at2 = pager.currentPage
                             actions.deleteMedia(listOf(current.uri)) { ok -> if (ok) onDeleted(current, at2) }
@@ -665,7 +664,7 @@ private fun PhotoViewer(
                 }
             }
         }
-        playing?.let { v -> key(v.id) { VideoPlayer(v, actions) { playing = null } } }
+        playing?.let { v -> key(v.id) { VideoPlayer(v, poster, actions) { playing = null; poster = null } } }
     }
 }
 
@@ -685,7 +684,7 @@ private fun fitRect(item: MediaItem, box: IntSize): Rect {
 
 /** One picture full screen: two fingers (or a double tap) zoom, one finger then moves it; a tap shows or hides the bar. */
 @Composable
-private fun ZoomPage(item: MediaItem, lib: MediaLibrary, onTap: () -> Unit, onZoom: (Boolean) -> Unit, onPlay: () -> Unit) {
+private fun ZoomPage(item: MediaItem, lib: MediaLibrary, onTap: () -> Unit, onZoom: (Boolean) -> Unit, onPlay: (ImageBitmap?) -> Unit) {
     val full by produceState<ImageBitmap?>(MediaLibrary.thumbs.get(-item.id) ?: MediaLibrary.thumbs.get(item.id), item.id) {
         withContext(Dispatchers.IO) { lib.full(item, 2048) }?.let { value = it.asImageBitmap() }
     }
@@ -738,7 +737,7 @@ private fun ZoomPage(item: MediaItem, lib: MediaLibrary, onTap: () -> Unit, onZo
                         if (scale > 1.01f) zoomTo(1f, Offset.Zero)
                         else zoomTo(2.5f, clamp(Offset((box.width / 2f - tap.x) * 1.5f, (box.height / 2f - tap.y) * 1.5f), 2.5f))
                     },
-                    onTap = { if (item.video) onPlay() else onTap() }
+                    onTap = { if (item.video) onPlay(full) else onTap() }
                 )
             },
         contentAlignment = Alignment.Center

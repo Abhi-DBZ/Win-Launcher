@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -298,6 +301,9 @@ fun MetroPage(
             .drawBehind { if (backdrop == null) drawRect(p.bg, alpha = motion.bgAlpha()) }
             // Taps on empty parts of the page must not reach Start underneath
             .pointerInput(Unit) { detectTapGestures { } }
+            // The keyboard pushes the page up instead of covering it: the page gets shorter, and a list keeps
+            // the box being typed in on screen
+            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(

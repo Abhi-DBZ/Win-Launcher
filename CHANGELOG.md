@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.41 (2026-12-14)
+- People tile: people with no photo are plain squares in shades of the tile colour (the colour, two lighter,
+  one darker), as on Windows Phone 8.1, and they keep turning over. The people hub's squares use the same
+  shades.
+- Keyboard: launcher pages move up above the keyboard instead of being covered, so the box you type in
+  stays in sight (Win Settings, clock, people, everywhere).
+- Video player: Windows Phone style. The album name at the top; time played and time left over a thin
+  accent bar; round buttons for back 10 s, play/pause, forward 10 s and another app. It opens on the frame
+  the viewer showed and switches to the video once it draws, with no black flash.
+- Photos: an editor of its own. Turn, flip and crop (free, original, square, 4:3, 16:9), brightness,
+  contrast and colour, and looks (mono, sepia, warm, cool, vivid). Save adds the edited photo as a new one
+  in Pictures/Edited and keeps the original. Another editor app is still in the app bar.
+
 ## 0.9.40 (2026-12-14)
 - People: no black bar behind the letter boxes over the picture; the letters scroll with the list.
 - Photos: after deleting, every square shows its own picture again (squares reused for another picture

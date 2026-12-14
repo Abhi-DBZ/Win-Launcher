@@ -462,7 +462,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
 internal fun PersonThumb(lookup: String, name: String, size: Dp, state: LauncherState, repo: AppRepository, big: Boolean = false) {
     val p = LocalPalette.current
     val photo by produceState<ImageBitmap?>(null, lookup, state.resumeSignal) { value = repo.contactPhoto(lookup, small = !big) }
-    Box(Modifier.size(size).clip(shapeOf(state.rounded)).background(p.accent), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(shapeOf(state.rounded)).background(accentShade(p.accent, lookup)), contentAlignment = Alignment.Center) {
         val ph = photo
         if (ph != null) {
             Image(ph, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

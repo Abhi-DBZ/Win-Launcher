@@ -106,6 +106,8 @@ private class PageMotion(
     var closing by mutableStateOf(false)
     /** Turning away because another page opens over it; it turns back in when that page closes. */
     var covering by mutableStateOf(false)
+    /** Back from under another page: its background stays solid while the rows turn in (no flash of Start). */
+    var solid by mutableStateOf(false)
 
     private fun outOf(elapsed: Float, row: Float): Float =
         FastOutLinearInEasing.transform(((elapsed - row * STAGGER_OUT_MS) / ROW_OUT_MS).coerceIn(0f, 1f))
@@ -150,7 +152,7 @@ private class PageMotion(
         val h = homeExit()
         val fadeOut = { elapsed: Float -> 1f - ((elapsed - (PAGE_OUT_MS - 100f)) / 100f).coerceIn(0f, 1f) }
         var a = when {
-            !closing -> (s * PAGE_IN_MS / 110f).coerceIn(0f, 1f)
+            !closing -> if (solid) 1f else (s * PAGE_IN_MS / 110f).coerceIn(0f, 1f)
             covering -> 1f
             else -> fadeOut((1f - s) * PAGE_OUT_MS)
         }
@@ -228,6 +230,7 @@ fun MetroPage(
             motion.closing = true
             swing.animateTo(0f, tween(PAGE_OUT_MS, easing = LinearEasing))
         } else if (motion.covering) {
+            motion.solid = true
             motion.closing = false
             motion.covering = false
             swing.snapTo(0f)
@@ -258,8 +261,23 @@ fun MetroPage(
     }
     BackHandler(onBack = close)
     var rootAt by remember { mutableStateOf(Offset.Zero) }
+    val taps = remember { OutsideTaps() }
 
-    Box(Modifier.fillMaxSize().onGloballyPositioned { rootAt = it.positionInWindow() }) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalOutsideTaps provides taps) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootAt = it.positionInWindow() }
+            // Every touch on the page is seen first (and left alone), so an open drop-down can fold up
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.awaitEachGesture {
+                    val down = androidx.compose.foundation.gestures.awaitFirstDown(
+                        requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
+                    )
+                    taps.fire(rootAt + down.position)
+                }
+            }
+    ) {
     Column(
         Modifier
             .fillMaxSize()
@@ -331,6 +349,7 @@ fun MetroPage(
                 )
             }
         }
+    }
     }
     }
 }

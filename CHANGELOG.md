@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.32
+
+- **No flash going back in Win Settings**: coming back from a settings page to the main list, the list's background
+  went see-through for a moment while its rows turned in, so Start flashed behind it. It now stays solid.
+- **Drop-down lists close**: an open list now keeps its current choice at the top with an up arrow. Tap that row, tap
+  anywhere outside the list, or press back to fold it up without changing anything.
+
 ## v0.9.31
 
 - **Square game icons**: the games hub shows each game as the launcher's own square tile (your accent or the app's

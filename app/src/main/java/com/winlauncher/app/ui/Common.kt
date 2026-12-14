@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 
 /** A click with no ripple (Metro has none); [label] is read out by TalkBack. */
 fun Modifier.plainClick(label: String? = null, onClick: () -> Unit): Modifier =
@@ -89,6 +91,19 @@ fun <T> ChipRow(options: List<Pair<String, T>>, selected: T, rounded: Boolean, o
 fun <T> ChoiceRow(options: List<Pair<String, T>>, selected: T, rounded: Boolean, onPick: (T) -> Unit) {
     if (options.size > 3) ListPicker(options, selected, rounded, onPick) else ChipRow(options, selected, rounded, onPick)
 }
+
+/**
+ * Taps anywhere on a page, passed to whoever listens (an open drop-down closes on a tap outside itself).
+ * Positions are in window coordinates.
+ */
+class OutsideTaps {
+    private val listeners = ArrayList<(androidx.compose.ui.geometry.Offset) -> Unit>()
+    fun add(l: (androidx.compose.ui.geometry.Offset) -> Unit) { listeners.add(l) }
+    fun remove(l: (androidx.compose.ui.geometry.Offset) -> Unit) { listeners.remove(l) }
+    fun fire(at: androidx.compose.ui.geometry.Offset) { listeners.toList().forEach { it(at) } }
+}
+
+val LocalOutsideTaps = androidx.compose.runtime.staticCompositionLocalOf<OutsideTaps?> { null }
 
 @Composable
 fun SwitchRow(title: String, sub: String, on: Boolean, rounded: Boolean, onChange: (Boolean) -> Unit) {
@@ -305,21 +320,34 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
     val p = LocalPalette.current
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val current = options.firstOrNull { it.second == selected }?.first ?: ""
+    // Open: back, the arrow row at the top, or a tap anywhere outside the list folds it up again
+    val bounds = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
+    val taps = LocalOutsideTaps.current
+    if (open) {
+        androidx.activity.compose.BackHandler { open = false }
+        if (taps != null) androidx.compose.runtime.DisposableEffect(taps) {
+            val listener: (androidx.compose.ui.geometry.Offset) -> Unit = { at -> if (bounds[0]?.contains(at) != true) open = false }
+            taps.add(listener)
+            onDispose { taps.remove(listener) }
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { bounds[0] = it.boundsInWindow() }
             .animateContentSize(androidx.compose.animation.core.tween(220))
             .border(2.dp, if (open) p.accent else p.outline, shapeOf(rounded))
     ) {
-        if (!open) {
-            Row(
-                Modifier.fillMaxWidth().plainClick("$current, tap to change") { open = true }.padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BasicText(current, style = textStyle(16, color = p.fg), modifier = Modifier.weight(1f))
-                BasicText("\u25BE", style = textStyle(16, color = p.fg))
-            }
-        } else {
+        Row(
+            Modifier.fillMaxWidth().plainClick(if (open) "Close the list" else "$current, tap to change") { open = !open }
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicText(current, style = textStyle(16, color = if (open) p.muted else p.fg), modifier = Modifier.weight(1f))
+            BasicText(if (open) "\u25B4" else "\u25BE", style = textStyle(16, color = p.fg))
+        }
+        if (open) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(p.outline))
             options.forEach { (label, value) ->
                 val on = value == selected
                 BasicText(

@@ -835,8 +835,8 @@ private fun BoxScope.LetterScroller(listState: LazyListState, headerIndex: Map<S
 // The swing-in on return to All apps: rows turn in from the left edge one after another, top first, as on
 // Windows Phone 8.1. Every list row goes through these, so each one gets the same hinge.
 private const val LIST_ROW_DP = 56f
-private const val LIST_ROW_STEP_MS = 22f
-private const val LIST_IN_MS = 320f
+private const val LIST_ROW_STEP_MS = 19.8f
+private const val LIST_IN_MS = 288f
 private const val LIST_MAX_ROWS = 16f
 internal const val LIST_IN_TOTAL_MS = LIST_MAX_ROWS * LIST_ROW_STEP_MS + LIST_IN_MS
 

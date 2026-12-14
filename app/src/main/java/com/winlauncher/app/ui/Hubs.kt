@@ -664,7 +664,7 @@ fun ContactCard(person: Person, state: LauncherState, repo: AppRepository, actio
         pivots = listOf("profile", "history"),
         onBack = onClose,
         turnstile = state.animations,
-        enterDelayMs = if (state.peopleOpen) 150 else 0,
+        enterDelayMs = if (state.peopleOpen) 135 else 0,
         actions = listOf(
             BarAction(Glyphs.pin, if (pinned != null) "unpin" else "pin to Start") {
                 if (pinned != null) state.unpinKey(pinned.key) else state.pin(contactKey(person.lookup, name), TileSize.Medium)

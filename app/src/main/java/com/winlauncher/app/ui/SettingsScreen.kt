@@ -154,7 +154,7 @@ fun WinSettingsScreen(
             }
         }
         page?.let { name ->
-            SettingsPage(name, state, repo, live, weather, actions, enterDelayMs = if (direct) 0 else 150, onOpen = { parent = page; page = it }) {
+            SettingsPage(name, state, repo, live, weather, actions, enterDelayMs = if (direct) 0 else 135, onOpen = { parent = page; page = it }) {
                 // A page opened from another (app list > hidden apps) goes back to that one
                 if (parent != null) { page = parent; parent = null; return@SettingsPage }
                 page = null

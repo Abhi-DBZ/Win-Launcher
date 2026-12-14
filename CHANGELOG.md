@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.34
+
+- **Quicker opening and closing**: every turn animation is about 10% faster: Start's tiles swinging away when an
+  app opens and back in when you return, the app list turning in, and the launcher's own pages opening and closing.
+
 ## v0.9.33
 
 - **Quicker way back**: going back or home, pages now turn away about 20% faster, and the page underneath turns

@@ -243,10 +243,12 @@ internal fun lowPower(context: android.content.Context): Boolean = runCatching {
 private const val PHOTO_EVERY_MS = 8000L
 
 // Turnstile timing, in ms
-private const val ROW_STEP = 28f
-private const val COL_STEP = 14f
-private const val OUT_MS = 240f
-private const val IN_MS = 320f
+private const val ROW_STEP = 25f
+private const val COL_STEP = 12.6f
+private const val OUT_MS = 216f
+private const val IN_MS = 288f
+/** The tapped tile goes last, this long after the rest. */
+private const val LAUNCH_GAP = 81f
 
 @Composable
 fun StartScreen(
@@ -291,7 +293,7 @@ fun StartScreen(
     val packed = TileLayout.pack(models.map { it.second.tile.size }, cols)
     val delays = packed.placed.map { it.row * ROW_STEP + it.col * COL_STEP }
     val maxDelay = delays.maxOrNull() ?: 0f
-    val outTotal = maxDelay + 90f + OUT_MS
+    val outTotal = maxDelay + LAUNCH_GAP + OUT_MS
     SideEffect { state.inTotalMs = maxDelay + IN_MS }
 
     // Live tiles flip one at a time, at random, every few seconds. Only while Start is on screen:
@@ -564,7 +566,7 @@ fun StartScreen(
                     val placed = layout.placed[vi]
                     val x = margin + placed.col * step
                     val y = tileY(placed)
-                    val delayMs = if (m.tile.id == state.launchId) maxDelay + 90f else delays[vi]
+                    val delayMs = if (m.tile.id == state.launchId) maxDelay + LAUNCH_GAP else delays[vi]
                     key(m.tile.id) {
                         TileView(
                             m = m,

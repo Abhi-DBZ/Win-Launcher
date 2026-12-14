@@ -209,6 +209,8 @@ fun MetroPage(
     fillPage: ((Int) -> Boolean)? = null,
     covered: Boolean? = null,
     enterDelayMs: Int = 0,
+    /** false: no big section name under the title (a conversation, a "to:" page). */
+    headers: Boolean = true,
     content: @Composable ColumnScope.(page: Int) -> Unit
 ) {
     val p = LocalPalette.current
@@ -299,7 +301,8 @@ fun MetroPage(
             }
             BasicText(app.uppercase(), style = textStyle(13, FontWeight.SemiBold, p.fg).copy(letterSpacing = 1.sp))
         }
-        PivotHeaders(pivots, pager, motion) { i -> scope.launch { pager.animateScrollToPage(i) } }
+        if (headers) PivotHeaders(pivots, pager, motion) { i -> scope.launch { pager.animateScrollToPage(i) } }
+        else Spacer(Modifier.height(6.dp))
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 0) { page ->
             // How far this page is from where the pager rests, in pages (+ = to the right)
             val offset = { page - (pager.currentPage + pager.currentPageOffsetFraction) }

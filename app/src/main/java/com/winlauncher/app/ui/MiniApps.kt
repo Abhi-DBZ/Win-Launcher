@@ -74,6 +74,7 @@ fun InnerAppScreen(app: InnerApp, state: LauncherState, repo: com.winlauncher.ap
         InnerApp.Notes -> NotesApp(state, onClose)
         InnerApp.Calc -> CalculatorApp(state, onClose)
         InnerApp.Phone -> PhoneApp(state, repo, actions, onClose)
+        InnerApp.Messages -> MessagingApp(state, repo, actions, onClose)
     }
 }
 

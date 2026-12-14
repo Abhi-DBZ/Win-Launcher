@@ -322,7 +322,11 @@ fun ContactMenu(person: Person, state: LauncherState, repo: AppRepository, actio
     val items = buildList<Pair<String, () -> Unit>> {
         number?.let { n ->
             add("call" to { actions.callNumber(n); close() })
-            add("message" to { actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(n)))); close() })
+            add("message" to {
+                if (state.isOn(com.winlauncher.app.data.InnerApp.Messages)) state.openMessages(n)
+                else actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(n))))
+                close()
+            })
             whatsApp?.let { wa -> add("whatsapp" to { actions.startIntent(wa); close() }) }
         }
         add("contact card" to { state.personCard = person; close() })

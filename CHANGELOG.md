@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.9.35
+
+- **Messaging app** (off until you turn it on in Win Settings > applications > messaging): your messages app's
+  tile opens your SMS conversations in the Windows Phone style. Sections for all, unread, personal, transactions,
+  OTPs and offers; search; pin a conversation to the top or the person to Start. A conversation shows speech blocks
+  in your accent, tappable links and numbers, and under a held message copy code, copy, forward, details and send
+  again. Reply with SIM 1 or SIM 2, with a characters-left and SMS count; drafts are kept. Your messages app stays
+  the default SMS app: it still receives and notifies, and only it can delete messages or block numbers. The
+  "message" buttons on contact cards and contact tiles open it too.
+- **Win Settings, people and games open like apps**: tapping their tiles now swings Start's tiles away first (the
+  tapped one last) before the page turns in, and closing any of the launcher's own pages swings the tiles back in,
+  the same as the phone, music and the other built-in apps. Opened from All apps, the list turns back in on close.
+- The weather tile, before a place is set, opens Win Settings the same way.
+- **Shorter app menu in All apps**: an app's own shortcuts (new tab, settings...) now fold under one "shortcuts"
+  item. Tap it to show them, each still with open and pin.
+- Fixed: going Home right after coming back from another app could make Start's tiles jump into place instead of
+  swinging in.
+
 ## v0.9.34
 
 - **Quicker opening and closing**: every turn animation is about 10% faster: Start's tiles swinging away when an

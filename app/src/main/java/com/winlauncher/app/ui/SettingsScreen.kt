@@ -138,6 +138,7 @@ fun WinSettingsScreen(
             } else {
                 GroupLabel("built-in apps")
                 MetroItem("phone", if (state.isOn(InnerApp.Phone)) "history, contacts, speed dial, keypad" else "off · tile opens your phone app") { page = "phone" }
+                MetroItem("messaging", if (state.isOn(InnerApp.Messages)) "conversations, OTP codes, SIM choice" else "off · tile opens your messages app") { page = "messaging" }
                 MetroItem("clock", if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") { page = "clock" }
                 MetroItem("music", if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") { page = "music" }
                 MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
@@ -225,6 +226,7 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Save or restore a backup", "backup+updates", "backup restore export import"),
     Triple("About, font, source code, guide", "about", "version licence license guide help font"),
     Triple("Phone: history, contacts, speed dial", "phone", "call dialer contacts keypad"),
+    Triple("Messaging: SMS conversations", "messaging", "sms text message otp code sim inbox"),
     Triple("Clock: alarms, world clocks, timer", "clock", "alarm timer stopwatch world clock"),
     Triple("Music player and album art", "music", "song player album art queue"),
     Triple("Calendar tile and agenda", "calendar", "events agenda calendar"),
@@ -331,6 +333,7 @@ internal fun SettingsPageContent(
             "The calculator tile opens your phone's calculator app."
         )
         "phone" -> PhonePage(state, repo, actions)
+        "messaging" -> MessagingPage(state, actions)
     }
 }
 
@@ -492,6 +495,44 @@ private fun PhonePage(state: LauncherState, repo: AppRepository, actions: Launch
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!canCall) ActionRow("Allow calls", "So a tap calls at once; without it the dialer opens with the number filled in.") {
             actions.requestPermission(Manifest.permission.CALL_PHONE)
+        }
+    }
+}
+
+@Composable
+private fun MessagingPage(state: LauncherState, actions: LauncherActions) {
+    val on = state.isOn(InnerApp.Messages)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    SwitchRow(
+        "Messaging app",
+        if (on) "Your messages app's tile opens your SMS conversations here, sorted into personal, transactions, OTPs and offers, and you can reply from here. Your messages app stays the default: it still shows new messages, and only it can delete messages or block numbers."
+        else "Your messages app's tile opens your messages app.",
+        on, state.rounded
+    ) { state.setOn(InnerApp.Messages, it) }
+    if (on) {
+        @Suppress("UNUSED_VARIABLE") val tick = state.resumeSignal
+        fun has(perm: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val sms = remember { com.winlauncher.app.core.SmsRepository(context.applicationContext) }
+        if (!has(Manifest.permission.READ_SMS)) ActionRow("Allow reading SMS", "Needed to show your conversations.") {
+            sms.allowRestricted()
+            actions.requestPermission(Manifest.permission.READ_SMS)
+        }
+        if (!has(Manifest.permission.SEND_SMS)) ActionRow("Allow sending SMS", "Needed to reply from here.") {
+            sms.allowRestricted()
+            actions.requestPermission(Manifest.permission.SEND_SMS)
+        }
+        if (!has(Manifest.permission.READ_SMS) || !has(Manifest.permission.SEND_SMS)) {
+            Hint("No request shows up? Android keeps SMS access for apps it installed itself: install this version once from the downloaded file (Files app), then tap again.")
+        }
+        if (!has(Manifest.permission.READ_CONTACTS)) ActionRow("Allow contacts", "Shows names and photos instead of numbers.") {
+            actions.requestPermission(Manifest.permission.READ_CONTACTS)
+        }
+        val slots = runCatching {
+            val tm = context.getSystemService(android.telephony.TelephonyManager::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= 30) tm.activeModemCount else tm.phoneCount
+        }.getOrDefault(1)
+        if (slots > 1 && !has(Manifest.permission.READ_PHONE_STATE)) ActionRow("Allow choosing the SIM", "Lets you send from SIM 1 or SIM 2.") {
+            actions.requestPermission(Manifest.permission.READ_PHONE_STATE)
         }
     }
 }

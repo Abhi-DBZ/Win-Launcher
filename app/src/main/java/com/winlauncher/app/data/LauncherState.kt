@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 enum class Phase { Idle, Out, In }
 
 /** The launcher's own small apps behind its tiles. */
-enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc, Phone }
+enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc, Phone, Messages }
 
 /**
  * Everything the screens read. Settings write through to [Prefs] when set;
@@ -143,9 +143,13 @@ class LauncherState(private val prefs: Prefs) {
     var offApps by mutableStateOf(prefs.offApps.mapNotNull { n -> InnerApp.entries.firstOrNull { it.name == n } }.toSet())
         private set
 
-    fun isOn(app: InnerApp) = app !in offApps
+    /** The messaging app starts off (it needs SMS access): its own switch, not in [offApps]. */
+    private val _messagesOn = mutableStateOf(prefs.messagesOn)
+
+    fun isOn(app: InnerApp) = if (app == InnerApp.Messages) _messagesOn.value else app !in offApps
 
     fun setOn(app: InnerApp, on: Boolean) {
+        if (app == InnerApp.Messages) { _messagesOn.value = on; prefs.messagesOn = on; return }
         offApps = if (on) offApps - app else offApps + app
         prefs.offApps = offApps.map { it.name }.toSet()
     }
@@ -360,6 +364,14 @@ class LauncherState(private val prefs: Prefs) {
     var settingsOpen by mutableStateOf(false)
     /** The small app open over Start (its tile swung away to open it). */
     var innerApp by mutableStateOf<InnerApp?>(null)
+    /** A number the messaging app opens at (from a contact card or a contact tile's menu); it clears it. */
+    var messagesTo by mutableStateOf<String?>(null)
+
+    /** Opens the launcher's messaging app at the conversation with [number]. */
+    fun openMessages(number: String) {
+        messagesTo = number
+        innerApp = InnerApp.Messages
+    }
     /** The action center (quick settings and notifications), pulled down over Start. */
     var actionCenterOpen by mutableStateOf(false)
     /** Win Settings page to open straight away (e.g. "weather" from the weather app), or null. */
@@ -408,6 +420,10 @@ class LauncherState(private val prefs: Prefs) {
     var enterDone = false
     /** Length of the swing-in, worked out by Start from the current layout. */
     var inTotalMs = 400f
+    /** Length of the swing-away when a tile opens something, worked out by Start from the current layout. */
+    var outTotalMs = 400f
+    /** Bumped by each swing-in, so an older one that was cut short does not settle the newer one's tiles. */
+    var swingGen = 0
     var isDefaultHome by mutableStateOf(true)
     var notificationAccess by mutableStateOf(false)
 

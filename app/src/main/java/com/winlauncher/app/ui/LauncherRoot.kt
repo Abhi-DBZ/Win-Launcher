@@ -115,10 +115,42 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     val lastEditKey = remember { mutableStateOf<String?>(null) }
     val lastPick = remember { mutableStateOf<String?>(null) }
 
-    /** Closes the small app; the tiles swing back in. */
+    /** Closes the small app; the tiles swing back in (see the effect on [anyPage] below). */
     fun closeInner() {
         state.innerApp = null
-        scope.launch { swingIn(state) }
+    }
+
+    /**
+     * Opens one of the launcher's own pages from Start as an app opens: the tiles swing away first (the tapped one
+     * last), then the page turns in. From All apps, or with animations off, it just opens.
+     */
+    fun openOverStart(tileId: Long?, open: () -> Unit) {
+        if (!state.animations || pager.currentPage != 0 || state.phase != Phase.Idle) { open(); return }
+        scope.launch {
+            try {
+                state.launchId = tileId
+                state.phase = Phase.Out
+                state.turnstile.snapTo(0f)
+                state.turnstile.animateTo(state.outTotalMs, tween(state.outTotalMs.toInt(), easing = LinearEasing))
+            } finally {
+                open()
+            }
+        }
+    }
+
+    // The last of the launcher's own pages closed (back, Home, or its own close): Start's tiles swing back in, or the
+    // All apps list if that is where it was opened, just as when coming back from another app
+    val anyPage = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.personCard != null
+    val hadPage = remember { booleanArrayOf(false) }
+    // Set while Home closes the pages: Home always lands on Start, so Start swings in even from All apps
+    val homeClosing = remember { booleanArrayOf(false) }
+    LaunchedEffect(anyPage) {
+        if (anyPage) { hadPage[0] = true; return@LaunchedEffect }
+        if (!hadPage[0]) return@LaunchedEffect
+        hadPage[0] = false
+        state.swingList = !homeClosing[0] && pager.currentPage == 1 && state.phase == Phase.Idle
+        homeClosing[0] = false
+        swingIn(state)
     }
 
     // Registered first, so the screens' own back handlers (jump grid, settings pages) win
@@ -162,6 +194,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.actionCenterOpen = false
         // The launcher's own apps (small apps, hubs, contact card, Win Settings) turn away as with back, then close
         val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.personCard != null
+        if (pagesOpen) homeClosing[0] = true
         try {
             if (pagesOpen && state.animations) {
                 androidx.compose.animation.core.animate(0f, 1f, animationSpec = tween(PAGE_OUT_MS, easing = LinearEasing)) { v, _ -> state.homeExit = v }
@@ -206,6 +239,14 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     }
 
     fun launchTile(m: TileModel, outTotal: Float) {
+        // Win Settings, people and games open as the launcher's own pages: the tiles swing away first
+        if (m.tile.key == com.winlauncher.app.data.SETTINGS_TILE || m.tile.key == com.winlauncher.app.data.PEOPLE_TILE ||
+            m.tile.key == com.winlauncher.app.data.GAMES_TILE ||
+            (m.tile.key == com.winlauncher.app.data.WEATHER_TILE && !weather.hasPlace)
+        ) {
+            openOverStart(m.tile.id) { actions.tapInPlace(m) }
+            return
+        }
         if (actions.tapInPlace(m)) return
         // The launcher's own apps: the tiles swing away and stay away while the app is open
         actions.innerAppFor(m)?.let { app ->
@@ -400,6 +441,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
  * would leave it ignoring touches.
  */
 private suspend fun swingIn(state: LauncherState) {
+    val gen = ++state.swingGen
     try {
         if (state.animations) {
             state.phase = Phase.In
@@ -408,7 +450,8 @@ private suspend fun swingIn(state: LauncherState) {
             state.turnstile.animateTo(total, tween(total.toInt(), easing = LinearEasing))
         }
     } finally {
-        settle(state)
+        // A newer swing-in took over (it cut this one short): leave the tiles to it
+        if (state.swingGen == gen) settle(state)
     }
 }
 

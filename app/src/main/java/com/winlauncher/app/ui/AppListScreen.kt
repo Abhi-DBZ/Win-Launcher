@@ -612,11 +612,16 @@ private fun AppRow(
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
                 MenuItem(if (state.isOnStart(app.key)) "unpin from Start" else "pin to Start", onPin)
-                // The app's own shortcuts: tap one to open it, or pin it to Start as its own tile
+                // The app's own shortcuts, folded under one item so the menu stays short: tap one to open it, or pin
+                // it to Start as its own tile
                 val shortcuts by produceState(emptyList<AppShortcut>(), app.key) { value = repo.shortcuts(app) }
                 if (shortcuts.isNotEmpty()) {
-                    Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
-                        shortcuts.forEach { sc -> ShortcutRow(sc, repo, state, onOpen = { onShortcut(sc) }, onPin = { onPinShortcut(sc) }) }
+                    var shortcutsOpen by remember { mutableStateOf(false) }
+                    MenuItem(if (shortcutsOpen) "shortcuts:" else "shortcuts") { shortcutsOpen = !shortcutsOpen }
+                    AnimatedVisibility(shortcutsOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                        Column(Modifier.padding(start = 20.dp, bottom = 4.dp)) {
+                            shortcuts.forEach { sc -> ShortcutRow(sc, repo, state, onOpen = { onShortcut(sc) }, onPin = { onPinShortcut(sc) }) }
+                        }
                     }
                 }
                 // Put the app in a folder on Start (or take it out): the folders open under this item

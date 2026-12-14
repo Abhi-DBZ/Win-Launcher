@@ -344,7 +344,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
 
 /** A contact's photo in a square (the list thumbnail, or the full photo when [big]), or their initials on the accent. */
 @Composable
-private fun PersonThumb(lookup: String, name: String, size: Dp, state: LauncherState, repo: AppRepository, big: Boolean = false) {
+internal fun PersonThumb(lookup: String, name: String, size: Dp, state: LauncherState, repo: AppRepository, big: Boolean = false) {
     val p = LocalPalette.current
     val photo by produceState<ImageBitmap?>(null, lookup, state.resumeSignal) { value = repo.contactPhoto(lookup, small = !big) }
     Box(Modifier.size(size).clip(shapeOf(state.rounded)).background(p.accent), contentAlignment = Alignment.Center) {
@@ -357,7 +357,7 @@ private fun PersonThumb(lookup: String, name: String, size: Dp, state: LauncherS
     }
 }
 
-private fun initialsOf(name: String): String =
+internal fun initialsOf(name: String): String =
     name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" }
 
 private fun letterOfName(name: String): String {
@@ -716,7 +716,8 @@ private fun ColumnScope.Profile(
         }
         d.numbers.forEach { (label, number) ->
             MetroItem("text ${label.lowercase(Locale.getDefault())}", number) {
-                actions.startIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))
+                if (state.isOn(com.winlauncher.app.data.InnerApp.Messages)) state.openMessages(number)
+                else actions.startIntent(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))))
             }
         }
         whatsApp?.let { wa -> MetroItem("whatsapp", "chat with ${name.substringBefore(' ')}") { actions.startIntent(wa) } }

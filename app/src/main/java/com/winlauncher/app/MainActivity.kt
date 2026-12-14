@@ -550,6 +550,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         m.tile.key == com.winlauncher.app.data.CALC_TILE && state.isOn(InnerApp.Calc) -> InnerApp.Calc
         state.calendarAgenda && m.app != null && m.app.packageName == repo.calendarPackage -> InnerApp.Calendar
         state.isOn(InnerApp.Phone) && m.app != null && m.app.isMainUser && m.app.packageName == repo.dialerPackage -> InnerApp.Phone
+        state.isOn(InnerApp.Messages) && m.app != null && m.app.isMainUser &&
+            m.app.packageName == runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull() -> InnerApp.Messages
         else -> null
     }
 

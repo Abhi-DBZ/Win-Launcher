@@ -167,6 +167,11 @@ class Prefs(context: Context) {
     var portraitOnly: Boolean
         get() = sp.getBoolean("portrait_only", true)
         set(v) = sp.edit().putBoolean("portrait_only", v).apply()
+
+    /** The launcher's messaging app opens from the messages app's tile (off until turned on: it needs SMS access). */
+    var messagesOn: Boolean
+        get() = sp.getBoolean("messages_on", false)
+        set(v) = sp.edit().putBoolean("messages_on", v).apply()
     var brightnessSlider: Boolean
         get() = sp.getBoolean("brightness_slider", true)
         set(v) = sp.edit().putBoolean("brightness_slider", v).apply()

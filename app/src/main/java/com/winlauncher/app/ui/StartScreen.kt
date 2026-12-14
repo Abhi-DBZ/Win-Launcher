@@ -294,7 +294,7 @@ fun StartScreen(
     val delays = packed.placed.map { it.row * ROW_STEP + it.col * COL_STEP }
     val maxDelay = delays.maxOrNull() ?: 0f
     val outTotal = maxDelay + LAUNCH_GAP + OUT_MS
-    SideEffect { state.inTotalMs = maxDelay + IN_MS }
+    SideEffect { state.inTotalMs = maxDelay + IN_MS; state.outTotalMs = outTotal }
 
     // Live tiles flip one at a time, at random, every few seconds. Only while Start is on screen:
     // each flip draws frames for most of a second, so the loop stops (no timer, no frames) otherwise.

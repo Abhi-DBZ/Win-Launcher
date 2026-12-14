@@ -83,6 +83,7 @@ inside Win Launcher, in the Windows Phone style: swipe between pivots, with roun
 | App | Pivots |
 |---|---|
 | Phone | history, speed dial, contacts (A to Z with search); keypad and search |
+| Messaging (off until turned on) | all, unread, personal, transactions, OTPs, offers; a conversation in speech blocks, "copy code", SIM 1 / SIM 2 |
 | Clock | alarms, world, timer (rings even with Win Launcher closed), stopwatch |
 | Music * | now playing (art, seek bar with time left, up next), queue |
 | Calendar | agenda (next 30 days), month |
@@ -153,6 +154,8 @@ Every release is signed with the same key, so new versions install over the old 
 | Contacts (optional, asked when you add someone to the people tile or open the phone app's contacts) | The photos of the people you picked, and the phone app's contacts page. Read on the phone only. |
 | Phone calls (optional, asked the first time you call from a tile or the phone app) | A tap on call calls at once. Without it the dialer opens with the number filled in. |
 | Call history (optional, asked when you open the phone app's history) | The list of recent calls in the phone app. Read only while that page is open. |
+| SMS, read and send (optional, asked when you turn on the messaging app) | Showing your conversations and sending replies. Your messages app stays the default, so it keeps receiving and notifying; Win Launcher cannot delete messages. Read only while the messaging app is open. |
+| Phone state (optional, phones with two SIMs) | Listing the SIMs, so a message can go from SIM 1 or SIM 2. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 
 Win Launcher collects nothing and has no analytics. The only thing that ever leaves the phone is the place for

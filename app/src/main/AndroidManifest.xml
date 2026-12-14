@@ -43,6 +43,10 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <!-- Phone app: the recent calls list; asked only when that page is opened -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- Messaging app (off until turned on): read the conversations, send replies, and pick SIM 1 / SIM 2 -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>

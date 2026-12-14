@@ -211,6 +211,8 @@ fun MetroPage(
     enterDelayMs: Int = 0,
     /** false: no big section name under the title (a conversation, a "to:" page). */
     headers: Boolean = true,
+    /** A picture behind the title and headers (the photos hub); it gets where the pages are, to move slower than them. */
+    backdrop: (@Composable (pos: () -> Float) -> Unit)? = null,
     content: @Composable ColumnScope.(page: Int) -> Unit
 ) {
     val p = LocalPalette.current
@@ -284,10 +286,16 @@ fun MetroPage(
                 }
             }
     ) {
+    if (backdrop != null) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(p.bg, alpha = motion.bgAlpha()) })
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = motion.bgAlpha() }) {
+            backdrop { pager.currentPage + pager.currentPageOffsetFraction }
+        }
+    }
     Column(
         Modifier
             .fillMaxSize()
-            .drawBehind { drawRect(p.bg, alpha = motion.bgAlpha()) }
+            .drawBehind { if (backdrop == null) drawRect(p.bg, alpha = motion.bgAlpha()) }
             // Taps on empty parts of the page must not reach Start underneath
             .pointerInput(Unit) { detectTapGestures { } }
     ) {

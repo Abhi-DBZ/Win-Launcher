@@ -495,7 +495,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
         WEATHER_TILE -> if (!weather.hasPlace) { state.settingsPage = "weather"; state.settingsOpen = true; true } else false
         STEPS_TILE -> if (!live.hasStepPermission()) { requestPermission(Manifest.permission.ACTIVITY_RECOGNITION); true } else false
         SETTINGS_TILE -> { state.settingsOpen = true; true }
-        PHOTOS_TILE -> if (state.tilePhotos.isEmpty()) { pickTilePhotos(); true } else false
+        PHOTOS_TILE -> when {
+            state.photosApp == com.winlauncher.app.data.PHOTOS_BUILTIN -> { state.photosOpen = true; true }
+            state.tilePhotos.isEmpty() -> { pickTilePhotos(); true }
+            else -> false
+        }
         PEOPLE_TILE -> { state.peopleOpen = true; true }
         com.winlauncher.app.data.GAMES_TILE -> { state.gamesOpen = true; true }
         // A contact tile opens its call / message menu; a folder opens (or closes) in place, under its row;
@@ -525,7 +529,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             // The Battery page of Settings; battery saver settings, then Settings itself, if a phone lacks it
             STORAGE_TILE -> repo.openIntent(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
             // The gallery picked in Win Settings > photos, else the phone's own
-            PHOTOS_TILE -> state.photosApp.takeIf { it.isNotEmpty() }
+            PHOTOS_TILE -> state.photosApp.takeIf { it.isNotEmpty() && it != com.winlauncher.app.data.PHOTOS_BUILTIN }
                 ?.let { pkg -> repo.apps.value.firstOrNull { it.packageName == pkg && it.isMainUser } }
                 ?.let { app -> runCatching { repo.launch(app, repo.launchOptions()); true }.getOrDefault(false) }
                 ?: repo.openIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
@@ -551,7 +555,15 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.calendarAgenda && m.app != null && m.app.packageName == repo.calendarPackage -> InnerApp.Calendar
         state.isOn(InnerApp.Phone) && m.app != null && m.app.isMainUser && m.app.packageName == repo.dialerPackage -> InnerApp.Phone
         state.isOn(InnerApp.Messages) && m.app != null && m.app.isMainUser &&
-            m.app.packageName == runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull() -> InnerApp.Messages
+            m.app.packageName == runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull() -> {
+            // The tile shows a new message: open that conversation, not the list
+            val pkg = m.app.packageName
+            val note = com.winlauncher.app.service.NotificationHub.latest.value[pkg]
+            if ((com.winlauncher.app.service.NotificationHub.counts.value[pkg] ?: 0) > 0 && note != null && note.title.isNotBlank()) {
+                state.messagesTo = note.title
+            }
+            InnerApp.Messages
+        }
         else -> null
     }
 
@@ -607,6 +619,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun mediaPrevious() = live.skip(next = false)
 
     override fun openNotification(item: NotifItem) {
+        // A message from the phone's messages app, with the launcher's messaging app on: open that conversation here
+        if (state.isOn(InnerApp.Messages) && checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
+            item.packageName == runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()
+        ) {
+            state.actionCenterOpen = false
+            state.openMessages(item.title.ifBlank { item.text })
+            return
+        }
         val sent = item.intent?.let { pi ->
             runCatching {
                 // Android 14+: the launcher is in front, so it may let the notification's app start
@@ -776,6 +796,21 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun requestPermissions(permissions: List<String>) {
         if (permissions.isNotEmpty()) runCatching { permissionsAsk.launch(permissions.toTypedArray()) }
+    }
+
+    private var deleteDone: ((Boolean) -> Unit)? = null
+    private val deleteAsk = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        deleteDone?.invoke(result.resultCode == RESULT_OK)
+        deleteDone = null
+    }
+
+    override fun deleteMedia(uri: Uri, onDone: (Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) { onDone(false); return }
+        runCatching {
+            val ask = android.provider.MediaStore.createDeleteRequest(contentResolver, listOf(uri))
+            deleteDone = onDone
+            deleteAsk.launch(androidx.activity.result.IntentSenderRequest.Builder(ask.intentSender).build())
+        }.onFailure { deleteDone = null; onDone(false) }
     }
 
     override fun pickPhoto() {

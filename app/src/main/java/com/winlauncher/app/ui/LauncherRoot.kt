@@ -98,6 +98,8 @@ interface LauncherActions {
     fun mediaPrevious()
     /** Opens what a notification leads to (or its app), from the notifications page. */
     fun openNotification(item: com.winlauncher.app.service.NotifItem)
+    /** Asks Android to delete a photo or video (it shows its own confirmation); [onDone] says if it went. */
+    fun deleteMedia(uri: android.net.Uri, onDone: (Boolean) -> Unit)
     val updater: Updater
     val version: String
 }
@@ -140,7 +142,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
 
     // The last of the launcher's own pages closed (back, Home, or its own close): Start's tiles swing back in, or the
     // All apps list if that is where it was opened, just as when coming back from another app
-    val anyPage = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.personCard != null
+    val anyPage = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.personCard != null
     val hadPage = remember { booleanArrayOf(false) }
     // Set while Home closes the pages: Home always lands on Start, so Start swings in even from All apps
     val homeClosing = remember { booleanArrayOf(false) }
@@ -162,6 +164,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             state.openFolder != null -> state.openFolder = null
             state.personCard != null -> state.personCard = null
             state.gamesOpen -> state.gamesOpen = false
+            state.photosOpen -> state.photosOpen = false
             state.peopleOpen -> state.peopleOpen = false
             state.settingsOpen -> state.settingsOpen = false
             state.innerApp != null -> closeInner()
@@ -193,7 +196,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.pickFolder = null
         state.actionCenterOpen = false
         // The launcher's own apps (small apps, hubs, contact card, Win Settings) turn away as with back, then close
-        val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.personCard != null
+        val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.personCard != null
         if (pagesOpen) homeClosing[0] = true
         try {
             if (pagesOpen && state.animations) {
@@ -203,6 +206,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             state.settingsOpen = false
             state.peopleOpen = false
             state.gamesOpen = false
+            state.photosOpen = false
             state.personCard = null
             if (state.innerApp != null) closeInner()
             state.homeExit = 0f
@@ -242,6 +246,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         // Win Settings, people and games open as the launcher's own pages: the tiles swing away first
         if (m.tile.key == com.winlauncher.app.data.SETTINGS_TILE || m.tile.key == com.winlauncher.app.data.PEOPLE_TILE ||
             m.tile.key == com.winlauncher.app.data.GAMES_TILE ||
+            (m.tile.key == com.winlauncher.app.data.PHOTOS_TILE && state.photosApp == com.winlauncher.app.data.PHOTOS_BUILTIN) ||
             (m.tile.key == com.winlauncher.app.data.WEATHER_TILE && !weather.hasPlace)
         ) {
             openOverStart(m.tile.id) { actions.tapInPlace(m) }
@@ -309,7 +314,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 HorizontalPager(
                     state = pager,
                     userScrollEnabled = state.editingId == null && state.phase == Phase.Idle && state.pickFolder == null && !state.peopleOpen &&
-                        !state.gamesOpen && state.personCard == null,
+                        !state.gamesOpen && !state.photosOpen && state.personCard == null,
                     beyondViewportPageCount = 1,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
@@ -320,7 +325,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             active = state.visible && state.onboarded && pager.currentPage == 0 &&
                                 !state.settingsOpen && state.editKey == null &&
                                 state.pickFolder == null && !state.peopleOpen && state.innerApp == null && !state.actionCenterOpen &&
-                                !state.gamesOpen && state.personCard == null,
+                                !state.gamesOpen && !state.photosOpen && state.personCard == null,
                             repo = repo,
                             live = live,
                             weather = weather,
@@ -365,6 +370,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 // The people hub (people tile) and the games hub (All apps, games tile): they turnstile in and out themselves
                 if (state.peopleOpen) PeopleHub(state, repo, actions) { state.peopleOpen = false }
                 if (state.gamesOpen) GamesScreen(state, repo, apps, actions) { state.gamesOpen = false }
+                if (state.photosOpen) PhotosHub(state, actions) { state.photosOpen = false }
                 // A contact card, over the hub or Start
                 state.personCard?.let { person -> key(person.lookup) { ContactCard(person, state, repo, actions) { state.personCard = null } } }
                 // Weather, battery, steps, calendar: the launcher's own small apps (they swing in themselves)

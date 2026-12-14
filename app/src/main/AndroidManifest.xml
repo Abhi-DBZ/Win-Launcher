@@ -44,6 +44,17 @@
     <!-- Phone app: the recent calls list; asked only when that page is opened -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- Messaging app (off until turned on): read the conversations, send replies, and pick SIM 1 / SIM 2 -->
+    <!-- Optional: the launcher's own photos hub shows the phone's photos and videos -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <!-- Optional: Win Launcher's storage page splits the space by kind (apps, photos, audio...) -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -69,6 +80,7 @@
     </queries>
 
     <application
+        android:name=".WinApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

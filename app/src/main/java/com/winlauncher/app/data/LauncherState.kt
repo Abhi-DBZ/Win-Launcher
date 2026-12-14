@@ -74,6 +74,11 @@ class LauncherState(private val prefs: Prefs) {
     var idleTiles: Boolean
         get() = _idleTiles.value
         set(v) { _idleTiles.value = v; prefs.idleTiles = v }
+    private val _photosBackdrop = mutableStateOf(prefs.photosBackdrop)
+    var photosBackdrop: Boolean
+        get() = _photosBackdrop.value
+        set(v) { _photosBackdrop.value = v; prefs.photosBackdrop = v }
+
     private val _photoMotion = mutableStateOf(prefs.photoMotion)
     var photoMotion: Boolean
         get() = _photoMotion.value
@@ -389,6 +394,8 @@ class LauncherState(private val prefs: Prefs) {
     var homeExit by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** The games hub (from All apps or the games tile). */
     var gamesOpen by mutableStateOf(false)
+    /** The launcher's own photos hub (the photos tile, when Win Settings > photos says so). */
+    var photosOpen by mutableStateOf(false)
     /** The person whose contact card is open (from the people hub or a contact tile). */
     var personCard by mutableStateOf<Person?>(null)
     var phase by mutableStateOf(Phase.Idle)

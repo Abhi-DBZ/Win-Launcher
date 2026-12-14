@@ -155,6 +155,8 @@ Every release is signed with the same key, so new versions install over the old 
 | Phone calls (optional, asked the first time you call from a tile or the phone app) | A tap on call calls at once. Without it the dialer opens with the number filled in. |
 | Call history (optional, asked when you open the phone app's history) | The list of recent calls in the phone app. Read only while that page is open. |
 | SMS, read and send (optional, asked when you turn on the messaging app) | Showing your conversations and sending replies. Your messages app stays the default, so it keeps receiving and notifying; Win Launcher cannot delete messages. Read only while the messaging app is open. |
+| Photos and videos (optional, asked when you open the built-in photos app) | Showing your photos and videos in the photos hub. Read on the phone only; delete always goes through Android's own confirmation. |
+| Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system. |
 | Phone state (optional, phones with two SIMs) | Listing the SIMs, so a message can go from SIM 1 or SIM 2. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, asked when you turn on double-tap to lock) | Turning the screen off. After such a lock Android asks for your PIN once instead of your fingerprint. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 

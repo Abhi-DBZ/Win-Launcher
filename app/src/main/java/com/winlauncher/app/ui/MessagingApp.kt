@@ -112,12 +112,22 @@ fun MessagingApp(state: LauncherState, repo: AppRepository, actions: LauncherAct
     var composing by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<Long?>(null) }
-    // Asked for from a contact (their card, a contact tile's menu): straight to that conversation
-    LaunchedEffect(state.messagesTo) {
+    // Asked for from a contact (their card, a contact tile's menu) or a messages notification: straight to that
+    // conversation. A notification gives a name or a number; a name is found among the conversations once loaded.
+    LaunchedEffect(state.messagesTo, threads) {
         val to = state.messagesTo ?: return@LaunchedEffect
-        state.messagesTo = null
-        val who = byNumber[SmsRepository.numberKey(to)]
-        open = Convo(to, who?.name, who?.lookup)
+        val key = SmsRepository.numberKey(to)
+        val byName = threads?.firstOrNull { it.title.equals(to.trim(), ignoreCase = true) || SmsRepository.numberKey(it.address) == key }
+        when {
+            byName != null -> { state.messagesTo = null; open = Convo(byName.address, byName.name, byName.lookup) }
+            SmsRepository.canReply(to) -> {
+                state.messagesTo = null
+                val who = byNumber[key]
+                open = Convo(to, who?.name, who?.lookup)
+            }
+            // Not found (yet): wait for the conversations; once they are in, give up and show the list
+            threads != null -> state.messagesTo = null
+        }
     }
     val canRead = sms.canRead()
 
@@ -601,7 +611,7 @@ private fun ComposeBox(text: String, sim: Sim?, canSwitch: Boolean, rounded: Boo
             modifier = Modifier.fillMaxWidth(),
             decorationBox = { inner ->
                 Box(
-                    Modifier.fillMaxWidth().heightIn(min = 46.dp).background(Color.White, shapeOf(rounded, 4)).padding(horizontal = 10.dp, vertical = 11.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 46.dp).inputBox(rounded, p.dark).padding(horizontal = 10.dp, vertical = 11.dp)
                 ) {
                     if (text.isEmpty()) BasicText("type a message", style = textStyle(17, color = Color(0xFF777777)))
                     inner()
@@ -649,7 +659,7 @@ private fun NewMessagePage(state: LauncherState, people: List<PhoneContact>, onB
                     cursorBrush = SolidColor(p.accent),
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     decorationBox = { inner ->
-                        Box(Modifier.fillMaxWidth().height(44.dp).background(Color.White, shapeOf(state.rounded, 4)).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.fillMaxWidth().height(44.dp).inputBox(state.rounded, p.dark).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                             if (to.isEmpty()) BasicText("name or number", style = textStyle(17, color = Color(0xFF777777)))
                             inner()
                         }

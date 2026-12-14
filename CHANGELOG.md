@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.9.36
+
+- **Photos app, built in**: the photos tile now opens Win Launcher's own photos hub, in the Windows Phone 8.1
+  style. **collection** shows every photo and video by day (today, yesterday, the weekday, then by month), each day
+  starting with one big picture; **albums** shows the phone's folders with a second picture peeking out behind
+  each cover; **favorites** shows the photos you hearted as a mosaic. A photo grows out of its square to full
+  screen; swipe for the next, pinch or double-tap to zoom, tap to show the bar: share, favorite (the heart pops),
+  edit (in your editor) and delete (Android asks first). Videos play in your video player. A favourite sits dimmed
+  behind the headers and moves slower than the page as you swipe (switch it off in Win Settings > photos). Prefer
+  your own gallery? Win Settings > photos > "Photos tile opens" lists the built-in one first, then the phone's
+  choice and every gallery app.
+- **Calendar**: the next event sits on a tile at the top of the agenda with a countdown ("in 25 min", or "ends in
+  10 min" while it is on); each day shows its date big on the left beside its events; the month marks busy days
+  with a small dot instead of a filled square, and slides sideways when you change month.
+- **Storage split by kind**: the storage page shows apps, photos and videos, music and audio, other files and
+  system as a coloured bar that grows in, with a row for each. Needs usage access (Win Settings > permissions, or
+  the link on the storage page); without it the page shows the single bar as before.
+- **Action center opens with motion**: the quick-tile rows flip down one after another and the notifications slide
+  in after them.
+- **Permissions page**: photos and videos and usage access added, so every permission is still in one place.
+
+- **Messages open here**: with the messaging app on, tapping an SMS in the action center, or the messages tile while
+  it shows a new message, opens that conversation in Win Launcher instead of the messages app.
+- **Copy code from the notification**: a notification with a one-time code (bank, sign-in) gets "copy code 482913"
+  in the action center.
+- **Crash log**: if Win Launcher ever stops, Win Settings > about shows "copy crash log" to paste to whoever helps.
+  Kept on the phone only (last 3 crashes); nothing is sent by itself.
+- **Light theme**: the typing boxes in messaging and the action center's reply box got a frame, so they no longer
+  vanish into a white page.
+- **Permissions page has everything**: Win Settings > permissions now also lists Read SMS, Send SMS and (on two-SIM
+  phones) Phone state for the messaging app, so every permission can be given from one place, or all at once with
+  "allow all".
+
 ## v0.9.35
 
 - **Messaging app** (off until you turn it on in Win Settings > applications > messaging): your messages app's

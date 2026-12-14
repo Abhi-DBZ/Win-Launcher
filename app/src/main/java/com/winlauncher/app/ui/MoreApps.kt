@@ -348,6 +348,11 @@ fun StorageApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, o
     LaunchedEffect(Unit) { live.refresh() }
     val st = live.storage
     val mem = remember(state.resumeSignal, st) { live.memory() }
+    val context = LocalContext.current
+    // Split by kind (apps, photos, audio...) when usage access is on; read again after coming back from Settings
+    val split by produceState<com.winlauncher.app.core.StorageSplit?>(null, state.resumeSignal) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.winlauncher.app.core.StorageBreakdown.read(context) }
+    }
     fun open(vararg intents: Intent) { intents.firstOrNull { actions.startIntent(it) } }
     MetroPage(
         app = "storage",
@@ -367,12 +372,16 @@ fun StorageApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, o
                 Spacer(Modifier.width(8.dp))
                 BasicText("free", style = textStyle(22, FontWeight.Light, LocalPalette.current.muted), modifier = Modifier.padding(bottom = 12.dp))
             }
-            MetroBar(used.toFloat() / st.totalBytes, 14.dp, if (st.freeBytes * 10 < st.totalBytes) Color(0xFFE51400) else LocalPalette.current.accent)
-            Muted("${gbText(used)} used of ${gbText(st.totalBytes)}")
-            StatSquares(
-                listOf("Used" to gbText(used), "Free" to gbText(st.freeBytes), "Total" to gbText(st.totalBytes), "Full" to "${(used * 100 / st.totalBytes)}%"),
-                state.rounded
-            )
+            val sp = split
+            if (sp != null && sp.total > 0) {
+                StorageKinds(sp, state.rounded, state.animations)
+            } else {
+                MetroBar(used.toFloat() / st.totalBytes, 14.dp, if (st.freeBytes * 10 < st.totalBytes) Color(0xFFE51400) else LocalPalette.current.accent)
+                Muted("${gbText(used)} used of ${gbText(st.totalBytes)}")
+                ActionRow("See what uses the space", "Allow usage access to split this into apps, photos and videos, audio, other files and system. Nothing leaves your phone.") {
+                    open(*com.winlauncher.app.core.StorageBreakdown.accessIntents(context).toTypedArray())
+                }
+            }
             GroupLabel("make room")
             ActionRow("Free up space", "Android's clean-up: old downloads, photos already backed up, apps you don't use.") {
                 open(Intent(StorageManager.ACTION_MANAGE_STORAGE), Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
@@ -400,6 +409,51 @@ fun StorageApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, o
             Muted("${gbText(used)} in use of ${gbText(total)}")
             StatSquares(listOf("In use" to gbText(used), "Free" to gbText(total - used)), state.rounded)
             Hint("Android frees memory by itself when an app needs it, so a full bar is normal. Closing apps does not make the phone faster.")
+        }
+    }
+}
+
+/** The kinds of things on the phone: a bar in colours that grow in one after another, and a row for each kind. */
+@Composable
+private fun StorageKinds(sp: com.winlauncher.app.core.StorageSplit, rounded: Boolean, animate: Boolean) {
+    val p = LocalPalette.current
+    val kinds = listOf(
+        Triple("Apps", sp.apps, p.accent),
+        Triple("Photos and videos", sp.media, Color(0xFFF0A30A)),
+        Triple("Music and audio", sp.audio, Color(0xFFAA00FF)),
+        Triple("Other files", sp.other, Color(0xFF00ABA9)),
+        Triple("System", sp.system, p.fg.copy(alpha = 0.45f))
+    )
+    val grow = remember { androidx.compose.animation.core.Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) { if (animate) grow.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
+    val total = sp.total.coerceAtLeast(1L).toFloat()
+    Row(Modifier.fillMaxWidth().height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        kinds.forEachIndexed { i, (_, bytes, color) ->
+            val f = bytes / total
+            if (f > 0.002f) Box(
+                Modifier
+                    .weight(f)
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // Each part grows from its left edge a little after the one before
+                        val t = ((grow.value * 1.6f - i * 0.15f) / 1f).coerceIn(0f, 1f)
+                        scaleX = t
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    }
+                    .background(color)
+            )
+        }
+        val free = sp.free / total
+        if (free > 0.002f) Box(Modifier.weight(free).fillMaxSize().background(p.fg.copy(alpha = 0.12f)))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        (kinds + Triple("Free", sp.free, p.fg.copy(alpha = 0.12f))).forEach { (name, bytes, color) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(14.dp).background(color, shapeOf(rounded, 3)))
+                Spacer(Modifier.width(12.dp))
+                BasicText(name, style = textStyle(18, FontWeight.Light, p.fg), modifier = Modifier.weight(1f))
+                BasicText(gbText(bytes), style = textStyle(16, color = p.muted))
+            }
         }
     }
 }
@@ -570,6 +624,16 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     }
     var torchFailed by remember { mutableStateOf(false) }
     var allQuick by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Opening: the quick-tile rows flip down one after another, then the notifications slide in (Animations on)
+    val enter = remember { androidx.compose.animation.core.Animatable(if (state.animations) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (state.animations) enter.animateTo(1f, androidx.compose.animation.core.tween(AC_ENTER_MS, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    /** 0..1 for a part that starts [delayMs] into the opening and takes [durMs], eased out. */
+    fun part(delayMs: Int, durMs: Int): Float {
+        val t = ((enter.value * AC_ENTER_MS - delayMs) / durMs).coerceIn(0f, 1f)
+        return 1f - (1f - t) * (1f - t) * (1f - t)
+    }
     // Coming back from one of Android's panels (a resume) reads the states again
     val tick = state.resumeSignal + quick.changes
     val wifi = remember(tick) { quick.wifiOn() }
@@ -703,7 +767,15 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             val order = QuickControls.order(state.quickOrder)
             val tiles = squares.sortedBy { q -> order.indexOf(q.id) }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                tiles.take(QuickControls.SHOWN).chunked(4).forEach { QuickRow(it, state.rounded) }
+                tiles.take(QuickControls.SHOWN).chunked(4).forEachIndexed { r, row ->
+                    Box(Modifier.graphicsLayer {
+                        val t = part(100 + r * 90, 320)
+                        rotationX = -90f * (1f - t)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                        alpha = t
+                        cameraDistance = 12f * density
+                    }) { QuickRow(row, state.rounded) }
+                }
                 Unfold(allQuick, 4.dp) { tiles.drop(QuickControls.SHOWN).chunked(4).forEach { QuickRow(it, state.rounded) } }
             }
             if (state.brightnessSlider) BrightnessSlider(
@@ -733,9 +805,16 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                         MetroButton("allow", state.rounded) { actions.openNotificationAccess() }
                     }
                     items.isEmpty() -> BasicText("No new notifications", style = textStyle(16, color = p.muted))
-                    else -> items.groupBy { it.packageName }.forEach { (pkg, list) ->
+                    else -> items.groupBy { it.packageName }.toList().forEachIndexed { g, (pkg, list) ->
                         // The app's icon and name in bold, then its notifications, as on Windows Phone
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            Modifier.graphicsLayer {
+                                val t = part(260 + g.coerceAtMost(6) * 70, 340)
+                                translationX = 48.dp.toPx() * (1f - t)
+                                alpha = t
+                            },
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 byPkg[pkg]?.let { AppIcon(it, state, repo, 20) }
                                 Spacer(Modifier.width(8.dp))
@@ -763,6 +842,9 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
         }
     }
 }
+
+/** How long the action center's opening motion takes, from the first tile row to the last notification. */
+private const val AC_ENTER_MS = 1000
 
 @Composable
 private fun QuickRow(row: List<QuickSquareInfo>, rounded: Boolean) {
@@ -810,7 +892,8 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
                 if (n.text.isNotBlank()) BasicText(n.text, style = textStyle(15, color = p.fg.copy(alpha = 0.85f)), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 BasicText(listOfNotNull(appName, agoText(n.postedAt, now)).joinToString(" · "), style = textStyle(12, color = p.muted))
             }
-            // A message the app takes an answer to: reply right here, without opening the app
+            // A one-time code (bank, sign-in): copy it right here; a message the app takes an answer to: reply here
+            NotifCode(n)
             if (n.canReply) NotifReply(n)
         }
         if (n.clearable) {
@@ -819,6 +902,26 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
             }
         }
     }
+}
+
+/** "copy code 482913" under a notification that carries a one-time code. */
+@Composable
+private fun NotifCode(n: NotifItem) {
+    val p = LocalPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val code = remember(n.key, n.text) { com.winlauncher.app.core.SmsRepository.codeIn(n.title + " " + n.text) } ?: return
+    var copied by remember(n.key) { mutableStateOf(false) }
+    BasicText(
+        if (copied) "copied $code" else "copy code $code",
+        style = textStyle(14, FontWeight.SemiBold, p.accentText),
+        modifier = Modifier.plainClick("Copy code $code") {
+            runCatching {
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("code", code))
+            }
+            copied = true
+        }.padding(top = 6.dp, bottom = 2.dp, end = 12.dp)
+    )
 }
 
 /** "reply" under a message: opens a box to type the answer, sent through the notification. */
@@ -854,7 +957,7 @@ private fun NotifReply(n: NotifItem) {
             maxLines = 4,
             modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Reply to ${n.title}" },
             decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Box(Modifier.fillMaxWidth().inputBox(false, p.dark).padding(horizontal = 10.dp, vertical = 8.dp)) {
                     if (text.isEmpty()) BasicText("type a reply", style = textStyle(15, color = Color(0xFF767676)))
                     inner()
                 }

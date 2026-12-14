@@ -49,6 +49,8 @@ const val WEATHER_TILE = "w:weather"
 const val STEPS_TILE = "w:steps"
 const val STORAGE_TILE = "w:storage"
 const val PHOTOS_TILE = "w:photos"
+/** Win Settings > photos: the photos tile opens the launcher's own photos hub. */
+const val PHOTOS_BUILTIN = "@builtin"
 const val PEOPLE_TILE = "w:people"
 /** Opens Win Settings. */
 const val SETTINGS_TILE = "w:settings"

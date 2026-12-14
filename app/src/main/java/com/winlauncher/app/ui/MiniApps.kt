@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -33,11 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import com.winlauncher.app.core.LiveInfo
 import com.winlauncher.app.core.WeatherParser
 import com.winlauncher.app.core.WeatherRepository
@@ -510,6 +516,11 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
     val today = LocalDate.now()
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var selected by remember { mutableStateOf(today) }
+    var slideDir by remember { mutableIntStateOf(1) }
+    // The next event's "in 25 min" stays current while the page is open
+    val nowMs by produceState(System.currentTimeMillis()) {
+        while (true) { kotlinx.coroutines.delay(30_000); value = System.currentTimeMillis() }
+    }
 
     val agenda by produceState(emptyList<NextEvent>(), allowed, state.resumeSignal) {
         value = withContext(Dispatchers.IO) {
@@ -558,10 +569,28 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
         }
         if (page == 0) {
             if (agenda.isEmpty()) Hint("Nothing in the next 30 days.")
+            // The next timed event on an accent tile, with how long until it starts (or ends)
+            agenda.firstOrNull { !it.allDay && it.endMs > nowMs }?.let { e -> NextEventTile(e, nowMs, is24, state.rounded, state.animations) { openEvent(e) } }
             agenda.groupBy { dayOf(it.startMs).let { d -> if (d < today) today else d } }.forEach { (day, events) ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicText(dayName(day), style = textStyle(20, FontWeight.SemiBold, p.accentText))
-                    events.forEach { e -> EventRow(e, is24) { openEvent(e) } }
+                // As on Windows Phone: the date big on the left, the day's events beside it
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.width(64.dp)) {
+                        BasicText(day.dayOfMonth.toString(), style = textStyle(34, FontWeight.Light, p.fg))
+                        BasicText(
+                            when (day) {
+                                today -> "today"
+                                today.plusDays(1) -> "tomorrow"
+                                else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase()
+                            },
+                            style = textStyle(12, FontWeight.SemiBold, p.accentText), maxLines = 1
+                        )
+                        if (day.month != today.month || day.year != today.year) {
+                            BasicText(day.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase(), style = textStyle(12, color = p.muted))
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        events.forEach { e -> EventRow(e, is24) { openEvent(e) } }
+                    }
                 }
             }
         } else {
@@ -571,10 +600,10 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                     style = textStyle(26, FontWeight.Light, p.fg),
                     modifier = Modifier.weight(1f)
                 )
-                Box(Modifier.size(44.dp).plainClick("Previous month") { month = month.minusMonths(1) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).plainClick("Previous month") { slideDir = -1; month = month.minusMonths(1) }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.left, p.fg, 22.dp)
                 }
-                Box(Modifier.size(44.dp).plainClick("Next month") { month = month.plusMonths(1) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).plainClick("Next month") { slideDir = 1; month = month.plusMonths(1) }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.right, p.fg, 22.dp)
                 }
             }
@@ -594,22 +623,32 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                     )
                 }
             }
+            androidx.compose.animation.AnimatedContent(
+                targetState = month,
+                transitionSpec = {
+                    if (!state.animations) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else (androidx.compose.animation.slideInHorizontally(tween(320, easing = LinearOutSlowInEasing)) { it * slideDir / 3 } +
+                        androidx.compose.animation.fadeIn(tween(260))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(tween(200)) { -it * slideDir / 3 } + androidx.compose.animation.fadeOut(tween(160)))
+                },
+                label = "month"
+            ) { shown ->
+            val start = shown.atDay(1).minusDays(((shown.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7).toLong())
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 (0 until 6).forEach { w ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         (0 until 7).forEach { i ->
-                            val d = gridStart.plusDays((w * 7 + i).toLong())
-                            val inMonth = d.month == month.month
+                            val d = start.plusDays((w * 7 + i).toLong())
+                            val inMonth = d.month == shown.month
                             val has = d in busy
                             Box(
                                 Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
-                                    .then(if (has && inMonth) Modifier.background(p.accent, shapeOf(state.rounded)) else Modifier)
+                                    .then(if (inMonth) Modifier.background(p.fg.copy(alpha = 0.06f), shapeOf(state.rounded)) else Modifier)
                                     .then(if (d == selected) Modifier.border(2.dp, p.fg, shapeOf(state.rounded)) else Modifier)
                                     .plainClick(d.toString()) { selected = d }
-                                    .padding(start = 5.dp, bottom = 2.dp),
-                                contentAlignment = Alignment.BottomStart
+                                    .padding(start = 5.dp, top = 3.dp, bottom = 5.dp)
                             ) {
                                 BasicText(
                                     d.dayOfMonth.toString(),
@@ -617,17 +656,23 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                                         16,
                                         if (d == today) FontWeight.SemiBold else FontWeight.Light,
                                         when {
-                                            has && inMonth -> Color.White
                                             !inMonth -> p.fg.copy(alpha = 0.3f)
-                                            d == today -> p.accent
+                                            d == today -> p.accentText
                                             else -> p.fg
                                         }
-                                    )
+                                    ),
+                                    modifier = Modifier.align(Alignment.TopStart)
+                                )
+                                // A day with events gets a small accent dot, so the month stays calm
+                                if (has) Box(
+                                    Modifier.align(Alignment.BottomStart).size(6.dp)
+                                        .background(if (inMonth) p.accent else p.accent.copy(alpha = 0.4f), shapeOf(state.rounded, 3))
                                 )
                             }
                         }
                     }
                 }
+            }
             }
             BasicText(dayName(selected), style = textStyle(20, FontWeight.SemiBold, p.accentText))
             val dayEvents = monthEvents.filter { e ->
@@ -638,6 +683,48 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
             if (dayEvents.isEmpty()) Hint("Nothing on this day.")
             dayEvents.forEach { e -> EventRow(e, is24) { openEvent(e) } }
         }
+    }
+}
+
+/** The next event on an accent tile: "next · in 25 min" (or "now · ends in 10 min"); it flips in when the page opens. */
+@Composable
+private fun NextEventTile(e: NextEvent, now: Long, is24: Boolean, rounded: Boolean, animate: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val flip = remember { androidx.compose.animation.core.Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) { if (animate) { kotlinx.coroutines.delay(120); flip.animateTo(1f, tween(420, easing = LinearOutSlowInEasing)) } }
+    fun span(ms: Long): String {
+        val min = ((ms + 59_999) / 60_000).coerceAtLeast(1)
+        return when {
+            min < 60 -> "$min min"
+            min < 24 * 60 -> if (min % 60 == 0L) "${min / 60} h" else "${min / 60} h ${min % 60} min"
+            else -> "${(min + 1439) / 1440} days"
+        }
+    }
+    val started = e.startMs <= now
+    val pattern = if (is24) "HH:mm" else "h:mm a"
+    val color = if (e.color != 0) Color(e.color) else p.accent
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                rotationX = -90f * (1f - flip.value)
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                alpha = flip.value
+                cameraDistance = 12f * density
+            }
+            .background(color, shapeOf(rounded))
+            .plainClick(e.title, onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        BasicText(
+            (if (started) "NOW · ends in ${span(e.endMs - now)}" else "NEXT · in ${span(e.startMs - now)}"),
+            style = textStyle(12, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f)).copy(letterSpacing = 1.sp)
+        )
+        BasicText(e.title, style = textStyle(24, FontWeight.Light, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(
+            listOf("${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}", e.location).filter { it.isNotBlank() }.joinToString(" · "),
+            style = textStyle(14, color = Color.White.copy(alpha = 0.85f)), maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

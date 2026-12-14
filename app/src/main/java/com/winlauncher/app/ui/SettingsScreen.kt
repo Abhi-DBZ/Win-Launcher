@@ -149,7 +149,7 @@ fun WinSettingsScreen(
                 Spacer(Modifier.height(4.dp))
                 GroupLabel("tile content")
                 MetroItem("weather", weather.cityName?.let { if (weather.useLocation) "my location" else it } ?: if (weather.useLocation) "my location" else "no place yet") { page = "weather" }
-                MetroItem("photos", if (state.tilePhotos.isEmpty()) "no pictures yet" else "${state.tilePhotos.size} pictures") { page = "photos" }
+                MetroItem("photos", if (state.photosApp == com.winlauncher.app.data.PHOTOS_BUILTIN) "built-in photos app" else if (state.tilePhotos.isEmpty()) "no pictures yet" else "${state.tilePhotos.size} pictures") { page = "photos" }
                 MetroItem("people", if (state.people.isEmpty()) "nobody yet" else "${state.people.size} people") { page = "people" }
                 MetroItem("steps", "goal ${"%,d".format(state.stepGoal)}") { page = "steps" }
             }
@@ -236,7 +236,8 @@ private val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Storage and memory", "storage", "space clean memory ram"),
     Triple("Weather place and units", "weather", "city location celsius fahrenheit temperature"),
     Triple("Photos tile pictures", "photos", "pictures slideshow photo tile moving"),
-    Triple("Photos tile opens (gallery app)", "photos", "gallery default photos app open google"),
+    Triple("Photos tile opens (gallery app)", "photos", "gallery default photos app open google built in hub"),
+    Triple("Photos background photo", "photos", "photos hub backdrop background picture behind headers"),
     Triple("People tile", "people", "contacts favourites friends"),
     Triple("Step goal", "steps", "walk steps goal pedometer")
 )
@@ -527,10 +528,7 @@ private fun MessagingPage(state: LauncherState, actions: LauncherActions) {
         if (!has(Manifest.permission.READ_CONTACTS)) ActionRow("Allow contacts", "Shows names and photos instead of numbers.") {
             actions.requestPermission(Manifest.permission.READ_CONTACTS)
         }
-        val slots = runCatching {
-            val tm = context.getSystemService(android.telephony.TelephonyManager::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= 30) tm.activeModemCount else tm.phoneCount
-        }.getOrDefault(1)
+        val slots = simSlots(context)
         if (slots > 1 && !has(Manifest.permission.READ_PHONE_STATE)) ActionRow("Allow choosing the SIM", "Lets you send from SIM 1 or SIM 2.") {
             actions.requestPermission(Manifest.permission.READ_PHONE_STATE)
         }
@@ -946,6 +944,24 @@ private fun AboutPage(state: LauncherState, actions: LauncherActions, onLicence:
         state.onboarded = false
     }
     Hint("Inspired by the Windows Phone Start screen. Not made by or connected with Microsoft.")
+    // Crashes are kept on the phone only; copied by hand to whoever helps (nothing is sent by itself)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var crashTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val crashes = remember(crashTick) { com.winlauncher.app.core.CrashLog.count(context) }
+    if (crashes > 0) {
+        val last = remember(crashTick) { com.winlauncher.app.core.CrashLog.newest(context) }
+        ActionRow("Copy crash log", "Win Launcher stopped $crashes time${if (crashes == 1) "" else "s"}, last on $last. Copy the details and paste them in a message to get it fixed. Nothing is sent by itself.") {
+            com.winlauncher.app.core.CrashLog.read(context)?.let { log ->
+                runCatching {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Win Launcher crash log", log))
+                }
+            }
+        }
+        ActionRow("Clear crash log", "Forget the saved crashes.") { com.winlauncher.app.core.CrashLog.clear(context); crashTick++ }
+    } else {
+        Hint("No crashes recorded. If Win Launcher ever stops, \"copy crash log\" appears here.")
+    }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -954,12 +970,24 @@ private fun PhotosPage(state: LauncherState, repo: AppRepository, actions: Launc
     // Which gallery a tap on the tile opens (set here, changed any time)
     SectionTitle("Photos tile opens")
     val galleries = remember { repo.galleryApps() }
+    val builtIn = com.winlauncher.app.data.PHOTOS_BUILTIN
     ListPicker(
-        listOf("Phone decides (default gallery)" to "") + galleries.map { it.label to it.packageName },
-        state.photosApp.takeIf { pkg -> galleries.any { it.packageName == pkg } } ?: "",
+        listOf("Win Launcher photos (built in)" to builtIn, "Phone decides (default gallery)" to "") + galleries.map { it.label to it.packageName },
+        state.photosApp.takeIf { pkg -> pkg == builtIn || galleries.any { it.packageName == pkg } } ?: "",
         state.rounded
     ) { state.photosApp = it }
-    Hint("The app a tap on the photos tile opens. Pick another gallery any time.")
+    Hint("Built in: collection, albums and favorites here in Win Launcher. Pick your own gallery any time to have the tile open that instead.")
+    if (state.photosApp == builtIn) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val lib = remember { com.winlauncher.app.core.MediaLibrary(context.applicationContext) }
+        @Suppress("UNUSED_VARIABLE") val tick = state.resumeSignal
+        if (!lib.canRead()) ActionRow("Allow photos and videos", "So the built-in photos app can show them. They stay on your phone.") {
+            actions.requestPermissions(lib.permissions())
+        }
+        SwitchRow("Background photo", "A favourite (or your newest photo) dimmed behind the headers, moving slower than the page.", state.photosBackdrop, state.rounded) {
+            state.photosBackdrop = it
+        }
+    }
     SectionTitle("Pictures on the tile")
     val n = state.tilePhotos.size
     // The pictures on the tile now: tap one to take it off

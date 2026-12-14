@@ -102,6 +102,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("idle_tiles", true)
         set(v) = sp.edit().putBoolean("idle_tiles", v).apply()
 
+    /** The photos hub shows a photo dimmed behind its headers. */
+    var photosBackdrop: Boolean
+        get() = sp.getBoolean("photos_backdrop", true)
+        set(v) = sp.edit().putBoolean("photos_backdrop", v).apply()
+
     /** Slow zoom on the photos tile. Off by default: it redraws the tile on every frame. */
     var photoMotion: Boolean
         get() = sp.getBoolean("photo_motion", false)
@@ -246,7 +251,7 @@ class Prefs(context: Context) {
 
     /** The package the photos tile opens; empty = the phone's own gallery. */
     var photosApp: String
-        get() = sp.getString("photos_app", null) ?: ""
+        get() = sp.getString("photos_app", null) ?: PHOTOS_BUILTIN
         set(v) = sp.edit().putString("photos_app", v).apply()
 
     /** Hidden apps need the phone's fingerprint, face or PIN before they show (search, hidden apps page). */

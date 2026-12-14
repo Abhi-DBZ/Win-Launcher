@@ -193,6 +193,10 @@ object Glyphs {
     val reply = line("M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 6 6v3", 2.2f)
     val send = line("M4 12l16-8-6 16-3-7z M11 13l9-9", 1.8f)
     val up = line("M6 15l6-6 6 6", 1.8f)
+    val heart = line("M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z", 1.8f)
+    val heartSolid = solid("M12 20.5s-7.5-4.7-7.5-10.5a4.3 4.3 0 0 1 7.5-2.9 4.3 4.3 0 0 1 7.5 2.9c0 5.8-7.5 10.5-7.5 10.5z")
+    val share = line("M12 3v12 M7 8l5-5 5 5 M5 13v7h14v-7", 1.8f)
+    val camera = line("M3 8h4l2-3h6l2 3h4v11H3z M8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", 1.6f)
 }
 
 @Composable

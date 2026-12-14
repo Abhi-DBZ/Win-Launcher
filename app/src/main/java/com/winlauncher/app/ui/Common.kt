@@ -103,6 +103,11 @@ class OutsideTaps {
     fun fire(at: androidx.compose.ui.geometry.Offset) { listeners.toList().forEach { it(at) } }
 }
 
+/** A Windows Phone text box: white, with a grey frame on a light page so it does not vanish into it. */
+fun Modifier.inputBox(rounded: Boolean, dark: Boolean): Modifier =
+    this.background(Color.White, shapeOf(rounded, 4))
+        .then(if (dark) Modifier else Modifier.border(1.5.dp, Color(0xFF8A8A8A), shapeOf(rounded, 4)))
+
 val LocalOutsideTaps = androidx.compose.runtime.staticCompositionLocalOf<OutsideTaps?> { null }
 
 @Composable

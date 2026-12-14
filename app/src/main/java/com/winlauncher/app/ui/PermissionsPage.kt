@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.core.LiveInfo
+import com.winlauncher.app.core.SmsRepository
 import com.winlauncher.app.core.TimerAlarm
 import com.winlauncher.app.core.WeatherRepository
 import com.winlauncher.app.data.LauncherState
@@ -37,7 +38,9 @@ data class Perm(
     val why: String,
     val allowed: Boolean,
     val runtime: String? = null,
-    val ask: () -> Unit
+    val ask: () -> Unit,
+    /** More pop-ups asked together with [runtime] (photos and videos are two on Android 13+). */
+    val extra: List<String> = emptyList()
 )
 
 /** Everything the launcher may ask for, on this phone (some only exist on newer Android versions). */
@@ -60,14 +63,29 @@ fun permissionsOf(
         if (Build.VERSION.SDK_INT >= 29) {
             add(Perm("Physical activity", "The steps tile reads the phone's step counter.", live.hasStepPermission(), Manifest.permission.ACTIVITY_RECOGNITION, ask(Manifest.permission.ACTIVITY_RECOGNITION)))
         }
-        add(Perm("Contacts", "Photos of the people on the people tile.", repo.hasContactsPermission(), Manifest.permission.READ_CONTACTS, ask(Manifest.permission.READ_CONTACTS)))
+        add(Perm("Contacts", "Photos of the people on the people tile, names in the phone and messaging apps.", repo.hasContactsPermission(), Manifest.permission.READ_CONTACTS, ask(Manifest.permission.READ_CONTACTS)))
         add(Perm("Phone calls", "A tap on call (contact tiles, the phone app) calls at once instead of only filling in the number.",
             context.checkSelfPermission(Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED,
             Manifest.permission.CALL_PHONE, ask(Manifest.permission.CALL_PHONE)))
         add(Perm("Call history", "Your recent calls in the phone app.", repo.hasCallLogPermission(), Manifest.permission.READ_CALL_LOG, ask(Manifest.permission.READ_CALL_LOG)))
+        // SMS is "restricted": the launcher first allows it for itself (see SmsRepository.allowRestricted)
+        val sms = SmsRepository(context.applicationContext)
+        fun askSms(p: String): () -> Unit = { sms.allowRestricted(); actions.requestPermission(p) }
+        add(Perm("Read SMS", "Your conversations in the messaging app. Your messages app stays the default.", sms.canRead(), Manifest.permission.READ_SMS, askSms(Manifest.permission.READ_SMS)))
+        add(Perm("Send SMS", "Replies from the messaging app.", sms.canSend(), Manifest.permission.SEND_SMS, askSms(Manifest.permission.SEND_SMS)))
+        if (simSlots(context) > 1) {
+            add(Perm("Phone state", "Choosing SIM 1 or SIM 2 when you send a message.", sms.canSeeSims(), Manifest.permission.READ_PHONE_STATE, ask(Manifest.permission.READ_PHONE_STATE)))
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             add(Perm("Notifications", "The \"time's up\" alert of the timer.", TimerAlarm.canNotify(context), Manifest.permission.POST_NOTIFICATIONS, ask(Manifest.permission.POST_NOTIFICATIONS)))
         }
+        val media = com.winlauncher.app.core.MediaLibrary(context.applicationContext)
+        add(Perm("Photos and videos", "The built-in photos app: your collection, albums and favorites.", media.canReadAll(),
+            media.permissions().first(), { actions.requestPermissions(media.permissions()) }, extra = media.permissions().drop(1)))
+        add(Perm("Usage access", "Splits the storage page into apps, photos and videos, audio, other files and system.",
+            com.winlauncher.app.core.StorageBreakdown.hasAccess(context)) {
+            com.winlauncher.app.core.StorageBreakdown.accessIntents(context).firstOrNull { actions.startIntent(it) }
+        })
         add(Perm("Install updates", "Installs new versions of Win Launcher, only after you tap install.", context.packageManager.canRequestPackageInstalls()) {
             actions.startIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) ||
                 actions.startIntent(appDetails(context))
@@ -75,6 +93,12 @@ fun permissionsOf(
         add(Perm("Screen lock", "Double-tap empty space on Start to turn the screen off. It can do nothing else.", state.doubleTapLock) { actions.setLockEnabled(true) })
     }
 }
+
+/** How many SIM slots the phone has (no permission needed). */
+fun simSlots(context: Context): Int = runCatching {
+    val tm = context.getSystemService(android.telephony.TelephonyManager::class.java)
+    if (Build.VERSION.SDK_INT >= 30) tm.activeModemCount else tm.phoneCount
+}.getOrDefault(1)
 
 /** Win Launcher's own page in Android's app settings. */
 fun appDetails(context: Context) =
@@ -93,15 +117,20 @@ fun PermissionsPage(
     val context = LocalContext.current
     val perms = permissionsOf(context, state, repo, live, weather, actions)
     val missing = perms.filter { !it.allowed }
-    val missingPopups = missing.mapNotNull { it.runtime }
+    val missingPopups = missing.flatMap { listOfNotNull(it.runtime) + it.extra }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BasicText(
             if (missing.isEmpty()) "Everything is allowed." else "${perms.size - missing.size} of ${perms.size} allowed",
             style = textStyle(16, FontWeight.SemiBold, if (missing.isEmpty()) p.accentText else p.fg)
         )
         if (missingPopups.isNotEmpty()) {
-            MetroButton("allow all", state.rounded) { actions.requestPermissions(missingPopups) }
-            Hint("Asks for the ones that pop up, one after another. Home app, notification access, install updates and screen lock open their own screens: tap each below.")
+            MetroButton("allow all", state.rounded) {
+                if (Manifest.permission.READ_SMS in missingPopups || Manifest.permission.SEND_SMS in missingPopups) {
+                    SmsRepository(context.applicationContext).allowRestricted()
+                }
+                actions.requestPermissions(missingPopups)
+            }
+            Hint("Asks for the ones that pop up, one after another. Home app, notification access, usage access, install updates and screen lock open their own screens: tap each below.")
         }
         perms.forEach { perm -> PermRow(perm) }
         Spacer(Modifier.height(4.dp))

@@ -405,6 +405,8 @@ class LauncherState(private val prefs: Prefs) {
     var homeExit by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** The games hub (from All apps or the games tile). */
     var gamesOpen by mutableStateOf(false)
+    /** Win Launcher's own widget list (Win Settings > add a tile > widget). */
+    var widgetPickerOpen by mutableStateOf(false)
     /** The launcher's own photos hub (the photos tile, when Win Settings > photos says so). */
     var photosOpen by mutableStateOf(false)
     /** The person whose contact card is open (from the people hub or a contact tile). */

@@ -70,6 +70,10 @@ interface LauncherActions {
     fun openPerson(person: Person)
     /** Opens the phone's widget list; the widget picked goes on Start as a tile. */
     fun pickWidget()
+    /** The phone's own widget list (the app bar of Win Launcher's widget list). */
+    fun pickWidgetSystem()
+    /** Puts [provider]'s widget on Start: asks Android once to allow it, then the widget's own setup if it has one. */
+    fun addWidget(provider: android.content.ComponentName, profile: android.os.UserHandle)
     /** The view of a widget tile (made once, then reused), or null if the widget is gone. */
     fun widgetView(id: Int): android.view.View?
     /** Picks one contact and pins them to Start as their own tile. */
@@ -148,7 +152,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
 
     // The last of the launcher's own pages closed (back, Home, or its own close): Start's tiles swing back in, or the
     // All apps list if that is where it was opened, just as when coming back from another app
-    val anyPage = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.personCard != null
+    val anyPage = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.widgetPickerOpen || state.personCard != null
     val hadPage = remember { booleanArrayOf(false) }
     // Set while Home closes the pages: Home always lands on Start, so Start swings in even from All apps
     val homeClosing = remember { booleanArrayOf(false) }
@@ -168,6 +172,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             state.editKey != null -> state.editKey = null
             state.pickFolder != null -> state.pickFolder = null
             state.openFolder != null -> state.openFolder = null
+            state.widgetPickerOpen -> state.widgetPickerOpen = false
             state.personCard != null -> state.personCard = null
             state.gamesOpen -> state.gamesOpen = false
             state.photosOpen -> state.photosOpen = false
@@ -202,7 +207,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.pickFolder = null
         state.actionCenterOpen = false
         // The launcher's own apps (small apps, hubs, contact card, Win Settings) turn away as with back, then close
-        val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.personCard != null
+        val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.widgetPickerOpen || state.personCard != null
         if (pagesOpen) homeClosing[0] = true
         try {
             if (pagesOpen && state.animations) {
@@ -210,6 +215,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
             }
         } finally {
             state.settingsOpen = false
+            state.widgetPickerOpen = false
             state.peopleOpen = false
             state.gamesOpen = false
             state.photosOpen = false
@@ -410,6 +416,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 }
                 // Win Settings turnstiles in and out by itself
                 if (state.settingsOpen) WinSettingsScreen(state, repo, live, weather, actions) { state.settingsOpen = false }
+                // Win Launcher's own widget list, over Win Settings
+                if (state.widgetPickerOpen) WidgetPicker(state, actions) { state.widgetPickerOpen = false }
                 // Ticking apps for a folder: the + in an open folder, or a new folder from Win Settings
                 val pick = state.pickFolder
                 AnimatedVisibility(visible = pick != null, enter = slideInVertically { it / 10 } + fadeIn(), exit = fadeOut(tween(150))) {

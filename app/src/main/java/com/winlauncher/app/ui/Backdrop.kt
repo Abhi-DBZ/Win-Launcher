@@ -27,14 +27,14 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 /** How strongly the picture shows through: kept low so the pages stay dark and the text easy to read. */
-private const val BACKDROP_ALPHA = 0.28f
+private const val BACKDROP_ALPHA = 0.45f
 /** One way of the slow zoom behind the music player. */
 private const val DRIFT_MS = 22000
 
 /**
  * A picture dimmed behind a launcher page's title and headers (photos, games, people, a contact card,
  * music). It is wider than the screen and moves slower than the pages when they are swiped, and it fades
- * into the page background towards the bottom so the lists stay on a plain dark page.
+ * towards the page background further down (75% of it at most, so the picture still shows under the lists).
  *
  * [soft] blurs it (Android 12 and later), for small pictures such as an app icon that would look blocky
  * blown up. [drift] zooms it slowly in and out while true (music playing); it stops where it is when false.
@@ -90,7 +90,8 @@ internal fun PageBackdrop(
             }
         }
         val fade = if (bright) Brush.verticalGradient(0f to p.bg.copy(alpha = 0.15f), 0.5f to p.bg)
-        else Brush.verticalGradient(0f to p.bg.copy(alpha = 0.35f), 0.55f to p.bg)
+        // Never fully covered: at most 75% of the page colour over the picture, so it still shows under the lists
+        else Brush.verticalGradient(0f to p.bg.copy(alpha = 0.25f), 0.55f to p.bg.copy(alpha = 0.75f))
         Box(Modifier.fillMaxSize().background(fade))
     }
 }

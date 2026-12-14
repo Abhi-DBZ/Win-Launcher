@@ -151,6 +151,20 @@ class MainActivity : ComponentActivity(), LauncherActions {
             pendingWidget = -1
             return@registerForActivityResult
         }
+        widgetBound(id)
+    }
+    // Android's "allow Win Launcher to create widgets?" (asked once, with "always allow")
+    private val widgetBind = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val id = pendingWidget
+        if (r.resultCode == RESULT_OK && id >= 0) widgetBound(id)
+        else {
+            if (id >= 0) runCatching { widgetHost.deleteAppWidgetId(id) }
+            pendingWidget = -1
+        }
+    }
+
+    /** A widget id now has its widget: its own setup screen first if it has one, then the tile on Start. */
+    private fun widgetBound(id: Int) {
         val info = widgetManager.getAppWidgetInfo(id)
         if (info?.configure != null) {
             // The widget has its own setup screen first
@@ -175,6 +189,26 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun pickWidget() {
+        state.widgetPickerOpen = true
+    }
+
+    override fun addWidget(provider: android.content.ComponentName, profile: android.os.UserHandle) {
+        val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast("Widgets are not available")
+        pendingWidget = id
+        val allowed = runCatching { widgetManager.bindAppWidgetIdIfAllowed(id, profile, provider, null) }.getOrDefault(false)
+        if (allowed) { widgetBound(id); return }
+        val ask = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, profile)
+        runCatching { widgetBind.launch(ask) }.onFailure {
+            runCatching { widgetHost.deleteAppWidgetId(id) }
+            pendingWidget = -1
+            toast("This phone does not allow it")
+        }
+    }
+
+    override fun pickWidgetSystem() {
         val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast("Widgets are not available")
         pendingWidget = id
         val intent = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_PICK)

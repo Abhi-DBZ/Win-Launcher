@@ -20,8 +20,8 @@ android {
         applicationId = "com.winlauncher.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 54
-        versionName = "0.9.38"
+        versionCode = 55
+        versionName = "0.9.39"
     }
 
     signingConfigs {

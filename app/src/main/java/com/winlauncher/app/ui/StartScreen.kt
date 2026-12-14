@@ -303,8 +303,8 @@ fun StartScreen(
     val flippable = models.filter { (_, m) ->
         val sz = m.tile.size
         val backFits = sz.look != TileSize.Small || (sz.h == 1 && sz.w >= 2) || m.front is Face.Contact
-        (m.back != null && backFits) ||
-            ((state.customs[m.tile.key]?.idle ?: state.idleTiles) && (m.front as? Face.People)?.people.orEmpty().size > 1)
+        // The people tile turns its faces by itself (see PeopleFace), so it does not take turns from the others
+        m.back != null && backFits
     }.map { it.second.tile.id }
     val flippableNow = rememberUpdatedState(flippable)
     // Tiles at least partly on screen (each tile reports it as it moves): only these flip, so a flip is never
@@ -1016,6 +1016,8 @@ private fun TileView(
                         cameraDistance = 14f * density.density
                     }
             ) {
+                val peopleAlive = state.liveTiles && active && seen && !m.still &&
+                    (state.customs[m.tile.key]?.idle ?: state.idleTiles)
                 if (m.tile.key == PHOTOS_TILE && state.tilePhotos.size >= 3 && state.photoMosaic && m.tile.size == com.winlauncher.app.data.TileSize.Wide) {
                     PhotoMosaic(state.tilePhotos, m, shape, cycle = state.liveTiles && active && seen && !m.still, seed = m.tile.id)
                 } else if (m.tile.key == PHOTOS_TILE && state.tilePhotos.isNotEmpty()) {
@@ -1040,16 +1042,16 @@ private fun TileView(
                     if (sliding) {
                         Box(Modifier.fillMaxSize().clipToBounds()) {
                             Box(Modifier.fillMaxSize().graphicsLayer { translationY = -slide * size.height }) {
-                                FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn)
+                                FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn, alive = peopleAlive)
                             }
                             if (slide > 0f) {
                                 Box(Modifier.fillMaxSize().graphicsLayer { translationY = (1f - slide) * size.height }) {
-                                    FaceView(m.back!!, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn)
+                                    FaceView(m.back!!, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn, alive = peopleAlive)
                                 }
                             }
                         }
                     } else Box(Modifier.fillMaxSize().graphicsLayer { rotationX = if (showBack) 180f else 0f }) {
-                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn)
+                        FaceView(face, m, icon, small, hDp.value, wDp.value, shape, photo, screen, rootPos, state, repo, live, turn, alive = peopleAlive)
                     }
                 }
             }
@@ -1589,7 +1591,9 @@ private fun FaceView(
     state: LauncherState,
     repo: AppRepository,
     live: LiveInfo,
-    turn: Boolean = false
+    turn: Boolean = false,
+    /** The tile is live, on screen and Start is showing: the people tile may turn its faces. */
+    alive: Boolean = false
 ) {
     val p = LocalPalette.current
     val ink = m.textColor
@@ -1679,7 +1683,7 @@ private fun FaceView(
                 }
             }
             is Face.Folder -> FolderFace(face, m.tile.size, small, ink, m.tileColor ?: p.accent, state, repo)
-            is Face.People -> PeopleFace(face, m.tile.size, ink, state, repo, turn)
+            is Face.People -> PeopleFace(face, m.tile.size, ink, m.tileColor ?: p.accent, state, repo, alive)
             is Face.Contact -> PersonSquare(face.person, ink, state, repo, initialsSp = if (small) 18 else 34)
             Face.Brand -> if (small) {
                 if (wDp >= hDp * 1.6f) Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1849,8 +1853,10 @@ private fun MediaRing(icon: ImageVector, label: String, ink: Color, ringDp: Floa
 
 /** Grid size of a folder or people tile by tile size: columns to rows. */
 private fun mosaicGrid(size: TileSize): Pair<Int, Int> = when (size.look) {
-    TileSize.Wide -> 4 to 2
-    TileSize.Large -> 3 to 3
+    // As on Windows Phone 8.1: nine faces on a medium tile, the same size of face on wide and large ones
+    TileSize.Medium -> 3 to 3
+    TileSize.Wide -> 6 to 3
+    TileSize.Large -> 6 to 6
     else -> 2 to 2
 }
 
@@ -1910,7 +1916,7 @@ private fun MiniAppIcon(app: AppItem, state: LauncherState, repo: AppRepository,
 }
 
 @Composable
-private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: LauncherState, repo: AppRepository, turn: Boolean) {
+private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, fill: Color, state: LauncherState, repo: AppRepository, alive: Boolean) {
     if (face.people.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Glyph(Glyphs.people, ink, 30.dp)
@@ -1925,39 +1931,90 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, state: Lau
     // Who is on each square. Fewer people than squares: they repeat, as on the old people tile
     val shown = remember(people, n) { androidx.compose.runtime.mutableStateListOf(*Array(n) { it % people.size }) }
     val turns = remember(n) { List(n) { Animatable(0f) } }
-    val first = remember { booleanArrayOf(true) }
-    // At each live tile turn, up to three squares flip over, one after another, to someone not on the tile
-    // (as on Windows Phone's people tile). The turns come from Start's flip loop, so they stop off screen.
-    LaunchedEffect(turn) {
-        if (first[0]) { first[0] = false; return@LaunchedEffect }
-        if (people.size < 2 || !state.animations) return@LaunchedEffect
-        (0 until n).shuffled().take(minOf(3, n)).forEachIndexed { k, sq ->
-            launch {
-                delay(k * 260L)
-                turns[sq].animateTo(90f, tween(260, easing = LinearEasing))
-                val onTile = shown.toSet()
-                val pool = people.indices.filter { it !in onTile }.ifEmpty { people.indices.filter { it != shown[sq] } }
-                if (pool.isNotEmpty()) shown[sq] = pool.random()
-                turns[sq].snapTo(-90f)
-                turns[sq].animateTo(0f, tween(340, easing = FastOutSlowInEasing))
-            }
-        }
+    // Now and then one person takes a 2x2 block of squares (its top-left square; -1 = none)
+    var bigAt by remember(n) { mutableIntStateOf(-1) }
+    var bigWho by remember { mutableIntStateOf(0) }
+    val bigTurn = remember { Animatable(90f) }
+    fun underBig(sq: Int): Boolean {
+        if (bigAt < 0) return false
+        val r = sq / cols - bigAt / cols
+        val c = sq % cols - bigAt % cols
+        return r in 0..1 && c in 0..1
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (r in 0 until rows) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (c in 0 until cols) {
-                    val sq = r * cols + c
-                    val person = people[shown.getOrElse(sq) { sq }.coerceIn(0, people.size - 1)]
-                    Box(Modifier.weight(1f).fillMaxSize().graphicsLayer {
-                        rotationX = turns[sq].value
-                        cameraDistance = 12f * density
-                    }) { PersonSquare(person, ink, state, repo) }
+    // As on Windows Phone 8.1: every few seconds a face turns over to someone not on the tile (two at once on
+    // the bigger tiles), and every so often one person turns in big over four squares, then away again.
+    // Only while the tile is live and on screen and Start is showing; it rests with the rest of Start.
+    LaunchedEffect(alive, people.size, n, state.animations) {
+        if (!alive || !state.animations || people.size < 2) return@LaunchedEffect
+        delay(1000L + kotlin.random.Random.nextLong(1500L))
+        var step = 0
+        while (true) {
+            delay(PEOPLE_EVERY_MS)
+            if (Idle.resting()) continue
+            step++
+            when {
+                bigAt >= 0 && step % 3 == 0 -> {
+                    bigTurn.animateTo(90f, tween(280, easing = LinearEasing))
+                    bigAt = -1
+                }
+                bigAt < 0 && step % 5 == 0 && cols >= 2 && rows >= 2 -> {
+                    val onTile = shown.toSet()
+                    bigWho = people.indices.filter { it !in onTile }.ifEmpty { people.indices.toList() }.random()
+                    bigAt = kotlin.random.Random.nextInt(rows - 1) * cols + kotlin.random.Random.nextInt(cols - 1)
+                    bigTurn.snapTo(-90f)
+                    bigTurn.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+                }
+                else -> {
+                    val free = (0 until n).filter { !underBig(it) }
+                    free.shuffled().take(if (n >= 18) 2 else 1).forEachIndexed { k, sq ->
+                        launch {
+                            delay(k * 300L)
+                            turns[sq].animateTo(90f, tween(260, easing = LinearEasing))
+                            val onTile = shown.toSet()
+                            val pool = people.indices.filter { it !in onTile }.ifEmpty { people.indices.filter { it != shown[sq] } }
+                            if (pool.isNotEmpty()) shown[sq] = pool.random()
+                            turns[sq].snapTo(-90f)
+                            turns[sq].animateTo(0f, tween(340, easing = FastOutSlowInEasing))
+                        }
+                    }
                 }
             }
         }
     }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val gap = 2.dp
+        val cw = (maxWidth - gap * (cols - 1)) / cols
+        val ch = (maxHeight - gap * (rows - 1)) / rows
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (r in 0 until rows) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (c in 0 until cols) {
+                        val sq = r * cols + c
+                        val person = people[shown.getOrElse(sq) { sq }.coerceIn(0, people.size - 1)]
+                        Box(Modifier.weight(1f).fillMaxSize().graphicsLayer {
+                            rotationX = turns[sq].value
+                            cameraDistance = 12f * density
+                        }) { PersonSquare(person, ink, state, repo, initialsSp = if (n > 4) 13 else 18) }
+                    }
+                }
+            }
+        }
+        if (bigAt >= 0) {
+            val bc = bigAt % cols
+            val br = bigAt / cols
+            Box(
+                Modifier
+                    .offset(x = (cw + gap) * bc, y = (ch + gap) * br)
+                    .size(cw * 2 + gap, ch * 2 + gap)
+                    .graphicsLayer { rotationX = bigTurn.value; cameraDistance = 12f * density }
+                    .background(fill)
+            ) { PersonSquare(people[bigWho.coerceIn(0, people.size - 1)], ink, state, repo, initialsSp = 24) }
+        }
+    }
 }
+
+/** How often the people tile turns a face (or shows someone big). */
+private const val PEOPLE_EVERY_MS = 2600L
 
 /**
  * A text tile (battery, steps, notes, weather...) one block wide or high: the value, sized to fit.

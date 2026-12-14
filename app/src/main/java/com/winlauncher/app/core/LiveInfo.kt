@@ -439,12 +439,17 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         if (c != null && sessionsWatched) runCatching { c.registerCallback(controllerCallback, mainHandler) }
     }
 
-    /** The album art, scaled down to tile size; converted once per song. */
+    /**
+     * The album art, scaled down to tile size; converted once per song. Players often send a new song's title
+     * first and its picture a moment later, so a song without art yet is looked at again on the next update
+     * (only a song whose art was found is kept). Without a picture in the metadata, its art address is read.
+     */
     private fun artFor(key: String, meta: MediaMetadata): androidx.compose.ui.graphics.ImageBitmap? {
-        if (key == artKey) return artCache
+        if (key == artKey && artCache != null) return artCache
         val bmp = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: uriArt(meta)
         artKey = key
         artCache = bmp?.let { b ->
             runCatching {
@@ -459,6 +464,24 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             }.getOrNull()
         }
         return artCache
+    }
+
+    /** The art from the address a player gives instead of a picture (content, file or resource), at about 512 px. */
+    private fun uriArt(meta: MediaMetadata): android.graphics.Bitmap? {
+        val address = listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI
+        ).firstNotNullOfOrNull { k ->
+            meta.getString(k)?.takeIf { it.startsWith("content:") || it.startsWith("file:") || it.startsWith("android.resource:") }
+        } ?: return null
+        return runCatching {
+            val uri = android.net.Uri.parse(address)
+            val cr = context.contentResolver
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 512) sample *= 2
+            cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) }
+        }.getOrNull()
     }
 
     fun playPause() {

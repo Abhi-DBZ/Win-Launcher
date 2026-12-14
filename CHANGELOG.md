@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.39 (2026-12-14)
+- Widgets: Win Launcher's own widget list. One row per app however many widgets it has; tap it to unfold
+  its widgets, each with a preview of how it looks, its size in Start blocks and its description. Search
+  finds apps and widgets. The phone's own list is still in the app bar. Android asks once to allow
+  Win Launcher to add widgets ("always allow").
+- Music: album art shows on every song, not just the first (the art is read again when it arrives after
+  the song name, and from the player's art link when it sends no picture).
+- People tile: turns like Windows Phone 8.1. Medium shows 9 faces, wide 18, large 36; every few seconds
+  a face turns over to someone else, and now and then one big face turns in over four squares.
+- Pictures behind pages (games, people, contact card, music) show more: the page colour covers them at
+  most 75%, never fully. Photos is unchanged.
+
 ## v0.9.38
 
 - **Games**: back to a list (the game's square, its name and when it was played), with the "continue playing"

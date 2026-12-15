@@ -255,6 +255,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     }
 
     fun launchTile(m: TileModel, outTotal: Float) {
+        // A light tick for every tile tapped (apps, folders, the launcher's own pages)
+        com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Start)
         // Win Settings, people and games open as the launcher's own pages: the tiles swing away first
         if (m.tile.key == com.winlauncher.app.data.SETTINGS_TILE || m.tile.key == com.winlauncher.app.data.PEOPLE_TILE ||
             m.tile.key == com.winlauncher.app.data.GAMES_TILE ||
@@ -347,11 +349,17 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             onOpenApp = actions::openApp,
                             onOpenApps = { state.editingId = null; scope.launch { pager.animateScrollToPage(1) } },
                             onOpenHomeSettings = actions::openHomeSettings,
-                            onDoubleTapEmpty = actions::lockScreen,
+                            onDoubleTapEmpty = {
+                                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Start)
+                                actions.lockScreen()
+                            },
                             onPullDown = {
                                 if (state.isOn(com.winlauncher.app.data.InnerApp.Notifications) && state.editingId == null &&
                                     state.phase == Phase.Idle && state.innerApp == null
-                                ) state.actionCenterOpen = true
+                                ) {
+                                    com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Start)
+                                    state.actionCenterOpen = true
+                                }
                             }
                         )
                     } else {
@@ -399,12 +407,24 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 // The people hub (people tile) and the games hub (All apps, games tile): they turnstile in and out themselves
                 if (state.peopleOpen) PeopleHub(state, repo, actions) { state.peopleOpen = false }
                 if (state.gamesOpen) GamesScreen(state, repo, apps, actions) { state.gamesOpen = false }
-                if (state.photosOpen) PhotosHub(state, actions) { state.photosOpen = false }
+                if (state.photosOpen) androidx.compose.runtime.CompositionLocalProvider(LocalHapticArea provides com.winlauncher.app.core.HapticArea.Photos) {
+                    PhotosHub(state, actions) { state.photosOpen = false }
+                }
                 // A contact card, over the hub or Start
                 state.personCard?.let { person -> key(person.lookup) { ContactCard(person, state, repo, actions) { state.personCard = null } } }
                 // Weather, battery, steps, calendar: the launcher's own small apps (they swing in themselves)
                 state.innerApp?.let { app ->
-                    key(app) { InnerAppScreen(app, state, repo, live, weather, actions) { closeInner() } }
+                    // The shared buttons and choices in a built-in app play that app's haptics
+                    val area = when (app) {
+                        com.winlauncher.app.data.InnerApp.Clock -> com.winlauncher.app.core.HapticArea.Clock
+                        com.winlauncher.app.data.InnerApp.Music -> com.winlauncher.app.core.HapticArea.Music
+                        com.winlauncher.app.data.InnerApp.Messages -> com.winlauncher.app.core.HapticArea.Messaging
+                        com.winlauncher.app.data.InnerApp.Phone, com.winlauncher.app.data.InnerApp.Calc -> com.winlauncher.app.core.HapticArea.Keys
+                        else -> com.winlauncher.app.core.HapticArea.Settings
+                    }
+                    androidx.compose.runtime.CompositionLocalProvider(LocalHapticArea provides area) {
+                        key(app) { InnerAppScreen(app, state, repo, live, weather, actions) { closeInner() } }
+                    }
                 }
                 // The action center slides down from the top, as on Windows Phone 8.1
                 AnimatedVisibility(

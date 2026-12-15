@@ -221,6 +221,13 @@ fun VideoPlayer(item: MediaItem, poster: ImageBitmap?, actions: LauncherActions,
 private fun SeekBar(at: Float, accent: Color, onDrag: (Float) -> Unit, onDone: (Float) -> Unit) {
     var width by remember { mutableFloatStateOf(1f) }
     var last by remember { mutableFloatStateOf(at) }
+    // Which tenth of the video the finger is over, for a tick each time it moves to another
+    var tenth by remember { mutableIntStateOf(-1) }
+    fun feel(f: Float) {
+        val t = (f * 10f).toInt().coerceIn(0, 10)
+        if (tenth >= 0 && t != tenth) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Photos)
+        tenth = t
+    }
     val density = LocalDensity.current
     fun fraction(x: Float) = (x / width).coerceIn(0f, 1f)
     Box(
@@ -232,10 +239,10 @@ private fun SeekBar(at: Float, accent: Color, onDrag: (Float) -> Unit, onDone: (
             .pointerInput(Unit) { detectTapGestures { o -> onDone(fraction(o.x)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> last = fraction(o.x); onDrag(last) },
-                    onHorizontalDrag = { c, _ -> last = fraction(c.position.x); onDrag(last); c.consume() },
-                    onDragEnd = { onDone(last) },
-                    onDragCancel = { onDone(last) }
+                    onDragStart = { o -> last = fraction(o.x); tenth = -1; feel(last); onDrag(last) },
+                    onHorizontalDrag = { c, _ -> last = fraction(c.position.x); feel(last); onDrag(last); c.consume() },
+                    onDragEnd = { tenth = -1; onDone(last) },
+                    onDragCancel = { tenth = -1; onDone(last) }
                 )
             },
         contentAlignment = Alignment.CenterStart

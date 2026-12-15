@@ -68,6 +68,7 @@ fun Hint(text: String) {
 fun <T> ChipRow(options: List<Pair<String, T>>, selected: T, rounded: Boolean, onPick: (T) -> Unit) {
     val p = LocalPalette.current
     val shape = shapeOf(rounded)
+    val area = LocalHapticArea.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (label, value) ->
             val on = value == selected
@@ -76,7 +77,7 @@ fun <T> ChipRow(options: List<Pair<String, T>>, selected: T, rounded: Boolean, o
                     .height(44.dp)
                     .border(2.dp, if (on) p.accent else p.outline, shape)
                     .background(if (on) p.accent else Color.Transparent, shape)
-                    .plainClick { onPick(value) }
+                    .plainClick { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, area); onPick(value) }
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -110,15 +111,23 @@ fun Modifier.inputBox(rounded: Boolean, dark: Boolean): Modifier =
 
 val LocalOutsideTaps = androidx.compose.runtime.staticCompositionLocalOf<OutsideTaps?> { null }
 
+/** Whose haptics the shared switches, choices and buttons play (Win Settings by default; a built-in app sets its own). */
+val LocalHapticArea = androidx.compose.runtime.staticCompositionLocalOf { com.winlauncher.app.core.HapticArea.Settings }
+
 @Composable
 fun SwitchRow(title: String, sub: String, on: Boolean, rounded: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     val knob by animateDpAsState(if (on) 29.dp else 5.dp, label = "knob")
     val track = shapeOf(rounded, 13)
+    val area = LocalHapticArea.current
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = on, interactionSource = null, indication = null, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = on, interactionSource = null, indication = null, role = Role.Switch, onValueChange = {
+                // A firm click turning on, a lighter tick turning off
+                com.winlauncher.app.core.Haptics.play(if (it) com.winlauncher.app.core.Feel.Click else com.winlauncher.app.core.Feel.Tick, area)
+                onChange(it)
+            })
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -325,6 +334,7 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
     val p = LocalPalette.current
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val current = options.firstOrNull { it.second == selected }?.first ?: ""
+    val area = LocalHapticArea.current
     // Open: back, the arrow row at the top, or a tap anywhere outside the list folds it up again
     val bounds = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.geometry.Rect>(1) }
     val taps = LocalOutsideTaps.current
@@ -344,7 +354,7 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
             .border(2.dp, if (open) p.accent else p.outline, shapeOf(rounded))
     ) {
         Row(
-            Modifier.fillMaxWidth().plainClick(if (open) "Close the list" else "$current, tap to change") { open = !open }
+            Modifier.fillMaxWidth().plainClick(if (open) "Close the list" else "$current, tap to change") { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, area); open = !open }
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -358,7 +368,7 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
                 BasicText(
                     label,
                     style = textStyle(16, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) p.accentText else p.fg),
-                    modifier = Modifier.fillMaxWidth().plainClick(label) { onPick(value); open = false }.padding(horizontal = 12.dp, vertical = 10.dp)
+                    modifier = Modifier.fillMaxWidth().plainClick(label) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, area); onPick(value); open = false }.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
             }
         }

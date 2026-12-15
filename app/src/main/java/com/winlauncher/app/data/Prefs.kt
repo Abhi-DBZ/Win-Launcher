@@ -177,6 +177,14 @@ class Prefs(context: Context) {
     var portraitOnly: Boolean
         get() = sp.getBoolean("portrait_only", true)
         set(v) = sp.edit().putBoolean("portrait_only", v).apply()
+    /** The haptic areas switched off (HapticArea keys). */
+    var hapticsOff: Set<String>
+        get() = sp.getStringSet("haptics_off", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("haptics_off", v).apply()
+    /** Haptics strength: 0 off, 1 light, 2 normal, 3 strong. */
+    var haptics: Int
+        get() = sp.getInt("haptics", 2)
+        set(v) = sp.edit().putInt("haptics", v).apply()
 
     /** The launcher's messaging app opens from the messages app's tile (off until turned on: it needs SMS access). */
     var messagesOn: Boolean

@@ -312,6 +312,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.winlauncher.app.core.Haptics.init(applicationContext)
         state = LauncherState(Prefs(this))
         // The quick settings tile did the same as the notifications tile (both open the action center): gone
         if (state.isPinned(QUICK_TILE)) state.unpinKey(QUICK_TILE)
@@ -769,7 +770,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         when (state.lockMethod) {
             LockMethod.Admin -> if (isLockAdmin()) runCatching { policy.lockNow() } else state.doubleTapLock = false
             LockMethod.Access -> if (!LockService.lockNow()) {
-                if (LockService.isOn(this)) toast("The screen lock is starting. Try again.")
+                if (LockService.isOn(this)) toast("The screen lock is starting. Try again.", warn = false)
                 else { state.doubleTapLock = false; toast("Turn the screen lock on again in Win Settings") }
             }
             LockMethod.Screen -> startBlackout()
@@ -839,7 +840,11 @@ class MainActivity : ComponentActivity(), LauncherActions {
         }
     }
 
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    /** A short message; [warn] (most of them: something could not be done) also gives two quick taps. */
+    private fun toast(text: String, warn: Boolean = true) {
+        if (warn) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Double, com.winlauncher.app.core.HapticArea.Warnings)
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
 
     /** The picked contact's name and lasting lookup link; the picker's grant allows this one read. */
     private fun addPicked(uri: Uri, asTile: Boolean = false) {
@@ -880,7 +885,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
                     contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } != null
                 }.getOrDefault(false)
             }
-            toast(if (ok) "Backup saved" else "Could not save the backup")
+            toast(if (ok) "Backup saved" else "Could not save the backup", warn = !ok)
         }
     }
 
@@ -893,7 +898,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 }.getOrDefault(false)
             }
             if (ok) {
-                toast("Backup restored")
+                toast("Backup restored", warn = false)
                 recreate()
             } else toast("That file is not a Win Launcher backup")
         }

@@ -553,7 +553,10 @@ private fun RowScope.PadKey(label: String, letters: String, height: Dp, descript
             .height(height)
             .background(if (pressed) p.accent else base)
             .semantics { contentDescription = description }
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = source, indication = null, role = Role.Button) {
+                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Keys)
+                onClick()
+            },
         contentAlignment = Alignment.Center
     ) {
         if (call) Glyph(Glyphs.phone, Color.White, 28.dp)

@@ -211,7 +211,11 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
                     favs = favs,
                     animate = state.animations && !v.instant,
                     actions = actions,
-                    onFavourite = { item, on -> favs = lib.setFavourite(item.id, on) },
+                    onFavourite = { item, on ->
+                        // A rising tap with the heart; a light one taking it away
+                        com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Pop.takeIf { on } ?: com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Photos)
+                        favs = lib.setFavourite(item.id, on)
+                    },
                     onDeleted = { gone, at ->
                         reload++
                         album = album?.let { a -> a.copy(items = a.items - gone).takeIf { it.items.isNotEmpty() } }
@@ -430,7 +434,7 @@ private fun Thumb(
             .combinedClickable(
                 interactionSource = press,
                 indication = null,
-                onLongClick = pick?.let { pk -> { pk.on = true; pk.toggle(item.id) } },
+                onLongClick = pick?.let { pk -> { if (!pk.on) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Thud, com.winlauncher.app.core.HapticArea.Photos); pk.on = true; pk.toggle(item.id) } },
                 onClick = {
                     if (pick?.on == true) pick.toggle(item.id)
                     else onOpen(where[0]?.takeIf { it.isAttached }?.boundsInWindow())
@@ -723,7 +727,11 @@ private fun ZoomPage(item: MediaItem, lib: MediaLibrary, onTap: () -> Unit, onZo
                         if (fingers >= 2 || scale > 1.01f) {
                             val z = event.calculateZoom()
                             val pan = event.calculatePan()
+                            val before = scale
                             scale = (scale * z).coerceIn(1f, 5f)
+                            // A heavy tap on reaching the largest size, a light one back at the smallest
+                            if (scale >= 5f && before < 5f) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Thud, com.winlauncher.app.core.HapticArea.Photos)
+                            if (scale <= 1f && before > 1f) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Photos)
                             offset = if (scale <= 1.01f) Offset.Zero else clamp(offset + pan)
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }

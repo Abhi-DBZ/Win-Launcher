@@ -8,6 +8,8 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Weather tile only: fetches the forecast for the chosen place from Open-Meteo -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Haptics: short taps on long press, tile moves, buttons (granted with the app, no pop-up) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Optional: weather for where you are; asked only if you choose "use my location" -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Optional: next event on the calendar tile -->

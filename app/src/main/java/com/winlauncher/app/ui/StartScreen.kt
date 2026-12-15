@@ -550,7 +550,7 @@ fun StartScreen(
                 .pointerInput(state.doubleTapLock, state.editingId != null) {
                     detectTapGestures(
                         onDoubleTap = if (state.doubleTapLock && state.editingId == null) ({ _: Offset -> onDoubleTapEmpty() }) else null,
-                        onTap = { if (state.editingId != null) state.editingId = null }
+                        onTap = { if (state.editingId != null) { hapt(com.winlauncher.app.core.Feel.Tick); state.editingId = null } }
                     )
                 }
                 .nestedScroll(pullDown)
@@ -590,10 +590,16 @@ fun StartScreen(
                             folderOpen = folderId == m.tile.id && state.editingId == null,
                             onReply = { state.openFolder = null; replyId = if (replyId == m.tile.id) null else m.tile.id },
                             onTap = {
-                                if (state.editingId != null) state.editingId = m.tile.id
+                                if (state.editingId != null) { if (state.editingId != m.tile.id) hapt(com.winlauncher.app.core.Feel.Tick); state.editingId = m.tile.id }
                                 else if (state.phase == Phase.Idle) onTileLaunch(m, outTotal)
                             },
-                            onLongPress = { if (state.phase == Phase.Idle) state.editingId = m.tile.id },
+                            onLongPress = {
+                                if (state.phase == Phase.Idle) {
+                                    // Holding a tile: a heavy tap as edit mode opens (a lighter one for another tile)
+                                    hapt(if (state.editingId == null) com.winlauncher.app.core.Feel.Thud else com.winlauncher.app.core.Feel.Tick)
+                                    state.editingId = m.tile.id
+                                }
+                            },
                             // Dropping on another tile only moves: folders are made in Win Settings
                             dragShift = autoScrolled,
                             onDragStart = { center, fingerY ->
@@ -603,17 +609,20 @@ fun StartScreen(
                                 autoScrolled.floatValue = 0f
                                 dragTo = vi
                                 dragId = m.tile.id
+                                hapt(com.winlauncher.app.core.Feel.Click)
                             },
                             onDragMove = { delta ->
                                 dragDelta.value = delta
                                 val c = dragCenter0.value + delta + Offset(0f, autoScrolled.floatValue)
-                                hoverIndex(c).let { if (it >= 0) dragTo = it }
+                                // A tick each time the tile settles over a new place
+                                hoverIndex(c).let { if (it >= 0) { if (it != dragTo) hapt(com.winlauncher.app.core.Feel.Tick); dragTo = it } }
                             },
                             onDragEnd = { drop ->
                                 val from = dragFrom
                                 val to = dragTo
                                 dragId = null
                                 dragTo = -1
+                                if (drop) hapt(com.winlauncher.app.core.Feel.Click)
                                 if (drop && from != null && to in models.indices && to != from) state.move(models[from].first, models[to].first)
                             },
                             onBounds = { r ->
@@ -708,8 +717,8 @@ fun StartScreen(
                 current = sizing.size,
                 cols = cols,
                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { pickerH.intValue = it.height },
-                onPick = { state.setSize(sizing.id, it) },
-                onDone = { state.sizingId = null }
+                onPick = { hapt(com.winlauncher.app.core.Feel.Click); state.setSize(sizing.id, it) },
+                onDone = { hapt(com.winlauncher.app.core.Feel.Tick); state.sizingId = null }
             )
         }
     }
@@ -1076,13 +1085,16 @@ private fun TileView(
                 }
             }
             EditButton(Glyphs.pencil, "Edit ${m.label}", btn, Modifier.align(Alignment.TopStart).padding(3.dp)) {
+                hapt(com.winlauncher.app.core.Feel.Click)
                 state.editKey = m.tile.key
             }
             EditButton(Glyphs.close, "Unpin ${m.label}", btn, Modifier.align(Alignment.TopEnd).padding(3.dp)) {
+                hapt(com.winlauncher.app.core.Feel.Click)
                 state.unpin(m.tile.id, m.label)
             }
             // Opens the size picker (every size at once, instead of stepping through them)
             EditButton(Glyphs.resize, "Change the size of ${m.label}", btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
+                hapt(com.winlauncher.app.core.Feel.Click)
                 state.sizingId = if (state.sizingId == m.tile.id) null else m.tile.id
             }
         }
@@ -2428,3 +2440,6 @@ private fun buildModel(
     val reply = note?.takeIf { it.canReply && it.key.isNotEmpty() && front is Face.Iconic }
     return TileModel(t, app, app.label, front, back, null, reply = reply)
 }
+
+/** A haptic tap on Start (Win Settings > haptics > Start). */
+private fun hapt(feel: com.winlauncher.app.core.Feel) = com.winlauncher.app.core.Haptics.play(feel, com.winlauncher.app.core.HapticArea.Start)

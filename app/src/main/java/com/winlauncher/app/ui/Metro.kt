@@ -221,6 +221,14 @@ fun MetroPage(
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = startPivot.coerceIn(0, (pivots.size - 1).coerceAtLeast(0))) { pivots.size }
+    // A light tick each time another section settles (not when the page opens)
+    LaunchedEffect(pager) {
+        var last = pager.settledPage
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { now ->
+            if (now != last) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Pages)
+            last = now
+        }
+    }
     val density = LocalDensity.current
     val homeExit = LocalHomeExit.current
     val motion = remember { PageMotion(Animatable(if (turnstile) 0f else 1f), homeExit, 14f * density.density) }
@@ -462,6 +470,7 @@ private fun FeatherColumn(spacing: androidx.compose.ui.unit.Dp, motion: PageMoti
 @Composable
 fun MetroAppBar(actions: List<BarAction>) {
     val p = LocalPalette.current
+    val area = LocalHapticArea.current
     var named by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD))) {
         Box(Modifier.fillMaxWidth()) {
@@ -471,7 +480,7 @@ fun MetroAppBar(actions: List<BarAction>) {
             ) {
                 actions.forEach { a ->
                     Column(
-                        Modifier.width(68.dp).plainClick(a.label) { named = false; a.onClick() },
+                        Modifier.width(68.dp).plainClick(a.label) { named = false; com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, area); a.onClick() },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(Modifier.size(36.dp).border(1.5.dp, p.fg, CircleShape), contentAlignment = Alignment.Center) {
@@ -663,11 +672,12 @@ fun MetroSlider(value: Float, steps: Int = 0, modifier: Modifier = Modifier, onC
 @Composable
 fun MetroButton(text: String, rounded: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val area = LocalHapticArea.current
     Box(
         modifier
             .height(46.dp)
             .border(2.dp, p.fg, shapeOf(rounded))
-            .plainClick(text, onClick)
+            .plainClick(text) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, area); onClick() }
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {

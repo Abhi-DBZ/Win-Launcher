@@ -310,6 +310,7 @@ fun AppListScreen(
                         Box(Modifier.fillMaxWidth().background(p.bg)) {
                             LetterBox(letter, state.rounded, Modifier.padding(top = 10.dp, bottom = 6.dp)) {
                                 focus.clearFocus(); keyboard?.hide(); jumpOpen = true
+                                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Apps)
                             }
                         }
                     }
@@ -332,6 +333,7 @@ fun AppListScreen(
                                 }
                             },
                             onLongPress = {
+                                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Thud, com.winlauncher.app.core.HapticArea.Apps)
                                 if (selecting) picked = if (app.key in picked) picked - app.key else picked + app.key
                                 else menuFor = app.key
                             },
@@ -429,6 +431,7 @@ fun AppListScreen(
                 present = headerIndex.keys,
                 rounded = state.rounded,
                 onPick = { letter ->
+                    com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Apps)
                     jumpOpen = false
                     headerIndex[letter]?.let { idx -> scope.launch { listState.scrollToItem(idx) } }
                 },

@@ -143,6 +143,7 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
         scope.launch {
             val ok = withContext(Dispatchers.IO) { saveCopy(context, lib, item, e) }
             saving = false
+            com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Pop.takeIf { ok } ?: com.winlauncher.app.core.Feel.Double, com.winlauncher.app.core.HapticArea.Photos)
             Toast.makeText(context, if (ok) "Saved as a new photo in Edited" else "Couldn't save the photo", Toast.LENGTH_SHORT).show()
             if (ok) { onSaved(); onClose() }
         }
@@ -185,7 +186,7 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                                 val on = shape == i
                                 Box(
                                     Modifier.border(1.5.dp, if (on) p.accent else Color(0xFF666666)).background(if (on) p.accent else Color.Transparent)
-                                        .plainClick(name) { pickShape(i) }.padding(horizontal = 14.dp, vertical = 6.dp)
+                                        .plainClick(name) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Photos); pickShape(i) }.padding(horizontal = 14.dp, vertical = 6.dp)
                                 ) { BasicText(name, style = textStyle(15, color = Color.White)) }
                             }
                         }
@@ -204,7 +205,7 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                                     if (look == Look.None) null
                                     else ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(colourMatrix(Edit(look = look)).array))
                                 }
-                                Column(Modifier.plainClick(look.label) { edit = edit.copy(look = look) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.plainClick(look.label) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Photos); edit = edit.copy(look = look) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(Modifier.size(72.dp).border(if (on) 3.dp else 0.dp, if (on) p.accent else Color.Transparent)) {
                                         small?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = lf, modifier = Modifier.fillMaxSize().padding(if (on) 3.dp else 0.dp)) }
                                     }
@@ -247,7 +248,7 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
 /** A round button with its name under it, as in the app bar. */
 @Composable
 private fun RoundTool(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, mirror: Boolean = false, onClick: () -> Unit) {
-    Column(Modifier.width(84.dp).plainClick(label, onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(84.dp).plainClick(label) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Photos); onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(40.dp).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
             Glyph(icon, Color.White, 18.dp, if (mirror) Modifier.graphicsLayer { scaleX = -1f } else Modifier)
         }
@@ -258,8 +259,14 @@ private fun RoundTool(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 
 /** A bar from -100 to +100 with its middle marked; drag or tap. */
 @Composable
-private fun EditSlider(label: String, value: Float, accent: Color, onChange: (Float) -> Unit) {
+private fun EditSlider(label: String, value: Float, accent: Color, onChange0: (Float) -> Unit) {
     var width by remember { mutableFloatStateOf(1f) }
+    val now by androidx.compose.runtime.rememberUpdatedState(value)
+    // A tick as the value reaches or passes the middle (0)
+    val onChange: (Float) -> Unit = { v ->
+        if ((v == 0f && now != 0f) || (v * now < 0f)) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Photos)
+        onChange0(v)
+    }
     val density = LocalDensity.current
     fun at(x: Float) = ((x / width) * 2f - 1f).coerceIn(-1f, 1f).let { if (kotlin.math.abs(it) < 0.04f) 0f else it }
     Column(Modifier.fillMaxWidth()) {
@@ -336,7 +343,11 @@ private fun CropFrame(crop: Rect, ratio: Float?, accent: Color, onChange: (Rect)
                     onDrag = { change, d ->
                         if (mode < 0) return@detectDragGestures
                         change.consume()
+                        val before = live
                         live = dragCrop(live, mode, d.x / size.width, d.y / size.height, ratio)
+                        fun centred(a: Float) = kotlin.math.abs(a - 0.5f) < 0.006f
+                        if ((centred(live.center.x) && !centred(before.center.x)) || (centred(live.center.y) && !centred(before.center.y)))
+                            com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Photos)
                         onChange(live)
                     }
                 )

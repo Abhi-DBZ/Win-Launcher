@@ -85,6 +85,8 @@ fun permissionsOf(
             com.winlauncher.app.core.StorageBreakdown.hasAccess(context)) {
             com.winlauncher.app.core.StorageBreakdown.accessIntents(context).firstOrNull { actions.startIntent(it) }
         })
+        // Granted with the app (no pop-up): listed so every permission the launcher uses is here
+        add(Perm("Vibration", "Haptics: the short taps you feel on Start. Strength in gestures+animations.", true) { })
         add(Perm("Install updates", "Installs new versions of Win Launcher, only after you tap install.", context.packageManager.canRequestPackageInstalls()) {
             actions.startIntent(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))) ||
                 actions.startIntent(appDetails(context))

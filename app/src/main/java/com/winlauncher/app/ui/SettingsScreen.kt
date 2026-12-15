@@ -116,6 +116,7 @@ fun WinSettingsScreen(
                 MetroItem("app list", listOfNotNull(if (state.letterSquare) "letter square" else null, if (state.showRecents) "recent apps" else null, if (state.hidden.isEmpty()) "nothing hidden" else "${state.hidden.size} hidden").joinToString(" · ")) { page = "app list" }
                 MetroItem("live tiles", if (state.liveTiles) "on" + if (state.notificationAccess) " · notifications allowed" else "" else "off") { page = "live tiles" }
                 MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.portraitOnly) "portrait only" else null, if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
+                MetroItem("haptics", hapticsSummary(state)) { page = "haptics" }
                 MetroItem("add a tile", "new folder, clock, weather, photos, people...") { page = "add a tile" }
                 run {
                     val perms = permissionsOf(LocalContext.current, state, repo, live, weather, actions)
@@ -213,6 +214,8 @@ internal val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Unread counts", "live tiles", "badge number unread count"),
     Triple("Live tiles from your apps", "live tiles", "notification access notifications"),
     Triple("Animations", "gestures+animations", "turnstile tilt motion"),
+    Triple("Haptics strength", "haptics", "vibration vibrate haptic feedback touch off light normal strong"),
+    Triple("Haptics where", "haptics", "vibration haptic start app list sections settings keys calculator dialer messaging clock music photos video editor warnings"),
     Triple("Animate with news", "gestures+animations", "live tiles notifications flip"),
     Triple("Animate with nothing new", "gestures+animations", "idle live tiles flip name people"),
     Triple("Motion: flip, slide up, peek", "gestures+animations", "flip slide peek animation live tile"),
@@ -291,6 +294,7 @@ internal fun SettingsPageContent(
         "add a tile" -> AddTilePage(state, live, actions)
         "live tiles" -> LiveTilesPage(state, live, actions)
         "gestures+animations" -> GesturesPage(state, actions)
+        "haptics" -> HapticsPage(state)
         "hidden apps" -> HiddenAppsPage(state, repo, actions)
         "app list" -> AppListPage(state, onOpen)
         "backup+updates" -> BackupUpdatesPage(state, actions)
@@ -705,11 +709,40 @@ private fun LiveTilesPage(state: LauncherState, live: LiveInfo, actions: Launche
     Hint("Each tile can be made still on its own: hold it, tap the pencil and turn off Live tile. Live tiles only move while Start is on screen, and stay still in battery saver or under 15% battery.")
 }
 
+private fun hapticsSummary(state: LauncherState): String {
+    if (state.haptics == 0) return "off"
+    val strength = when (state.haptics) { 1 -> "light"; 3 -> "strong"; else -> "normal" }
+    val all = com.winlauncher.app.core.HapticArea.entries.size
+    val on = com.winlauncher.app.core.HapticArea.entries.count { it.key !in state.hapticsOff }
+    return "$strength · " + if (on == all) "everywhere" else "$on of $all places"
+}
+
+/** Win Settings > haptics: how strong the taps are, and where they happen (each place on its own). */
+@Composable
+private fun HapticsPage(state: LauncherState) {
+    SectionTitle("Strength")
+    ChoiceRow(listOf("Off" to 0, "Light" to 1, "Normal" to 2, "Strong" to 3), state.haptics, state.rounded) {
+        state.haptics = it
+        com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, null)
+    }
+    Hint("Uses your phone's fine vibration effects where it has them (OnePlus 12 and similar), short pulses elsewhere. Each tap lasts a few hundredths of a second.")
+    SectionTitle("Where")
+    if (state.haptics == 0) Hint("Haptics are off. Pick a strength above to feel them in the places switched on below.")
+    com.winlauncher.app.core.HapticArea.entries.forEach { area ->
+        SwitchRow(area.title, area.sub, area.key !in state.hapticsOff, state.rounded) { on ->
+            state.hapticsOff = if (on) state.hapticsOff - area.key else state.hapticsOff + area.key
+            // A sample of what that place feels like, when switched on
+            if (on) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, null)
+        }
+    }
+}
+
 @Composable
 private fun GesturesPage(state: LauncherState, actions: LauncherActions) {
     SwitchRow("Animations", "Turnstile when apps open, tilt when you press a tile", state.animations, state.rounded) {
         state.animations = it
     }
+    Hint("Haptics (the short taps you feel) have their own page: Win Settings > haptics.")
     // Both switches set every tile at once; a tile's own menu can still change it for that tile afterwards
     SectionTitle("Live tiles, for all tiles")
     if (!state.liveTiles) Hint("Live tiles are off (Settings > live tiles), so no tile animates.")

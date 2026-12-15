@@ -288,7 +288,12 @@ private data class K(val label: String, val description: String = label, val kin
 @Composable
 private fun KeyRow(height: Dp, keys: List<K>, onPress: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        keys.forEach { k -> Key(k, height) { onPress(k.send) } }
+        keys.forEach { k ->
+            Key(k, height) {
+                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Keys)
+                onPress(k.send)
+            }
+        }
     }
 }
 

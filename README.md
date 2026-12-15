@@ -157,6 +157,7 @@ Every release is signed with the same key, so new versions install over the old 
 | SMS, read and send (optional, asked when you turn on the messaging app) | Showing your conversations and sending replies. Your messages app stays the default, so it keeps receiving and notifying; Win Launcher cannot delete messages. Read only while the messaging app is open. |
 | Photos and videos (optional, asked when you open the built-in photos app) | Showing your photos and videos in the photos hub. Read on the phone only; delete always goes through Android's own confirmation. |
 | Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system. |
+| Vibration (granted with the app, no pop-up) | Haptics: short taps on Start, in the app list, Win Settings, the keypads, messaging, clock, music, photos and video. Strength and each place in Win Settings > haptics. |
 | Phone state (optional, phones with two SIMs) | Listing the SIMs, so a message can go from SIM 1 or SIM 2. |
 | Change system settings (optional, double-tap to lock the "screen off" way, the default) | Sets the screen timeout to its shortest for a moment so Android turns the screen off and locks it, then puts yours back. Fingerprint and banking apps keep working. |
 | Accessibility: Win Launcher screen lock (optional, double-tap to lock the "accessibility" way) | Presses Android's lock-screen action, instantly. It reads nothing on screen. Some banking and UPI apps refuse to open while it is on. |

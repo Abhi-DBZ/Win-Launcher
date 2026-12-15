@@ -486,6 +486,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
 
     fun playPause() {
         val c = controller ?: return
+        Haptics.play(Feel.Click, HapticArea.Music)
         val s = c.playbackState?.state
         runCatching {
             if (s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING) c.transportControls.pause()
@@ -495,6 +496,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
 
     fun skip(next: Boolean) {
         val c = controller ?: return
+        Haptics.play(Feel.Click, HapticArea.Music)
         runCatching { if (next) c.transportControls.skipToNext() else c.transportControls.skipToPrevious() }
     }
 

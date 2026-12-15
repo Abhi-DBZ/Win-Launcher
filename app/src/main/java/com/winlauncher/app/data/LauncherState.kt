@@ -133,6 +133,16 @@ class LauncherState(private val prefs: Prefs) {
     var letterSquare: Boolean
         get() = _letterSquare.value
         set(v) { _letterSquare.value = v; prefs.letterSquare = v }
+    private val _haptics = mutableStateOf(prefs.haptics.also { com.winlauncher.app.core.Haptics.level = it })
+    /** Haptics strength, 0 off .. 3 strong; also sets [com.winlauncher.app.core.Haptics.level]. */
+    var haptics: Int
+        get() = _haptics.value
+        set(v) { _haptics.value = v; prefs.haptics = v; com.winlauncher.app.core.Haptics.level = v }
+    private val _hapticsOff = mutableStateOf(prefs.hapticsOff.also { com.winlauncher.app.core.Haptics.off = it })
+    /** Haptic areas switched off (Win Settings > haptics); also sets [com.winlauncher.app.core.Haptics.off]. */
+    var hapticsOff: Set<String>
+        get() = _hapticsOff.value
+        set(v) { _hapticsOff.value = v; prefs.hapticsOff = v; com.winlauncher.app.core.Haptics.off = v }
     private val _portraitOnly = mutableStateOf(prefs.portraitOnly)
     /** Start (and the launcher's own apps) stay upright, as on Windows Phone: no rotate button from Android. */
     var portraitOnly: Boolean

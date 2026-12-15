@@ -418,7 +418,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
                     !allowed -> Column(Modifier.padding(horizontal = 20.dp)) {
                         ActionRow("Allow contacts", "Your people, their photos, favourites and groups show here. Nothing leaves your phone.", askContacts)
                     }
-                    page == 0 -> AllPeople(contacts, state, repo, open, allList, onLetters = { jumpOpen = true }, onIndex = { letterIndex = it })
+                    page == 0 -> AllPeople(contacts, state, repo, open, allList, onLetters = { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Apps); jumpOpen = true }, onIndex = { letterIndex = it })
                     page == 1 -> FavoritePeople(contacts, state, repo, open)
                     page == 2 -> GroupList(groups, state, repo, open)
                     else -> RecentPeople(calls, callsAllowed, state, repo, open, actions)
@@ -437,6 +437,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
                 present = letterIndex.keys,
                 rounded = state.rounded,
                 onPick = { letter ->
+                    com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Apps)
                     jumpOpen = false
                     letterIndex[letter]?.let { at -> scope.launch { allList.scrollToItem(at) } }
                 },

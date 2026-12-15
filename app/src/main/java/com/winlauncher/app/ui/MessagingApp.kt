@@ -395,6 +395,7 @@ private fun ConversationPage(
         if (body.isEmpty()) return@send
         if (!sms.canSend()) { sms.allowRestricted(); actions.requestPermission(Manifest.permission.SEND_SMS); return@send }
         error = sms.send(c.address, body, sim?.subId ?: -1)
+        com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Pop.takeIf { error == null } ?: com.winlauncher.app.core.Feel.Double, com.winlauncher.app.core.HapticArea.Messaging)
         if (error == null) { text = ""; sms.setDraft(c.address, "") }
     }
     val is24 = android.text.format.DateFormat.is24HourFormat(context)

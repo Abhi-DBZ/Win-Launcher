@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.42 (2026-12-15)
+- Haptics across the launcher, with a page of their own: Win Settings > haptics. Strength: off, light,
+  normal (default) or strong. Each place can be switched on or off on its own:
+  - Start: a tick on tapping a tile, a heavy tap when holding one opens edit mode, a click lifting a tile,
+    a tick each time it settles over a new place, a click dropping it, clicks on edit, unpin, resize and
+    each size; a tick pulling down for the action center, a click on double-tap to lock.
+  - App list and letters: a heavy tap holding an app for its menu, clicks opening the letter grid and
+    picking a letter (also in People).
+  - Swiping between sections: a light tick when the next section settles.
+  - Win Settings and buttons: switches (a click on, a tick off), choices, drop-down lists, buttons, app bars.
+  - Phone and calculator keys: a tick on each key.
+  - Messaging: a rising tap when a message is sent, two quick taps if it fails.
+  - Clock: timer steps, start, pause, stop; stopwatch start, stop and laps.
+  - Music: play, pause, next and previous (music app and tile).
+  - Photos and video: a heavy tap holding a photo to select, a rising tap with the favourite heart, taps at
+    the zoom limits, a tick every 10% dragging the video bar, editor ticks as a slider passes 0 and as the
+    crop lines up with the middle, a rising tap when an edit is saved.
+  - Warnings: two quick taps when something can't be done.
+- Uses the phone's fine vibration effects where it has them (OnePlus 12 and similar), short pulses elsewhere.
+- Permissions page lists Vibration (granted with the app).
+
 ## 0.9.41 (2026-12-14)
 - People tile: people with no photo are plain squares in shades of the tile colour (the colour, two lighter,
   one darker), as on Windows Phone 8.1, and they keep turning over. The people hub's squares use the same

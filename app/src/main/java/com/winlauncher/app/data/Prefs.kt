@@ -18,7 +18,7 @@ enum class RefreshMode { Dynamic, High, Auto }
 
 /**
  * The user's own look for one app or built-in tile; null fields keep the default.
- * [icon] is "pack:<icon pack package>/<drawable name>".
+ * [icon] is "pack:<icon pack package>/<drawable name>", or "file:<name>" for a picture from the gallery.
  */
 data class AppCustom(
     val label: String? = null,
@@ -36,11 +36,16 @@ data class AppCustom(
     /** Turns over to show notifications, events or info. Null = as Win Settings > gestures+animations says. */
     val news: Boolean? = null,
     /** Turns over to its name when there is nothing new. Null = as Win Settings > live tiles says. */
-    val idle: Boolean? = null
+    val idle: Boolean? = null,
+    /** A gallery picture: false shows it at icon size on the tile colour. Null = it fills the whole tile. */
+    val pictureFill: Boolean? = null
 ) {
+    /** The icon is a gallery picture that covers the whole tile. */
+    val fillsTile: Boolean get() = icon?.startsWith("file:") == true && pictureFill != false
+
     val isEmpty: Boolean
         get() = label == null && icon == null && tileColor == null && labelColor == null && iconScale == null && live == null && badge == null && anim == null &&
-            news == null && idle == null
+            news == null && idle == null && pictureFill == null
 }
 
 /** A favourite contact on the people tile. [lookup] is the contact's lookup URI. */
@@ -190,6 +195,9 @@ class Prefs(context: Context) {
     var messagesOn: Boolean
         get() = sp.getBoolean("messages_on", false)
         set(v) = sp.edit().putBoolean("messages_on", v).apply()
+    var mediaControls: Boolean
+        get() = sp.getBoolean("media_controls", true)
+        set(v) = sp.edit().putBoolean("media_controls", v).apply()
     var brightnessSlider: Boolean
         get() = sp.getBoolean("brightness_slider", true)
         set(v) = sp.edit().putBoolean("brightness_slider", v).apply()
@@ -340,6 +348,7 @@ class Prefs(context: Context) {
                 c.anim?.let { j.put("anim", it) }
                 c.news?.let { j.put("news", it) }
                 c.idle?.let { j.put("idle", it) }
+                c.pictureFill?.let { j.put("pictureFill", it) }
                 o.put(key, j)
             }
             return o.toString()
@@ -361,7 +370,8 @@ class Prefs(context: Context) {
                         badge = if (j.has("badge")) j.getBoolean("badge") else null,
                         anim = if (j.has("anim")) j.getString("anim") else null,
                         news = if (j.has("news")) j.getBoolean("news") else null,
-                        idle = if (j.has("idle")) j.getBoolean("idle") else null
+                        idle = if (j.has("idle")) j.getBoolean("idle") else null,
+                        pictureFill = if (j.has("pictureFill")) j.getBoolean("pictureFill") else null
                     )
                 }
             }.getOrDefault(emptyMap())

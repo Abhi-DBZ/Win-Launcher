@@ -102,7 +102,7 @@ fun WinSettingsScreen(
     val updates by actions.updater.state.collectAsState()
 
     Box(Modifier.fillMaxSize()) {
-        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose, turnstile = state.animations, covered = page != null) { pivot ->
+        MetroPage(app = "win settings", pivots = listOf("system", "applications"), onBack = onClose, turnstile = state.animations, covered = page != null || state.widgetPickerOpen) { pivot ->
             SettingsSearch(query, state.rounded) { query = it }
             if (query.isNotBlank()) {
                 // Every option by name: tapping one opens the page it is on
@@ -117,7 +117,6 @@ fun WinSettingsScreen(
                 MetroItem("live tiles", if (state.liveTiles) "on" + if (state.notificationAccess) " · notifications allowed" else "" else "off") { page = "live tiles" }
                 MetroItem("gestures+animations", listOfNotNull(if (state.animations) "animations on" else "animations off", if (state.portraitOnly) "portrait only" else null, if (state.doubleTapLock) "double-tap to lock" else null).joinToString(" · ")) { page = "gestures+animations" }
                 MetroItem("haptics", hapticsSummary(state)) { page = "haptics" }
-                MetroItem("add a tile", "new folder, clock, weather, photos, people...") { page = "add a tile" }
                 run {
                     val perms = permissionsOf(LocalContext.current, state, repo, live, weather, actions)
                     val off = perms.count { !it.allowed }
@@ -137,22 +136,31 @@ fun WinSettingsScreen(
                 MetroItem("home app", if (state.isDefaultHome) "Win Launcher is your home app" else "tap to make Win Launcher your home app") { actions.openHomeSettings() }
                 MetroItem("about", "version ${actions.version}, font, source code, guide") { page = "about" }
             } else {
-                GroupLabel("built-in apps")
+                // One entry per app: its options and its tile on Start are both on its own page
+                fun st(key: String) = if (state.isPinned(key)) " · on Start" else ""
+                val games = com.winlauncher.app.data.GAMES_TILE
+                GroupLabel("apps and tiles")
                 MetroItem("phone", if (state.isOn(InnerApp.Phone)) "history, contacts, speed dial, keypad" else "off · tile opens your phone app") { page = "phone" }
                 MetroItem("messaging", if (state.isOn(InnerApp.Messages)) "conversations, OTP codes, SIM choice" else "off · tile opens your messages app") { page = "messaging" }
-                MetroItem("clock", if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") { page = "clock" }
-                MetroItem("music", if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") { page = "music" }
+                MetroItem("people", (if (state.people.isEmpty()) "nobody yet" else "${state.people.size} people") + st(PEOPLE_TILE)) { page = "people" }
+                MetroItem("photos", (if (state.photosApp == com.winlauncher.app.data.PHOTOS_BUILTIN) "built-in photos app" else if (state.tilePhotos.isEmpty()) "no pictures yet" else "${state.tilePhotos.size} pictures") + st(PHOTOS_TILE)) { page = "photos" }
                 MetroItem("calendar", if (live.hasCalendarPermission()) "tile opens " + if (state.calendarAgenda) "the agenda" else "your calendar app" else "no access yet") { page = "calendar" }
-                MetroItem("action center", if (state.isOn(InnerApp.Notifications)) "pull Start down: quick settings and notifications" + (if (state.notificationAccess) "" else " · no access yet") else "off") { page = "action center" }
-                MetroItem("calculator", if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") { page = "calculator" }
-                MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") else "off · tile hidden") { page = "notes" }
-                MetroItem("storage", if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") { page = "storage" }
+                MetroItem("clock", (if (state.isOn(InnerApp.Clock)) "alarms, world clocks, timer, stopwatch" + (if (state.worldClocks.isNotEmpty()) " · ${state.worldClocks.size} cities" else "") else "off · tile opens your clock app") + st(CLOCK_TILE)) { page = "clock" }
+                MetroItem("weather", (weather.cityName?.let { if (weather.useLocation) "my location" else it } ?: if (weather.useLocation) "my location" else "no place yet") + st(WEATHER_TILE)) { page = "weather" }
+                MetroItem("music", (if (state.isOn(InnerApp.Music)) "player page with seek bar and queue" else "off · tile opens the player app") + st(MUSIC_TILE)) { page = "music" }
+                MetroItem("games", "your games in one place" + st(games)) { page = "games" }
+                MetroItem("calculator", (if (state.isOn(InnerApp.Calc)) "standard, scientific, converter" else "off · tile opens your calculator app") + st(CALC_TILE)) { page = "calculator" }
+                MetroItem("notes", if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) "no notes yet" else "${state.notes.size} notes") + st(NOTES_TILE) else "off · tile hidden") { page = "notes" }
+                MetroItem("storage", (if (state.isOn(InnerApp.Storage)) "free space, memory, clean-up" else "off · tile opens Android's storage settings") + st(STORAGE_TILE)) { page = "storage" }
+                MetroItem("battery", "level, charging, time left" + st(BATTERY_TILE)) { page = "battery" }
+                MetroItem("steps", "goal ${"%,d".format(state.stepGoal)}" + st(STEPS_TILE)) { page = "steps" }
+                MetroItem("action center", if (state.isOn(InnerApp.Notifications)) "quick settings, music buttons, notifications" + (if (state.notificationAccess) "" else " · no access yet") + st(ME_TILE) else "off") { page = "action center" }
+                MetroItem("win settings tile", if (state.isPinned(SETTINGS_TILE)) "on Start" else "off Start") { page = "win settings tile" }
                 Spacer(Modifier.height(4.dp))
-                GroupLabel("tile content")
-                MetroItem("weather", weather.cityName?.let { if (weather.useLocation) "my location" else it } ?: if (weather.useLocation) "my location" else "no place yet") { page = "weather" }
-                MetroItem("photos", if (state.photosApp == com.winlauncher.app.data.PHOTOS_BUILTIN) "built-in photos app" else if (state.tilePhotos.isEmpty()) "no pictures yet" else "${state.tilePhotos.size} pictures") { page = "photos" }
-                MetroItem("people", if (state.people.isEmpty()) "nobody yet" else "${state.people.size} people") { page = "people" }
-                MetroItem("steps", "goal ${"%,d".format(state.stepGoal)}") { page = "steps" }
+                GroupLabel("more to add")
+                MetroItem("new folder", "a name, a size and its apps") { state.pickFolder = NEW_FOLDER }
+                MetroItem("widget", "any app's widget as a tile") { actions.pickWidget() }
+                MetroItem("contact tile", "one person on their own tile") { actions.pickContactTile() }
             }
         }
         page?.let { name ->
@@ -222,7 +230,11 @@ internal val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Screen rotation: portrait only", "gestures+animations", "rotate rotation portrait landscape orientation"),
     Triple("Refresh rate", "gestures+animations", "hz 90 120 smooth ltpo display"),
     Triple("Double-tap to lock", "gestures+animations", "double tap lock screen off sleep accessibility device admin fingerprint bank"),
-    Triple("Add a tile or folder", "add a tile", "new folder tile pin"),
+    Triple("Add a tile, folder, widget or contact", "add a tile", "new folder tile pin widget contact start"),
+    Triple("Games tile", "games", "games hub tile pin"),
+    Triple("Battery tile", "battery", "battery charge level tile pin"),
+    Triple("Win Settings tile", "win settings tile", "settings tile pin"),
+    Triple("Music buttons in the action center", "action center", "play pause next previous song media controls quick settings"),
     Triple("Permissions", "permissions", "allow access permission"),
     Triple("Check for updates", "backup+updates", "update version download new"),
     Triple("Download updates on Wi-Fi", "backup+updates", "auto update wifi"),
@@ -302,10 +314,34 @@ internal fun SettingsPageContent(
         "backup" -> BackupPage(actions)
         "updates" -> UpdatesPage(state, actions)
         "about" -> AboutPage(state, actions, onLicence)
-        "weather" -> WeatherSection(state, weather, actions::requestPermission)
-        "photos" -> PhotosPage(state, repo, actions)
-        "people" -> PeoplePage(state, actions)
-        "steps" -> StepsPage(state, live, actions)
+        "weather" -> {
+            TileOnStart(WEATHER_TILE, state, live, actions)
+            WeatherSection(state, weather, actions::requestPermission)
+        }
+        "photos" -> {
+            TileOnStart(PHOTOS_TILE, state, live, actions)
+            PhotosPage(state, repo, actions)
+        }
+        "people" -> {
+            TileOnStart(PEOPLE_TILE, state, live, actions)
+            PeoplePage(state, actions)
+        }
+        "steps" -> {
+            TileOnStart(STEPS_TILE, state, live, actions)
+            StepsPage(state, live, actions)
+        }
+        "games" -> {
+            TileOnStart(com.winlauncher.app.data.GAMES_TILE, state, live, actions)
+            Hint("Tap the tile for the games hub. The phone says which apps are games.")
+        }
+        "battery" -> {
+            TileOnStart(BATTERY_TILE, state, live, actions)
+            Hint("Tap the tile for time to full or time left, battery health and temperature.")
+        }
+        "win settings tile" -> {
+            TileOnStart(SETTINGS_TILE, state, live, actions)
+            Hint("Without the tile, Win Settings is still the first row of the app list, and in the menu when you hold an empty spot on Start.")
+        }
         "calendar" -> CalendarPage(state, live, actions)
         "clock" -> SmallAppPage(
             state, InnerApp.Clock, CLOCK_TILE, TileSize.Wide, "Clock app",
@@ -573,6 +609,11 @@ private fun ActionCenterPage(state: LauncherState, actions: LauncherActions) {
     if (!on) return
     QuickActionsList(state)
     SwitchRow(
+        "Music buttons",
+        "The song playing or paused, with previous, play or pause, and next. Needs notification access.",
+        state.mediaControls, state.rounded
+    ) { state.mediaControls = it }
+    SwitchRow(
         "Brightness bar",
         "A brightness slider under the quick tiles, with auto at its end, as on Windows 10 Mobile.",
         state.brightnessSlider, state.rounded
@@ -635,25 +676,40 @@ internal val LocalInEditPage = androidx.compose.runtime.staticCompositionLocalOf
 /** Tiles that still work with their small app off (they open the phone's own app instead). */
 private val TILE_STAYS_WHEN_OFF = setOf(InnerApp.Clock, InnerApp.Storage, InnerApp.Music, InnerApp.Calc)
 
+/** Puts a built-in tile on Start at its usual size, or takes it off, and asks for what it needs to show something. */
+private fun pinBuiltIn(key: String, on: Boolean, state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    if (!on) { state.unpinKey(key); return }
+    state.pin(
+        key,
+        when (key) {
+            CLOCK_TILE, WEATHER_TILE, MUSIC_TILE -> TileSize.Wide
+            SETTINGS_TILE, CALC_TILE -> TileSize.Small
+            else -> TileSize.Medium
+        }
+    )
+    if (key == STEPS_TILE && !live.hasStepPermission()) actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+    if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) actions.pickTilePhotos()
+    if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
+}
+
+/** "Tile on Start" at the top of an app's page (not on the tile's own edit page, where it is there already). */
+@Composable
+private fun TileOnStart(key: String, state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    if (LocalInEditPage.current) return
+    val pinned = state.isPinned(key)
+    SwitchRow(
+        "Tile on Start",
+        tileBlurb(key) + if (pinned) " Hold it on Start to move or resize it." else " On puts it at the end of Start.",
+        pinned, state.rounded
+    ) { pinBuiltIn(key, it, state, live, actions) }
+}
+
+/** The quick list behind "add a tile" (hold an empty spot on Start): every built-in tile with a switch, folders, widgets. */
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Notifications, NOTES_TILE to InnerApp.Notes)
     val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, com.winlauncher.app.data.GAMES_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
         .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
-    fun pinTile(key: String, on: Boolean) {
-        if (!on) { state.unpinKey(key); return }
-        state.pin(
-            key,
-            when (key) {
-                CLOCK_TILE, WEATHER_TILE, MUSIC_TILE -> TileSize.Wide
-                SETTINGS_TILE, CALC_TILE -> TileSize.Small
-                else -> TileSize.Medium
-            }
-        )
-        if (key == STEPS_TILE && !live.hasStepPermission()) actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
-        if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) actions.pickTilePhotos()
-        if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
-    }
     // A new folder: name, size and apps on a page of its own (folders are not made by dragging)
     ActionRow("New folder", "Give it a name, a size and its apps. It goes at the end of Start.") { state.pickFolder = NEW_FOLDER }
     ActionRow("Widget", "Any app's widget as a tile. Hold it to move, resize or unpin it like other tiles.", actions::pickWidget)
@@ -662,7 +718,7 @@ private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherA
     // A switch per tile: on means it is on Start, so it is plain to see what is already there
     extra.forEach { key ->
         val on = state.isPinned(key)
-        SwitchRow(builtInName(key).orEmpty(), (if (on) "On Start. " else "") + tileBlurb(key), on, state.rounded) { pinTile(key, it) }
+        SwitchRow(builtInName(key).orEmpty(), (if (on) "On Start. " else "") + tileBlurb(key), on, state.rounded) { pinBuiltIn(key, it, state, live, actions) }
     }
     Hint("Apps are pinned from the app list: hold an app. A tile's own options (photos, people, place) are also on its edit page: hold the tile and tap the pencil.")
 }

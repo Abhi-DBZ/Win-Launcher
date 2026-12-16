@@ -51,8 +51,9 @@ walks through the colours, the gestures and the optional live-tile permissions.
 ### Start screen
 - **Tiles in many sizes**, from 1×1 to 6×6, on a grid of **4, 5 or 6 tiles per row**. Hold a tile to **drag**,
   **resize** (a picker shows every shape that fits) or **unpin** it, with undo.
-- **Edit any tile or app**: name, icon (from any Nova/ADW/Lawnchair **icon pack**), icon size, tile and name colour,
-  and live or still.
+- **Edit any tile or app**: name, icon (from any Nova/ADW/Lawnchair **icon pack**, or a **picture from your gallery** cut to a
+  square), icon size, tile and name colour, and live or still.
+- **Hold an empty spot** on Start to add a widget or a tile, or to open Win Settings.
 - **Folders** that open right on Start under their row, **widgets as tiles**, **contact tiles** and a **people tile**.
 - **Reply from a tile** *: answer the newest message (WhatsApp, Messages, Telegram...) in a box that swings down
   under the tile, without opening the app.
@@ -94,7 +95,7 @@ inside Win Launcher, in the Windows Phone style: swipe between pivots, with roun
 | Calculator | standard, scientific, converter |
 
 **Action center** *: pull Start down for the time, battery, quick settings you choose and order, a brightness bar,
-and notifications by app (swipe one away or clear all). Each built-in app can be turned off, so its tile opens the
+the song playing with previous, play and next, and notifications by app (swipe one away or clear all). Each built-in app can be turned off, so its tile opens the
 phone's own app instead.
 
 ### App list and motion
@@ -112,6 +113,8 @@ Laid out like Windows Phone settings, and the first row of the app list:
 - **start+theme**: 40 accent colours or any colour of your own; Dark, Light, like phone, a photo of yours across the
   tiles, or the phone's wallpaper.
 - **tiles**: tiles per row, spacing, square or rounded corners, icon packs.
+- **applications**: one page per built-in app with its options and its tile on Start, plus folders, widgets and contact
+  tiles.
 - **gestures+animations**, **permissions** (all in one place, with allow all), **hidden apps**, **backup** (save and
   restore to a file), **updates** (in-app updates from GitHub, with a notice when a new version is out).
 

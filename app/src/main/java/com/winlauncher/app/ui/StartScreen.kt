@@ -201,8 +201,10 @@ data class TileModel(
     val back: Face?,
     /** Built-in tiles draw a line icon instead of an app icon. */
     val glyph: ImageVector?,
-    /** Icon the user picked from an icon pack, "pack:<package>/<name>". */
+    /** Icon the user picked: "pack:<package>/<name>" from an icon pack, "file:<name>" from the gallery. */
     val iconSpec: String? = null,
+    /** The icon is a gallery picture that covers the whole tile. */
+    val pictureFill: Boolean = false,
     /** The user's tile colour, null for the accent (or the photo). */
     val tileColor: Color? = null,
     /** Colour of the name and the text on the tile. */
@@ -268,6 +270,8 @@ fun StartScreen(
     onOpenHomeSettings: () -> Unit,
     /** Double-tap on empty space (locks the phone when that is turned on). */
     onDoubleTapEmpty: () -> Unit,
+    /** An empty spot on Start was held. */
+    onHoldEmpty: () -> Unit,
     /** Start pulled down while at the top: the action center. */
     onPullDown: () -> Unit = {}
 ) {
@@ -550,6 +554,13 @@ fun StartScreen(
                 .pointerInput(state.doubleTapLock, state.editingId != null) {
                     detectTapGestures(
                         onDoubleTap = if (state.doubleTapLock && state.editingId == null) ({ _: Offset -> onDoubleTapEmpty() }) else null,
+                        // Holding an empty spot: the menu to add a widget or a tile, or open Win Settings
+                        onLongPress = {
+                            if (state.editingId == null && state.phase == Phase.Idle) {
+                                hapt(com.winlauncher.app.core.Feel.Thud)
+                                onHoldEmpty()
+                            }
+                        },
                         onTap = { if (state.editingId != null) { hapt(com.winlauncher.app.core.Feel.Tick); state.editingId = null } }
                     )
                 }
@@ -904,12 +915,14 @@ private fun TileView(
     val rootPos = remember { mutableStateOf(Offset.Zero) }
     val white = state.whiteIcons
     val pack = state.iconPack
-    val icon by produceState<ImageBitmap?>(null, m.tile.key, m.app?.key, white, pack, m.iconSpec, m.iconScale > 1.25f) {
+    // A picture that fills the tile is read at about the tile's size, an icon at icon size
+    val iconPx = if (m.pictureFill) max(wPx, hPx).let { s -> if (s <= 180f) 180 else if (s <= 360f) 360 else 720 } else if (m.iconScale > 1.25f) 288 else 160
+    val icon by produceState<ImageBitmap?>(null, m.tile.key, m.app?.key, white, pack, m.iconSpec, iconPx) {
         val sc = parseShortcut(m.tile.key)
         value = when {
             sc != null && m.app != null && m.iconSpec == null -> repo.shortcutIcon(m.app, sc.id) ?: repo.icon(m.app, white, 160, pack)
-            m.app != null -> repo.icon(m.app, white, if (m.iconScale > 1.25f) 288 else 160, pack, m.iconSpec)
-            m.iconSpec != null -> repo.specIcon(m.iconSpec)
+            m.app != null -> repo.icon(m.app, white, iconPx, pack, m.iconSpec)
+            m.iconSpec != null -> repo.specIcon(m.iconSpec, iconPx)
             else -> null
         }
     }
@@ -1535,7 +1548,7 @@ private fun FolderAppTile(
                 },
             contentAlignment = Alignment.Center
         ) {
-            icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(cell * 0.5f * (custom?.iconScale ?: 1f))) }
+            icon?.let { SquareIcon(it, custom?.fillsTile == true, cell * 0.5f * (custom?.iconScale ?: 1f), state.rounded) }
         }
         if (editing) {
             Box(
@@ -1643,7 +1656,7 @@ private fun FaceView(
 
     Box(Modifier.fillMaxSize().clip(shape).then(bgModifier)) {
         when (face) {
-            is Face.Iconic -> {
+            is Face.Iconic -> if (m.pictureFill && icon != null) PictureFace(face, icon, small, ink, reply = m.reply != null) else {
                 val hasPreview = !small && face.from != null
                 val wide = wDp > hDp * 1.5f
                 // A small tile with a count makes room for the number beside the icon, as on Windows Phone
@@ -1781,6 +1794,36 @@ private fun FaceView(
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 6.dp)
             )
         }
+    }
+}
+
+/**
+ * A tile with a gallery picture of the user's own: the picture covers the tile, with the unread count in the top
+ * corner and the newest message (if any) over the darkened picture. The name line is drawn by [FaceView].
+ */
+@Composable
+private fun PictureFace(face: Face.Iconic, picture: ImageBitmap, small: Boolean, ink: Color, reply: Boolean) {
+    Box(Modifier.fillMaxSize()) {
+        Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        val message = !small && face.from != null
+        if (message) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+        // A shade only along the bottom keeps the name readable on a bright picture
+        else if (!small) Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))
+            )
+        )
+        if (message) Column(Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (reply) 40.dp else 9.dp, bottom = 26.dp)) {
+            BasicText(face.from.orEmpty(), style = textStyle(13, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!face.text.isNullOrBlank()) BasicText(
+                face.text, style = textStyle(12, color = ink.copy(alpha = 0.9f)), maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (face.count > 0) BasicText(
+            if (face.count > 99) "99+" else face.count.toString(),
+            style = textStyle(if (small) 12 else 15, FontWeight.SemiBold, Color.White),
+            modifier = Modifier.align(Alignment.TopEnd).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = if (small) 5.dp else 7.dp, vertical = 1.dp)
+        )
     }
 }
 
@@ -1924,7 +1967,7 @@ private fun MiniAppIcon(app: AppItem, state: LauncherState, repo: AppRepository,
     val pack = state.iconPack
     val spec = state.customs[app.key]?.icon
     val bmp by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 96, pack, spec) }
-    bmp?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }
+    bmp?.let { SquareIcon(it, state.customs[app.key]?.fillsTile == true, size, state.rounded, radius = 3) }
 }
 
 @Composable
@@ -2251,6 +2294,7 @@ private fun withCustom(m: TileModel, c: AppCustom?): TileModel {
     return m.copy(
         label = c.label?.takeIf { it.isNotBlank() } ?: m.label,
         iconSpec = c.icon,
+        pictureFill = c.fillsTile,
         tileColor = c.tileColor?.let { Color(it) },
         textColor = c.labelColor?.let { Color(it) } ?: Color.White,
         iconScale = c.iconScale ?: 1f,

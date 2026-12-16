@@ -465,14 +465,14 @@ private fun RecentRow(apps: List<AppItem>, repo: AppRepository, state: LauncherS
         BasicText("recent", style = textStyle(15, FontWeight.SemiBold, p.muted), modifier = Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             apps.forEach { app ->
-                val icon by produceState<ImageBitmap?>(null, app.key, state.whiteIcons, state.iconPack) {
+                val icon by produceState<ImageBitmap?>(null, app.key, state.whiteIcons, state.iconPack, state.customs[app.key]?.icon) {
                     value = repo.icon(app, state.whiteIcons, 160, state.iconPack, state.customs[app.key]?.icon)
                 }
                 val tint = state.customs[app.key]?.tileColor?.let { Color(it) } ?: p.accent
                 Box(
                     Modifier.size(52.dp).background(tint, shapeOf(state.rounded)).plainClick("Open ${app.label}") { onLaunch(app) },
                     contentAlignment = Alignment.Center
-                ) { icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(34.dp)) } }
+                ) { icon?.let { SquareIcon(it, state.customs[app.key]?.fillsTile == true, 34.dp, state.rounded) } }
             }
         }
     }
@@ -576,7 +576,7 @@ private val SettingsSearch: List<SettingHit> = listOf(
     SettingHit("Win Settings: start+theme", listOf("accent", "colour", "color", "theme", "background", "dark"), winPage = "start+theme"),
     SettingHit("Win Settings: tiles", listOf("tiles per row", "columns", "spacing", "icon pack", "rounded"), winPage = "tiles"),
     SettingHit("Win Settings: app list", listOf("letter square", "recent apps", "app list"), winPage = "app list"),
-    SettingHit("Win Settings: add a tile", listOf("folder", "new folder", "tile"), winPage = "add a tile"),
+    SettingHit("Win Settings: add a tile", listOf("folder", "new folder", "tile", "widget"), winPage = "add a tile"),
     SettingHit("Win Settings: live tiles", listOf("live", "unread", "flip"), winPage = "live tiles"),
     SettingHit("Win Settings: gestures+animations", listOf("animations", "refresh rate", "double tap", "lock", "rotation", "portrait", "motion"), winPage = "gestures+animations"),
     SettingHit("Win Settings: permissions", listOf("permission", "allow"), winPage = "permissions"),
@@ -662,7 +662,7 @@ private fun AppRow(
                 Modifier.size(48.dp).background(boxColor, shapeOf(state.rounded)),
                 contentAlignment = Alignment.Center
             ) {
-                icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(32.dp)) }
+                icon?.let { SquareIcon(it, custom?.fillsTile == true, 32.dp, state.rounded) }
             }
             Spacer(Modifier.width(14.dp))
             BasicText(

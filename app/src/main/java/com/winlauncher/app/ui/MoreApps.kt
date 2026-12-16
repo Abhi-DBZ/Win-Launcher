@@ -657,7 +657,10 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             delay(15_000L)
         }
     }
-    val items by NotificationHub.items.collectAsState()
+    val allItems by NotificationHub.items.collectAsState()
+    // The song playing (or paused) has its own row with buttons, so its player's notification is not listed twice
+    val song = live.nowPlaying.takeIf { state.mediaControls && state.notificationAccess }
+    val items = remember(allItems, song?.packageName) { allItems.filterNot { it.media && it.packageName == song?.packageName } }
     val apps by repo.apps.collectAsState()
     val byPkg = remember(apps) { apps.filter { it.isMainUser }.associateBy { it.packageName } }
     fun label(pkg: String) = byPkg[pkg]?.let { state.customs[it.key]?.label?.takeIf { l -> l.isNotBlank() } ?: it.label } ?: pkg
@@ -787,6 +790,11 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                 onAuto = { quick.setAutoBrightness(!autoBright) },
                 onAllow = { actions.startIntent(quick.writeAccessIntent()) }
             )
+            if (song != null) SongRow(song, live, state.rounded, Modifier.graphicsLayer { alpha = part(260, 320) }) {
+                // The song opens the music page, or the player itself when the music page is off
+                if (state.isOn(com.winlauncher.app.data.InnerApp.Music)) { state.innerApp = com.winlauncher.app.data.InnerApp.Music; onClose() }
+                else if (live.openPlayer()) onClose()
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.notificationAccess && items.any { it.clearable }) BasicText(
                     "Clear all",
@@ -842,6 +850,30 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                 }
             }
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+}
+
+/** The song playing or paused: its art, title and artist, and previous, play or pause, and next. */
+@Composable
+private fun SongRow(song: com.winlauncher.app.core.NowPlaying, live: LiveInfo, rounded: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+    val p = LocalPalette.current
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).plainClick("Open ${song.title}", onOpen), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
+                song.art?.let { SquareIcon(it, true, 52.dp, rounded) } ?: Glyph(Glyphs.music, Color.White, 26.dp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                BasicText(song.title, style = textStyle(15, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (song.artist.isNotBlank()) BasicText(song.artist, style = textStyle(13, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Glyphs.prevSolid, "Previous song", 40) { live.skip(next = false) }
+            RoundButton(if (song.playing) Glyphs.pauseSolid else Glyphs.playSolid, if (song.playing) "Pause" else "Play", 48) { live.playPause() }
+            RoundButton(Glyphs.nextSolid, "Next song", 40) { live.skip(next = true) }
         }
     }
 }

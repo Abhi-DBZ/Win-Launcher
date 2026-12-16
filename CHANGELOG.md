@@ -1,58 +1,76 @@
 # Changelog
 
-## 0.9.42 (2026-12-15)
-- Haptics across the launcher, with a page of their own: Win Settings > haptics. Strength: off, light,
+## v0.9.43
+
+- **Action center**: the song playing or paused has its own row under the brightness bar, with previous, play or
+  pause, and next. Tap the song for the music page. The player's own notification is not listed a second time.
+  Turn the row off in Win Settings > action center.
+- **Win Settings**: one place per app. "Add a tile" is gone from the system list; under applications, each app's page
+  has its options and its tile on Start together. Games, battery and the Win Settings tile have a page too, and new
+  folder, widget and contact tile are at the end of the list.
+- **Hold an empty spot on Start**: a menu to add a widget, add a tile or open Win Settings.
+- **Your own picture as an icon**: edit a tile > icon > gallery. Move and zoom the picture in a square; it fills the
+  tile and the app's square in the app list, or shows at icon size. Your photo is not changed. Backups do not
+  include these pictures.
+- **Haptics**: the tap when you swipe between sections is firmer and comes as the page turns, not after it stops.
+
+## v0.9.42
+
+- **Haptics** across the launcher, with a page of their own: Win Settings > haptics. Strength: off, light,
   normal (default) or strong. Each place can be switched on or off on its own:
-  - Start: a tick on tapping a tile, a heavy tap when holding one opens edit mode, a click lifting a tile,
+  - **Start**: a tick on tapping a tile, a heavy tap when holding one opens edit mode, a click lifting a tile,
     a tick each time it settles over a new place, a click dropping it, clicks on edit, unpin, resize and
     each size; a tick pulling down for the action center, a click on double-tap to lock.
-  - App list and letters: a heavy tap holding an app for its menu, clicks opening the letter grid and
+  - **App list and letters**: a heavy tap holding an app for its menu, clicks opening the letter grid and
     picking a letter (also in People).
-  - Swiping between sections: a light tick when the next section settles.
-  - Win Settings and buttons: switches (a click on, a tick off), choices, drop-down lists, buttons, app bars.
-  - Phone and calculator keys: a tick on each key.
-  - Messaging: a rising tap when a message is sent, two quick taps if it fails.
-  - Clock: timer steps, start, pause, stop; stopwatch start, stop and laps.
-  - Music: play, pause, next and previous (music app and tile).
-  - Photos and video: a heavy tap holding a photo to select, a rising tap with the favourite heart, taps at
+  - **Swiping between sections**: a light tick when the next section settles.
+  - **Win Settings and buttons**: switches (a click on, a tick off), choices, drop-down lists, buttons, app bars.
+  - **Phone and calculator keys**: a tick on each key.
+  - **Messaging**: a rising tap when a message is sent, two quick taps if it fails.
+  - **Clock**: timer steps, start, pause, stop; stopwatch start, stop and laps.
+  - **Music**: play, pause, next and previous (music app and tile).
+  - **Photos and video**: a heavy tap holding a photo to select, a rising tap with the favourite heart, taps at
     the zoom limits, a tick every 10% dragging the video bar, editor ticks as a slider passes 0 and as the
     crop lines up with the middle, a rising tap when an edit is saved.
-  - Warnings: two quick taps when something can't be done.
-- Uses the phone's fine vibration effects where it has them (OnePlus 12 and similar), short pulses elsewhere.
-- Permissions page lists Vibration (granted with the app).
+  - **Warnings**: two quick taps when something can't be done.
+- **Feel**: uses the phone's fine vibration effects where it has them (OnePlus 12 and similar), short pulses elsewhere.
+- **Permissions page**: lists Vibration (granted with the app).
 
-## 0.9.41 (2026-12-14)
-- People tile: people with no photo are plain squares in shades of the tile colour (the colour, two lighter,
+## v0.9.41
+
+- **People tile**: people with no photo are plain squares in shades of the tile colour (the colour, two lighter,
   one darker), as on Windows Phone 8.1, and they keep turning over. The people hub's squares use the same
   shades.
-- Keyboard: launcher pages move up above the keyboard instead of being covered, so the box you type in
+- **Keyboard**: launcher pages move up above the keyboard instead of being covered, so the box you type in
   stays in sight (Win Settings, clock, people, everywhere).
-- Video player: Windows Phone style. The album name at the top; time played and time left over a thin
+- **Video player**: Windows Phone style. The album name at the top; time played and time left over a thin
   accent bar; round buttons for back 10 s, play/pause, forward 10 s and another app. It opens on the frame
   the viewer showed and switches to the video once it draws, with no black flash.
-- Photos: an editor of its own. Turn, flip and crop (free, original, square, 4:3, 16:9), brightness,
+- **Photos**: an editor of its own. Turn, flip and crop (free, original, square, 4:3, 16:9), brightness,
   contrast and colour, and looks (mono, sepia, warm, cool, vivid). Save adds the edited photo as a new one
   in Pictures/Edited and keeps the original. Another editor app is still in the app bar.
 
-## 0.9.40 (2026-12-14)
-- People: no black bar behind the letter boxes over the picture; the letters scroll with the list.
-- Photos: after deleting, every square shows its own picture again (squares reused for another picture
+## v0.9.40
+
+- **People**: no black bar behind the letter boxes over the picture; the letters scroll with the list.
+- **Photos**: after deleting, every square shows its own picture again (squares reused for another picture
   kept the old one, so a deleted photo seemed to stay or the wrong one seemed to go). An open album
   updates too.
-- Photos: videos play in Win Launcher's own player: full screen, play/pause, a bar to drag along the
+- **Photos**: videos play in Win Launcher's own player: full screen, play/pause, a bar to drag along the
   video, the time; double-tap to pause, the controls hide while it plays, it pauses when you leave.
   "Open in another app" stays one tap away, and is offered if a video can't be played here.
 
-## 0.9.39 (2026-12-14)
-- Widgets: Win Launcher's own widget list. One row per app however many widgets it has; tap it to unfold
+## v0.9.39
+
+- **Widgets**: Win Launcher's own widget list. One row per app however many widgets it has; tap it to unfold
   its widgets, each with a preview of how it looks, its size in Start blocks and its description. Search
   finds apps and widgets. The phone's own list is still in the app bar. Android asks once to allow
   Win Launcher to add widgets ("always allow").
-- Music: album art shows on every song, not just the first (the art is read again when it arrives after
+- **Music**: album art shows on every song, not just the first (the art is read again when it arrives after
   the song name, and from the player's art link when it sends no picture).
-- People tile: turns like Windows Phone 8.1. Medium shows 9 faces, wide 18, large 36; every few seconds
+- **People tile**: turns like Windows Phone 8.1. Medium shows 9 faces, wide 18, large 36; every few seconds
   a face turns over to someone else, and now and then one big face turns in over four squares.
-- Pictures behind pages (games, people, contact card, music) show more: the page colour covers them at
+- **Pictures behind pages** (games, people, contact card, music) show more: the page colour covers them at
   most 75%, never fully. Photos is unchanged.
 
 ## v0.9.38

@@ -188,7 +188,7 @@ class AppRepository(private val context: Context) {
         val cacheKey = "${item.key}|$white|$sizePx|$pack|$spec"
         iconCache[cacheKey]?.let { return it }
         return withContext(Dispatchers.IO) {
-            val packDrawable = spec?.let { specDrawable(it) }
+            val packDrawable = spec?.let { specDrawable(it, sizePx) }
                 ?: if (pack.isNotBlank()) packs.iconFor(pack, item.packageName, item.className) else null
             val bmp = if (packDrawable != null) {
                 runCatching { render(packDrawable, false, sizePx) }.getOrNull()
@@ -206,7 +206,7 @@ class AppRepository(private val context: Context) {
         val cacheKey = "spec|$spec|$sizePx"
         iconCache[cacheKey]?.let { return it }
         return withContext(Dispatchers.IO) {
-            val d = specDrawable(spec) ?: return@withContext null
+            val d = specDrawable(spec, sizePx) ?: return@withContext null
             runCatching { render(d, false, sizePx) }.getOrNull()?.asImageBitmap()?.also { iconCache[cacheKey] = it }
         }
     }
@@ -230,7 +230,9 @@ class AppRepository(private val context: Context) {
         if (mapped != null) listOf(mapped) + all.filter { it != mapped } else all
     }
 
-    private fun specDrawable(spec: String): Drawable? {
+    private fun specDrawable(spec: String, sizePx: Int): Drawable? {
+        // A picture from the gallery, already cut to a square
+        if (IconPictures.isPicture(spec)) return IconPictures.bitmap(context, spec, sizePx)?.let { android.graphics.drawable.BitmapDrawable(context.resources, it) }
         val body = spec.removePrefix("pack:").takeIf { spec.startsWith("pack:") } ?: return null
         val pkg = body.substringBefore('/')
         val name = body.substringAfter('/', "")

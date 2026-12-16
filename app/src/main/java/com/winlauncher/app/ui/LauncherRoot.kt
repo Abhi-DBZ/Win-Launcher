@@ -53,6 +53,8 @@ interface LauncherActions {
     fun openTile(m: TileModel): Boolean
     fun openApp(app: AppItem)
     fun pickPhoto()
+    /** Picks one picture from the gallery for a tile's icon; nothing happens when it is cancelled. */
+    fun pickIconPicture(onPicked: (android.net.Uri) -> Unit)
     fun pickTilePhotos()
     /** Adds pictures to the photos tile's (up to 10 in all) instead of replacing them. */
     fun addTilePhotos()
@@ -205,6 +207,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
         state.editingId = null
         state.openFolder = null
         state.pickFolder = null
+        state.startMenuOpen = false
         state.actionCenterOpen = false
         // The launcher's own apps (small apps, hubs, contact card, Win Settings) turn away as with back, then close
         val pagesOpen = state.innerApp != null || state.settingsOpen || state.peopleOpen || state.gamesOpen || state.photosOpen || state.widgetPickerOpen || state.personCard != null
@@ -353,6 +356,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                                 com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Start)
                                 actions.lockScreen()
                             },
+                            onHoldEmpty = { state.startMenuOpen = true },
                             onPullDown = {
                                 if (state.isOn(com.winlauncher.app.data.InnerApp.Notifications) && state.editingId == null &&
                                     state.phase == Phase.Idle && state.innerApp == null
@@ -404,6 +408,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                 UpdateBanner(state, actions)
                 // A contact tile was tapped: call, message, WhatsApp or their card
                 state.contactMenu?.let { person -> key(person.lookup) { ContactMenu(person, state, repo, actions) } }
+                // An empty spot on Start was held
+                if (state.startMenuOpen) StartMenu(state, actions) { go -> openOverStart(null, go) }
                 // The people hub (people tile) and the games hub (All apps, games tile): they turnstile in and out themselves
                 if (state.peopleOpen) PeopleHub(state, repo, actions) { state.peopleOpen = false }
                 if (state.gamesOpen) GamesScreen(state, repo, apps, actions) { state.gamesOpen = false }

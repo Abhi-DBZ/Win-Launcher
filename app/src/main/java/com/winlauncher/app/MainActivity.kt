@@ -233,6 +233,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             else -> com.winlauncher.app.data.TileSize.Wide
         }
         state.pin(com.winlauncher.app.data.widgetKey(id), size)
+        toast("The widget is at the end of Start", warn = false)
     }
 
     override fun widgetView(id: Int): android.view.View? {
@@ -314,6 +315,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         super.onCreate(savedInstanceState)
         com.winlauncher.app.core.Haptics.init(applicationContext)
         state = LauncherState(Prefs(this))
+        tidyIconPictures()
         // The quick settings tile did the same as the notifications tile (both open the action center): gone
         if (state.isPinned(QUICK_TILE)) state.unpinKey(QUICK_TILE)
         repo = AppRepository(this)
@@ -947,6 +949,28 @@ class MainActivity : ComponentActivity(), LauncherActions {
             deleteDone = onDone
             deleteAsk.launch(androidx.activity.result.IntentSenderRequest.Builder(ask.intentSender).build())
         }.onFailure { deleteDone = null; onDone(false) }
+    }
+
+    private var iconPicked: ((Uri) -> Unit)? = null
+    private val iconPicturePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) iconPicked?.invoke(uri)
+        iconPicked = null
+    }
+
+    override fun pickIconPicture(onPicked: (Uri) -> Unit) {
+        iconPicked = onPicked
+        runCatching { iconPicturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            .onFailure { iconPicked = null; toast("No gallery found") }
+    }
+
+    /** Icon pictures: a tile whose picture is missing (a backup from another phone) gets its own icon back, unused pictures go. */
+    private fun tidyIconPictures() {
+        val pictures = com.winlauncher.app.core.IconPictures
+        state.customs.toMap().forEach { (key, c) ->
+            val spec = c.icon ?: return@forEach
+            if (pictures.isPicture(spec) && !pictures.exists(this, spec)) state.editCustom(key) { it.copy(icon = null, pictureFill = null) }
+        }
+        pictures.clean(this, state.customs.values.mapNotNull { it.icon }.toSet())
     }
 
     override fun pickPhoto() {

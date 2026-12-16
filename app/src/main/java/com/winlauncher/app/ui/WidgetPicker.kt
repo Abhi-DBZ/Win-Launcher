@@ -64,7 +64,7 @@ private class WidgetChoice(val info: AppWidgetProviderInfo, val label: String, v
 private class WidgetGroup(val key: String, val label: String, val icon: ImageBitmap?, val widgets: List<WidgetChoice>)
 
 /**
- * Win Settings > add a tile > widget: every app's widgets, grouped under the app (one row per app, however many
+ * Hold an empty spot on Start > add a widget, or Win Settings > applications > widget: every app's widgets, grouped under the app (one row per app, however many
  * widgets it has). Tap an app to unfold its widgets, each with a preview of how it looks; tap one to put it on
  * Start. The phone's own list is still one tap away in the app bar.
  */
@@ -83,7 +83,7 @@ fun WidgetPicker(state: LauncherState, actions: LauncherActions, onClose: () -> 
         }
     }
     MetroPage(
-        app = "add a tile",
+        app = "add to start",
         pivots = listOf("widgets"),
         onBack = onClose,
         turnstile = state.animations,

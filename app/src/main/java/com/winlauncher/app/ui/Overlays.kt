@@ -121,6 +121,23 @@ internal fun BottomMenu(title: String, items: List<Pair<String, () -> Unit>>, on
     }
 }
 
+/** Holding an empty spot on Start: what can be added there, and the way into Win Settings. [go] runs a choice. */
+@Composable
+internal fun StartMenu(state: LauncherState, actions: LauncherActions, go: (() -> Unit) -> Unit) {
+    val close = { state.startMenuOpen = false }
+    BackHandler { close() }
+    BottomMenu(
+        "start",
+        listOf(
+            "add a widget" to { close(); go { actions.pickWidget() } },
+            "add a tile" to { close(); go { state.settingsPage = "add a tile"; state.settingsOpen = true } },
+            "win settings" to { close(); go { state.settingsOpen = true } },
+            "cancel" to close
+        ),
+        onDismiss = close
+    )
+}
+
 /** Win Settings, add a tile: the picker makes a new folder instead of changing one. */
 const val NEW_FOLDER = "new"
 

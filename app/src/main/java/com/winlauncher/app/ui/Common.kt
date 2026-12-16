@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -198,6 +200,19 @@ fun Unfold(visible: Boolean, spacing: androidx.compose.ui.unit.Dp = 12.dp, conte
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) { content() }
     }
+}
+
+/**
+ * An app's icon inside its coloured square, [size] wide; a gallery picture set to fill ([fills]) covers the
+ * whole square instead. [radius]: the square's corners when the tiles are rounded.
+ */
+@Composable
+internal fun SquareIcon(icon: androidx.compose.ui.graphics.ImageBitmap, fills: Boolean, size: androidx.compose.ui.unit.Dp, rounded: Boolean, radius: Int = 10) {
+    androidx.compose.foundation.Image(
+        icon, contentDescription = null,
+        contentScale = if (fills) androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = if (fills) Modifier.fillMaxSize().clip(shapeOf(rounded, radius)) else Modifier.size(size)
+    )
 }
 
 /** A grid of colour squares, five to a row; [selected] gets a ring. */

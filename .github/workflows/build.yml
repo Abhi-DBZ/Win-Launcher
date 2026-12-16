@@ -103,14 +103,17 @@ jobs:
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
           cp "$APK" "WinLauncher-${TAG}.apk"
+          # The version's section of the changelog ("## v1.2.3" or "## 1.2.3", with or without a date after it)
           awk -v tag="${TAG}" '
-            $0 == "## " tag { found=1; next }
-            found && /^## / { exit }
+            /^## / { if (found) exit; v=$2; sub(/^v/, "", v); if ("v" v == tag) { found=1; next } }
             found { print }
           ' CHANGELOG.md > release-notes.md || true
           if [ ! -s release-notes.md ]; then
+            echo "::warning::CHANGELOG.md has no section for ${TAG}: the release notes are the commit message."
             git log -1 --pretty=%B > release-notes.md
           fi
+          # Release notes end after the content: no co-author or "Generated with" lines
+          sed -i -E '/^[[:space:]]*Co-Authored-By:/Id; /Generated with .*Claude/Id' release-notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "WinLauncher-${TAG}.apk" --clobber
           else

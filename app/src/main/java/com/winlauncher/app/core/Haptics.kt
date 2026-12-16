@@ -24,7 +24,7 @@ enum class Feel {
 enum class HapticArea(val key: String, val title: String, val sub: String) {
     Start("start", "Start", "Tapping a tile, holding it to edit, moving, dropping, resizing and unpinning, pulling down for the action center, double-tap to lock."),
     Apps("apps", "App list and letters", "Holding an app for its menu, opening the letter grid and picking a letter (also in People)."),
-    Pages("pages", "Swiping between sections", "A light tick when the next section of a page settles."),
+    Pages("pages", "Swiping between sections", "A click as a page turns to its next section."),
     Settings("settings", "Win Settings and buttons", "Switches, choices, drop-down lists, the colour picker and buttons on the launcher's pages."),
     Keys("keys", "Phone and calculator keys", "A tick on each key of the dialer and the calculator."),
     Messaging("messaging", "Messaging", "A rising tap when a message is sent, two quick taps if it fails."),

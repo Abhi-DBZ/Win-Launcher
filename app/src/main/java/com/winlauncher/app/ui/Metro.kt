@@ -221,11 +221,12 @@ fun MetroPage(
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = startPivot.coerceIn(0, (pivots.size - 1).coerceAtLeast(0))) { pivots.size }
-    // A light tick each time another section settles (not when the page opens)
+    // A click the moment a swipe (or a tap on a header) is bound for another section, not when the page has
+    // come to rest: that is up to half a second later and felt late
     LaunchedEffect(pager) {
-        var last = pager.settledPage
-        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { now ->
-            if (now != last) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Pages)
+        var last = pager.targetPage
+        androidx.compose.runtime.snapshotFlow { pager.targetPage }.collect { now ->
+            if (now != last) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Pages)
             last = now
         }
     }

@@ -42,7 +42,9 @@ data class NotifItem(
     val autoCancel: Boolean,
     val intent: android.app.PendingIntent?,
     /** The app takes an answer from the notification (see [NotificationHub.reply]). */
-    val canReply: Boolean = false
+    val canReply: Boolean = false,
+    /** A player's own notification (its song is in the action center's music row). */
+    val media: Boolean = false
 )
 
 /**
@@ -139,7 +141,8 @@ object NotificationHub {
             }
             items += NotifItem(
                 sbn.key, sbn.packageName, title, text, sbn.postTime, sbn.isClearable,
-                (n.flags and Notification.FLAG_AUTO_CANCEL) != 0, n.contentIntent, reply != null
+                (n.flags and Notification.FLAG_AUTO_CANCEL) != 0, n.contentIntent, reply != null,
+                media = extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true
             )
             reply?.let { replyActions[sbn.key] = it }
             val prev = latest[sbn.packageName]

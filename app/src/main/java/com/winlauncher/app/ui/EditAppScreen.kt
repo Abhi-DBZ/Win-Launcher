@@ -113,7 +113,9 @@ fun EditAppScreen(
     val custom = state.customs[key]
     var name by remember(key) { mutableStateOf(custom?.label.orEmpty()) }
     var pickerOpen by remember { mutableStateOf(false) }
-    BackHandler { if (pickerOpen) pickerOpen = false else onClose() }
+    // The gallery picture being cut to the tile's square
+    var cropUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    BackHandler { if (cropUri != null) cropUri = null else if (pickerOpen) pickerOpen = false else onClose() }
 
     val folder = isFolderKey(key)
     val scale = custom?.iconScale ?: 1f
@@ -121,10 +123,12 @@ fun EditAppScreen(
     val inkColor = custom?.labelColor?.let { Color(it) } ?: Color.White
     val white = state.whiteIcons
     val pack = state.iconPack
-    val icon by produceState<ImageBitmap?>(null, key, white, pack, custom?.icon) {
+    val fills = custom?.fillsTile == true
+    val iconPx = if (fills) 360 else 160
+    val icon by produceState<ImageBitmap?>(null, key, white, pack, custom?.icon, iconPx) {
         value = when {
-            app != null -> repo.icon(app, white, 160, pack, custom?.icon)
-            custom?.icon != null -> repo.specIcon(custom.icon)
+            app != null -> repo.icon(app, white, iconPx, pack, custom?.icon)
+            custom?.icon != null -> repo.specIcon(custom.icon, iconPx)
             else -> null
         }
     }
@@ -146,6 +150,7 @@ fun EditAppScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(132.dp).background(tileColor, shapeOf(state.rounded))) {
                     when {
+                        icon != null && fills -> SquareIcon(icon!!, true, 46.dp, state.rounded)
                         icon != null -> Image(icon!!, contentDescription = null, modifier = Modifier.size(46.dp * scale).align(Alignment.Center))
                         folder -> Glyph(Glyphs.folder, inkColor, 46.dp * scale, Modifier.align(Alignment.Center))
                         key == PEOPLE_TILE -> Glyph(Glyphs.people, inkColor, 46.dp * scale, Modifier.align(Alignment.Center))
@@ -211,14 +216,28 @@ fun EditAppScreen(
 
             if (!folder) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle("Icon", if (custom?.icon != null) "from icon pack" else "default")
-                    ChoiceRow(listOf("Default" to false, "Choose from icon pack" to true), custom?.icon != null, state.rounded) { fromPack ->
-                        if (fromPack) pickerOpen = true else state.editCustom(key) { it.copy(icon = null) }
+                    val picture = com.winlauncher.app.core.IconPictures.isPicture(custom?.icon)
+                    SectionTitle("Icon", if (picture) "your picture" else if (custom?.icon != null) "from icon pack" else "default")
+                    ChoiceRow(
+                        listOf("Default" to 0, "Icon pack" to 1, "Gallery" to 2),
+                        if (picture) 2 else if (custom?.icon != null) 1 else 0, state.rounded
+                    ) { v ->
+                        when (v) {
+                            0 -> state.editCustom(key) { it.copy(icon = null, pictureFill = null) }
+                            1 -> pickerOpen = true
+                            else -> actions.pickIconPicture { cropUri = it }
+                        }
+                    }
+                    if (picture) {
+                        ChoiceRow(listOf("Fill the tile" to true, "Icon size" to false), fills, state.rounded) { v ->
+                            state.editCustom(key) { it.copy(pictureFill = if (v) null else false) }
+                        }
+                        Hint("Tap gallery again for another picture. It is always cut to a square.")
                     }
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!fills) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionTitle("Icon size", IconSizes.firstOrNull { it.second == scale }?.first)
                 ListPicker(IconSizes, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
                     state.editCustom(key) { it.copy(iconScale = v.takeIf { s -> s != 1f }) }
@@ -317,9 +336,15 @@ fun EditAppScreen(
 
         if (pickerOpen) {
             IconPicker(state, repo, app, onPick = { spec ->
-                state.editCustom(key) { it.copy(icon = spec) }
+                state.editCustom(key) { it.copy(icon = spec, pictureFill = null) }
                 pickerOpen = false
             }, onClose = { pickerOpen = false })
+        }
+        cropUri?.let { uri ->
+            IconCropper(uri, tileColor, state.rounded, onSaved = { spec ->
+                state.editCustom(key) { it.copy(icon = spec) }
+                cropUri = null
+            }, onClose = { cropUri = null })
         }
     }
 }

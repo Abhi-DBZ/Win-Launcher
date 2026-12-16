@@ -148,6 +148,11 @@ class LauncherState(private val prefs: Prefs) {
     var portraitOnly: Boolean
         get() = _portraitOnly.value
         set(v) { _portraitOnly.value = v; prefs.portraitOnly = v }
+    private val _mediaControls = mutableStateOf(prefs.mediaControls)
+    /** The song and its previous / play / next buttons in the action center. */
+    var mediaControls: Boolean
+        get() = _mediaControls.value
+        set(v) { _mediaControls.value = v; prefs.mediaControls = v }
     private val _brightnessSlider = mutableStateOf(prefs.brightnessSlider)
     var brightnessSlider: Boolean
         get() = _brightnessSlider.value
@@ -415,7 +420,9 @@ class LauncherState(private val prefs: Prefs) {
     var homeExit by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** The games hub (from All apps or the games tile). */
     var gamesOpen by mutableStateOf(false)
-    /** Win Launcher's own widget list (Win Settings > add a tile > widget). */
+    /** The menu from holding an empty spot on Start: add a widget, add a tile, Win Settings. */
+    var startMenuOpen by mutableStateOf(false)
+    /** Win Launcher's own widget list (hold an empty spot on Start, or Win Settings > applications). */
     var widgetPickerOpen by mutableStateOf(false)
     /** The launcher's own photos hub (the photos tile, when Win Settings > photos says so). */
     var photosOpen by mutableStateOf(false)

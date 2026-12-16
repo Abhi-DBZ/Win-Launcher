@@ -103,6 +103,7 @@ import kotlinx.coroutines.launch
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import com.winlauncher.app.core.tr
 
 private const val JUMP_LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -157,6 +158,11 @@ fun AppListScreen(
     var selecting by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<String>()) }
     fun endSelect() { selecting = false; picked = emptySet() }
+    // The rest of the list sinks back while an app's menu is open
+    androidx.compose.runtime.DisposableEffect(menuFor, selecting) {
+        state.heldRow = menuFor.takeIf { !selecting }
+        onDispose { state.heldRow = null }
+    }
 
     // Leaving the list clears it, like Windows Phone did
     LaunchedEffect(active) {
@@ -202,7 +208,7 @@ fun AppListScreen(
         map.entries.sortedBy { JUMP_LETTERS.indexOf(it.key) }.map { it.key to it.value.toList() }
     }
     // Win Settings is the list's first row (and turns up when searching for it)
-    val settingsShown = !selecting && (q.isEmpty() || matches("win settings", q))
+    val settingsShown = !selecting && (q.isEmpty() || matches("win settings", q) || matches(tr("win settings"), q))
     // Recent apps: a row of icons above the list (not while searching or selecting); hidden apps stay out
     val byKey = remember(apps) { apps.associateBy { it.key } }
     val recentApps = if (q.isEmpty() && !selecting && state.showRecents) state.recents.mapNotNull { byKey[it] }.filter { it.key !in hidden }.take(5) else emptyList()
@@ -219,7 +225,7 @@ fun AppListScreen(
     // The phone's settings pages, Win Settings' pages, and every single Win Settings option
     val settingHits = remember(q) {
         if (q.length < 2) emptyList()
-        else (SettingsSearch + WinOptions).filter { s -> matches(s.name, q) || s.words.any { matches(it, q) } }.distinctBy { it.name }.take(8)
+        else (SettingsSearch + WinOptions).filter { s -> matches(s.name, q) || matches(s.shown(), q) || s.words.any { matches(it, q) } }.distinctBy { it.name }.take(8)
     }
     // Index of each letter box in the list, for the jump grid
     val headerIndex = remember(groups, settingsShown, selecting, recentApps.isNotEmpty()) {
@@ -235,7 +241,7 @@ fun AppListScreen(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = (state.topSpace / 2).dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(40.dp).plainClick("Back to Start", onBackToStart), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).plainClick(tr("Back to Start"), onBackToStart), contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.back, p.fg, 24.dp)
                 }
                 Spacer(Modifier.width(4.dp))
@@ -247,7 +253,7 @@ fun AppListScreen(
                     cursorBrush = SolidColor(p.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { filtered.firstOrNull()?.let(onLaunch) }),
-                    modifier = Modifier.weight(1f).semantics { contentDescription = "Search apps" },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = tr("Search apps") },
                     decorationBox = { inner ->
                         Row(
                             Modifier
@@ -260,18 +266,18 @@ fun AppListScreen(
                             Glyph(Glyphs.search, p.fg, 20.dp)
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.weight(1f)) {
-                                if (query.isEmpty()) BasicText("Search apps", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                                if (query.isEmpty()) BasicText(tr("Search apps"), style = textStyle(16, color = Color(0xFF8A8A8A)))
                                 inner()
                             }
                             Box(
-                                Modifier.size(36.dp).plainClick(if (selecting) "Stop selecting" else "Select apps to pin") {
+                                Modifier.size(36.dp).plainClick(if (selecting) tr("Stop selecting") else tr("Select apps to pin")) {
                                     if (selecting) endSelect() else { selecting = true; menuFor = null; focus.clearFocus(); keyboard?.hide() }
                                 },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Glyph(Glyphs.select, if (selecting) p.accent else p.fg, 22.dp)
                             }
-                            Box(Modifier.size(36.dp).plainClick("Voice search", onVoice), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(36.dp).plainClick(tr("Voice search"), onVoice), contentAlignment = Alignment.Center) {
                                 Glyph(Glyphs.mic, p.fg, 22.dp)
                             }
                         }
@@ -287,7 +293,7 @@ fun AppListScreen(
                 if (selecting) {
                     swingItem(state, key = "selecting") {
                         BasicText(
-                            if (picked.isEmpty()) "tick the apps to pin to Start" else "${picked.size} selected",
+                            if (picked.isEmpty()) tr("tick the apps to pin to Start") else tr("{0} selected", picked.size),
                             style = textStyle(15, FontWeight.SemiBold, p.accentText),
                             modifier = Modifier.padding(bottom = 6.dp)
                         )
@@ -301,14 +307,14 @@ fun AppListScreen(
                 }
                 if (filtered.isEmpty()) {
                     swingItem(state, key = "empty") {
-                        BasicText("No apps match that search.", style = textStyle(16, color = p.muted), modifier = Modifier.padding(vertical = 8.dp))
+                        BasicText(tr("No apps match that search."), style = textStyle(16, color = p.muted), modifier = Modifier.padding(vertical = 8.dp))
                     }
                 }
                 groups.forEach { (letter, list) ->
                     // The letter stays at the top while its apps scroll by; the next letter pushes it up
                     swingSticky(state, key = "h:$letter") {
                         Box(Modifier.fillMaxWidth().background(p.bg)) {
-                            LetterBox(letter, state.rounded, Modifier.padding(top = 10.dp, bottom = 6.dp)) {
+                            LetterBox(letter, state.rounded, Modifier.heldBack(state.heldRow != null, state.animations).padding(top = 10.dp, bottom = 6.dp)) {
                                 focus.clearFocus(); keyboard?.hide(); jumpOpen = true
                                 com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Apps)
                             }
@@ -359,7 +365,7 @@ fun AppListScreen(
                     }
                 }
                 if (contacts.isNotEmpty()) {
-                    swingItem(state, key = "h:people") { SearchHeader("people") }
+                    swingItem(state, key = "h:people") { SearchHeader(tr("people")) }
                     contacts.forEach { person ->
                         swingItem(state, key = "c:${person.lookup}") {
                             PersonSearchRow(person, state, repo, onOpen = { onOpenContact(person) }, onCall = { onCallContact(person) }, onText = { onTextContact(person) })
@@ -367,7 +373,7 @@ fun AppListScreen(
                     }
                 }
                 if (messageHits.isNotEmpty()) {
-                    swingItem(state, key = "h:messages") { SearchHeader("messages") }
+                    swingItem(state, key = "h:messages") { SearchHeader(tr("messages")) }
                     messageHits.forEach { m ->
                         swingItem(state, key = "m:${m.threadId}") {
                             MessageSearchRow(m, q, state.rounded) { onOpenMessage(m.address) }
@@ -375,10 +381,10 @@ fun AppListScreen(
                     }
                 }
                 if (settingHits.isNotEmpty()) {
-                    swingItem(state, key = "h:settings") { SearchHeader("settings") }
+                    swingItem(state, key = "h:settings") { SearchHeader(tr("settings")) }
                     settingHits.forEach { s ->
                         swingItem(state, key = "s:${s.name}") {
-                            SearchRow(s.name, Glyphs.gear, state.rounded) {
+                            SearchRow(s.shown(), Glyphs.gear, state.rounded) {
                                 if (s.winPage != null) onOpenWinSettings(s.winPage) else s.intent()?.let(onOpenIntent)
                             }
                         }
@@ -387,14 +393,14 @@ fun AppListScreen(
                 if (q.isNotEmpty()) {
                     swingItem(state, key = "web") {
                         Row(
-                            Modifier.fillMaxWidth().plainClick("Search the web") { onWebSearch(query) }.padding(vertical = 8.dp),
+                            Modifier.fillMaxWidth().plainClick(tr("Search the web")) { onWebSearch(query) }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(48.dp).border(2.dp, p.fg, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
                                 Glyph(Glyphs.search, p.fg, 24.dp)
                             }
                             Spacer(Modifier.width(14.dp))
-                            BasicText("search the web for \"${query.trim()}\"", style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText(tr("search the web for \"{0}\"", query.trim()), style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -407,14 +413,14 @@ fun AppListScreen(
             AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 MetroAppBar(
                     listOf(
-                        BarAction(Glyphs.pin, if (picked.isEmpty()) "pin" else "pin ${picked.size}") {
+                        BarAction(Glyphs.pin, if (picked.isEmpty()) tr("pin") else tr("pin {0}", picked.size)) {
                             sorted.filter { it.key in picked }.forEach { state.pin(it.key) }
                             endSelect()
                         },
-                        BarAction(Glyphs.check, "all") {
+                        BarAction(Glyphs.check, tr("all")) {
                             picked = if (picked.size == filtered.size) emptySet() else filtered.map { it.key }.toSet()
                         },
-                        BarAction(Glyphs.close, "cancel") { endSelect() }
+                        BarAction(Glyphs.close, tr("cancel")) { endSelect() }
                     )
                 )
             }
@@ -448,7 +454,7 @@ private fun LetterBox(letter: String, rounded: Boolean, modifier: Modifier, onCl
         modifier
             .size(48.dp)
             .border(2.dp, p.accent, shapeOf(rounded))
-            .plainClick("Letter $letter, open the letter grid", onClick)
+            .plainClick(tr("Letter {0}, open the letter grid", letter), onClick)
             .padding(start = 8.dp, bottom = 2.dp),
         contentAlignment = Alignment.BottomStart
     ) {
@@ -462,7 +468,7 @@ private fun LetterBox(letter: String, rounded: Boolean, modifier: Modifier, onCl
 private fun RecentRow(apps: List<AppItem>, repo: AppRepository, state: LauncherState, onLaunch: (AppItem) -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
-        BasicText("recent", style = textStyle(15, FontWeight.SemiBold, p.muted), modifier = Modifier.padding(bottom = 8.dp))
+        BasicText(tr("recent"), style = textStyle(15, FontWeight.SemiBold, p.muted), modifier = Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             apps.forEach { app ->
                 val icon by produceState<ImageBitmap?>(null, app.key, state.whiteIcons, state.iconPack, state.customs[app.key]?.icon) {
@@ -470,7 +476,7 @@ private fun RecentRow(apps: List<AppItem>, repo: AppRepository, state: LauncherS
                 }
                 val tint = state.customs[app.key]?.tileColor?.let { Color(it) } ?: p.accent
                 Box(
-                    Modifier.size(52.dp).background(tint, shapeOf(state.rounded)).plainClick("Open ${app.label}") { onLaunch(app) },
+                    Modifier.size(52.dp).background(tint, shapeOf(state.rounded)).plainClick(tr("Open {0}", app.label)) { onLaunch(app) },
                     contentAlignment = Alignment.Center
                 ) { icon?.let { SquareIcon(it, state.customs[app.key]?.fillsTile == true, 34.dp, state.rounded) } }
             }
@@ -505,9 +511,9 @@ private fun PersonSearchRow(person: Person, state: LauncherState, repo: AppRepos
             BasicText(person.name, style = textStyle(18, SemiLight, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
-        SearchCircle(Glyphs.phone, "Call ${person.name}", onCall)
+        SearchCircle(Glyphs.phone, tr("Call {0}", person.name), onCall)
         Spacer(Modifier.width(10.dp))
-        SearchCircle(Glyphs.send, "Text ${person.name}", onText)
+        SearchCircle(Glyphs.send, tr("Text {0}", person.name), onText)
     }
 }
 
@@ -546,6 +552,10 @@ private fun MessageSearchRow(m: com.winlauncher.app.core.SmsHit, q: String, roun
 
 /** A settings page the app list's search can find: the phone's own ([intent]) or a Win Settings page. */
 private class SettingHit(val name: String, val words: List<String>, val winPage: String? = null, val intent: () -> android.content.Intent? = { null })
+
+/** Its name in the launcher's language. */
+private fun SettingHit.shown(): String =
+    if (name.startsWith("Win Settings: ")) tr("Win Settings") + ": " + tr(name.removePrefix("Win Settings: ")) else tr(name)
 
 private fun phone(action: String) = { android.content.Intent(action) }
 
@@ -593,17 +603,17 @@ private val WinOptions: List<SettingHit> = SETTINGS_INDEX.map { (name, page, wor
 private fun SettingsRow(rounded: Boolean, updateReady: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().plainClick("Win Settings", onClick).padding(top = 4.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().plainClick(tr("Win Settings"), onClick).padding(top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(48.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
             Glyph(Glyphs.gear, Color.White, 30.dp)
         }
         Spacer(Modifier.width(14.dp))
-        BasicText("Win Settings", style = textStyle(20, SemiLight, p.fg), maxLines = 1)
+        BasicText(tr("Win Settings"), style = textStyle(20, SemiLight, p.fg), maxLines = 1)
         if (updateReady) {
             Spacer(Modifier.width(8.dp))
-            BasicText("update", style = textStyle(12, FontWeight.SemiBold, p.accentText))
+            BasicText(tr("update"), style = textStyle(12, FontWeight.SemiBold, p.accentText))
         }
     }
 }
@@ -645,7 +655,7 @@ private fun AppRow(
                     contentDescription = name
                     role = Role.Button
                     onClick { onTap(); true }
-                    onLongClick(label = "Options") { onLongPress(); true }
+                    onLongClick(label = tr("Options")) { onLongPress(); true }
                 }
                 .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLongPress() }) }
                 .padding(vertical = 4.dp),
@@ -674,31 +684,32 @@ private fun AppRow(
             )
             if (!app.isMainUser) {
                 Spacer(Modifier.width(8.dp))
-                BasicText("work", style = textStyle(12, FontWeight.SemiBold, p.muted))
+                BasicText(tr("work"), style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
             if (isNew) {
                 Spacer(Modifier.width(8.dp))
-                BasicText("new", style = textStyle(12, FontWeight.SemiBold, p.accentText))
+                BasicText(tr("new"), style = textStyle(12, FontWeight.SemiBold, p.accentText))
             }
             if (isHidden) {
                 Spacer(Modifier.width(8.dp))
-                BasicText("hidden", style = textStyle(12, FontWeight.SemiBold, p.muted))
+                BasicText(tr("hidden"), style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
             if (selecting && state.isOnStart(app.key)) {
                 Spacer(Modifier.width(8.dp))
-                BasicText("on Start", style = textStyle(12, FontWeight.SemiBold, p.muted))
+                BasicText(tr("on Start"), style = textStyle(12, FontWeight.SemiBold, p.muted))
             }
         }
-        AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(Modifier.padding(start = 62.dp, top = 2.dp, bottom = 8.dp)) {
-                MenuItem(if (state.isOnStart(app.key)) "unpin from Start" else "pin to Start", onPin)
+        AnimatedVisibility(menuOpen, enter = menuEnter(state.animations), exit = menuExit(state.animations)) {
+            val anim = state.animations
+            HoldBox(state.rounded) {
+                OptionLine(if (state.isOnStart(app.key)) tr("unpin from Start") else tr("pin to Start"), 0, anim, onPin)
                 // The app's own shortcuts, folded under one item so the menu stays short: tap one to open it, or pin
                 // it to Start as its own tile
                 val shortcuts by produceState(emptyList<AppShortcut>(), app.key) { value = repo.shortcuts(app) }
                 if (shortcuts.isNotEmpty()) {
                     var shortcutsOpen by remember { mutableStateOf(false) }
-                    MenuItem(if (shortcutsOpen) "shortcuts:" else "shortcuts") { shortcutsOpen = !shortcutsOpen }
-                    AnimatedVisibility(shortcutsOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    OptionLine(if (shortcutsOpen) tr("shortcuts:") else tr("shortcuts"), 1, anim) { shortcutsOpen = !shortcutsOpen }
+                    MenuFold(shortcutsOpen, anim) {
                         Column(Modifier.padding(start = 20.dp, bottom = 4.dp)) {
                             shortcuts.forEach { sc -> ShortcutRow(sc, repo, state, onOpen = { onShortcut(sc) }, onPin = { onPinShortcut(sc) }) }
                         }
@@ -708,17 +719,17 @@ private fun AppRow(
                 val folders = state.tiles.map { it.key }.filter { it in state.folders }
                 if (folders.isNotEmpty()) {
                     var foldersOpen by remember { mutableStateOf(false) }
-                    MenuItem(if (foldersOpen) "add to folder:" else "add to folder") { foldersOpen = !foldersOpen }
-                    AnimatedVisibility(foldersOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    OptionLine(if (foldersOpen) tr("add to folder:") else tr("add to folder"), 2, anim) { foldersOpen = !foldersOpen }
+                    MenuFold(foldersOpen, anim) {
                         Column(Modifier.padding(start = 20.dp)) {
-                            val names = folders.map { f -> state.customs[f]?.label?.takeIf { it.isNotBlank() } ?: "folder" }
+                            val names = folders.map { f -> state.customs[f]?.label?.takeIf { it.isNotBlank() } ?: tr("folder") }
                             folders.forEachIndexed { i, f ->
                                 val inIt = app.key in state.folders[f].orEmpty()
                                 // Two folders with the same name: the second shows as "name (2)", in Start's order
                                 val same = names.count { it.equals(names[i], ignoreCase = true) } > 1
                                 val fname = if (!same) names[i] else "${names[i]} (${names.take(i + 1).count { it.equals(names[i], ignoreCase = true) }})"
                                 Row(
-                                    Modifier.fillMaxWidth().plainClick(if (inIt) "Take out of $fname" else "Add to $fname") { onFolder(f) }.padding(vertical = 8.dp),
+                                    Modifier.fillMaxWidth().plainClick(if (inIt) tr("Take out of {0}", fname) else tr("Add to {0}", fname)) { onFolder(f) }.padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     MetroCheckBox(inIt, state.rounded)
@@ -729,10 +740,10 @@ private fun AppRow(
                         }
                     }
                 }
-                MenuItem("edit name, icon and colours", onEdit)
-                MenuItem(if (isHidden) "show in app list" else "hide from app list", onHide)
-                MenuItem("app info", onInfo)
-                if (app.isMainUser) MenuItem("uninstall", onUninstall)
+                OptionLine(tr("edit name, icon and colours"), 3, anim, onEdit)
+                OptionLine(if (isHidden) tr("show in app list") else tr("hide from app list"), 4, anim, onHide)
+                OptionLine(tr("app info"), 5, anim, onInfo)
+                if (app.isMainUser) OptionLine(tr("uninstall"), 6, anim, onUninstall)
             }
         }
     }
@@ -755,22 +766,12 @@ private fun ShortcutRow(sc: AppShortcut, repo: AppRepository, state: LauncherSta
             BasicText(sc.label.lowercase(Locale.getDefault()), style = textStyle(17, color = p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         BasicText(
-            if (pinned) "unpin" else "pin",
-            style = textStyle(15, FontWeight.SemiBold, p.accentText),
-            modifier = Modifier.plainClick(if (pinned) "Unpin ${sc.label} from Start" else "Pin ${sc.label} to Start", onClick = onPin)
+            if (pinned) tr("unpin") else tr("pin"),
+            style = textStyle(15, FontWeight.SemiBold, p.fg),
+            modifier = Modifier.plainClick(if (pinned) tr("Unpin {0} from Start", sc.label) else tr("Pin {0} to Start", sc.label), onClick = onPin)
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         )
     }
-}
-
-@Composable
-private fun MenuItem(text: String, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    BasicText(
-        text,
-        style = textStyle(17, color = p.fg),
-        modifier = Modifier.fillMaxWidth().plainClick(onClick = onClick).padding(vertical = 10.dp)
-    )
 }
 
 private const val JUMP_STEP_MS = 14f
@@ -818,7 +819,7 @@ internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, 
                                 if (has) Modifier.background(p.accent, shape)
                                 else Modifier.border(2.dp, if (p.dark) Color(0xFF2E2E2E) else Color(0xFFDDDDDD), shape)
                             )
-                            .then(if (has) Modifier.plainClick("Jump to $letter") { onPick(letter) } else Modifier)
+                            .then(if (has) Modifier.plainClick(tr("Jump to {0}", letter)) { onPick(letter) } else Modifier)
                             .padding(start = 10.dp, bottom = 4.dp),
                         contentAlignment = Alignment.BottomStart
                     ) {
@@ -888,7 +889,7 @@ private fun BoxScope.LetterScroller(listState: LazyListState, headerIndex: Map<S
                     .size(thumb)
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .background(p.accent, shapeOf(rounded))
-                    .semantics { contentDescription = "Letter $current, drag to scroll" }
+                    .semantics { contentDescription = tr("Letter {0}, drag to scroll", current) }
                     .pointerInput(track) {
                         detectVerticalDragGestures(
                             onDragStart = { dragY = progress * track; dragging = true },
@@ -926,14 +927,14 @@ private const val LIST_MAX_ROWS = 16f
 internal const val LIST_IN_TOTAL_MS = LIST_MAX_ROWS * LIST_ROW_STEP_MS + LIST_IN_MS
 
 private fun LazyListScope.swingItem(state: LauncherState, key: Any, content: @Composable LazyItemScope.() -> Unit) =
-    item(key = key) { val scope = this; Box(Modifier.listSwing(state)) { scope.content() } }
+    item(key = key) { val scope = this; Box(Modifier.listSwing(state).heldBack(state.heldRow != null, state.animations)) { scope.content() } }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun LazyListScope.swingSticky(state: LauncherState, key: Any, content: @Composable LazyItemScope.() -> Unit) =
     stickyHeader(key = key) { val scope = this; Box(Modifier.listSwing(state)) { scope.content() } }
 
 private fun <T : Any> LazyListScope.swingItems(state: LauncherState, list: List<T>, key: (T) -> Any, content: @Composable LazyItemScope.(T) -> Unit) =
-    items(list, key = key) { t -> val scope = this; Box(Modifier.listSwing(state)) { scope.content(t) } }
+    items(list, key = key) { t -> val scope = this; Box(Modifier.listSwing(state).heldBack(state.heldRow.let { it != null && it != key(t) }, state.animations)) { scope.content(t) } }
 
 private fun Modifier.listSwing(state: LauncherState): Modifier = composed {
     val d = LocalDensity.current.density

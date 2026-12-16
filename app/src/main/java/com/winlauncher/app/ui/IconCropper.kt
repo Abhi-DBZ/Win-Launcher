@@ -55,6 +55,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.winlauncher.app.core.tr
 
 private const val MAX_ZOOM = 6f
 
@@ -83,16 +84,16 @@ internal fun IconCropper(uri: Uri, tileColor: Color, rounded: Boolean, onSaved: 
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick("Close", onClose), contentAlignment = Alignment.Center) {
+            Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick(tr("Close"), onClose), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.back, p.fg, 24.dp)
             }
-            BasicText("move and zoom", style = textStyle(28, FontWeight.Light, p.fg))
+            BasicText(tr("move and zoom"), style = textStyle(28, FontWeight.Light, p.fg))
         }
         val bmp = picture
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
-                failed -> Hint("This picture could not be opened. Go back and pick another one.")
-                bmp == null -> MetroLoading("Opening the picture...")
+                failed -> Hint(tr("This picture could not be opened. Go back and pick another one."))
+                bmp == null -> MetroLoading(tr("Opening the picture..."))
                 else -> {
                     val image = remember(bmp) { bmp.asImageBitmap() }
                     val short = min(bmp.width, bmp.height).toFloat()
@@ -138,8 +139,8 @@ internal fun IconCropper(uri: Uri, tileColor: Color, rounded: Boolean, onSaved: 
             }
         }
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Hint("Drag to move the picture, pinch to zoom. What is in the square becomes the tile. A copy is kept in Win Launcher; your photo is not changed.")
-            if (bmp != null) MetroButton(if (saving) "saving..." else "use this picture", rounded) {
+            Hint(tr("Drag to move the picture, pinch to zoom. What is in the square becomes the tile. A copy is kept in Win Launcher; your photo is not changed."))
+            if (bmp != null) MetroButton(if (saving) tr("saving...") else tr("use this picture"), rounded) {
                 if (saving) return@MetroButton
                 saving = true
                 scope.launch {

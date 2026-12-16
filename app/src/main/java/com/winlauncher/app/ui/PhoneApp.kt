@@ -83,6 +83,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
+import com.winlauncher.app.core.tr
 
 /**
  * The launcher's own phone app (the dialer's tile opens it), laid out as Windows Phone 8.1's: history and
@@ -109,14 +110,14 @@ fun PhoneApp(state: LauncherState, repo: AppRepository, actions: LauncherActions
     }
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = "phone",
-            pivots = listOf("history", "speed dial", "contacts"),
+            app = tr("phone"),
+            pivots = listOf(tr("history"), tr("speed dial"), tr("contacts")),
             onBack = onClose,
             turnstile = state.animations,
             fill = true,
             actions = listOf(
-                BarAction(Glyphs.keypad, "keypad") { keypad = true },
-                BarAction(Glyphs.search, "search") { query = if (query == null) "" else null }
+                BarAction(Glyphs.keypad, tr("keypad")) { keypad = true },
+                BarAction(Glyphs.search, tr("search")) { query = if (query == null) "" else null }
             )
         ) { page ->
             query?.let { q -> SearchBox(q, state.rounded) { query = it } }
@@ -189,17 +190,17 @@ private fun SearchBox(q: String, rounded: Boolean, onChange: (String) -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp)
             .focusRequester(focus)
-            .semantics { contentDescription = "Search calls and people" },
+            .semantics { contentDescription = tr("Search calls and people") },
         decorationBox = { inner ->
             Row(
                 Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.muted, shapeOf(rounded, 4)).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) {
-                    if (q.isEmpty()) BasicText("name or number", style = textStyle(18, color = p.muted))
+                    if (q.isEmpty()) BasicText(tr("name or number"), style = textStyle(18, color = p.muted))
                     inner()
                 }
-                Box(Modifier.size(32.dp).plainClick("Close search") { onChange(""); }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).plainClick(tr("Close search")) { onChange(""); }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.close, p.muted, 14.dp)
                 }
             }
@@ -223,12 +224,12 @@ private fun grouped(calls: List<CallEntry>): List<CallGroup> {
 }
 
 private fun kindOf(type: Int) = when (type) {
-    CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
-    CallLog.Calls.MISSED_TYPE -> "Missed"
-    CallLog.Calls.REJECTED_TYPE -> "Declined"
-    CallLog.Calls.BLOCKED_TYPE -> "Blocked"
-    CallLog.Calls.VOICEMAIL_TYPE -> "Voicemail"
-    else -> "Incoming"
+    CallLog.Calls.OUTGOING_TYPE -> tr("Outgoing")
+    CallLog.Calls.MISSED_TYPE -> tr("Missed")
+    CallLog.Calls.REJECTED_TYPE -> tr("Declined")
+    CallLog.Calls.BLOCKED_TYPE -> tr("Blocked")
+    CallLog.Calls.VOICEMAIL_TYPE -> tr("Voicemail")
+    else -> tr("Incoming")
 }
 
 /** "1:23pm" today, "yesterday 1:23pm", "Wed 1:23pm" this week, else "3 Dec". */
@@ -239,7 +240,7 @@ private fun whenText(ms: Long, is24: Boolean): String {
     val time = SimpleDateFormat(if (is24) "H:mm" else "h:mma", Locale.getDefault()).format(Date(ms)).lowercase(Locale.getDefault())
     return when {
         days <= 0L -> time
-        days == 1L -> "yesterday $time"
+        days == 1L -> tr("yesterday {0}", time)
         days < 7L -> SimpleDateFormat("EEE", Locale.getDefault()).format(Date(ms)) + " " + time
         else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
     }
@@ -258,15 +259,15 @@ private fun ColumnScope.History(
     val groups = remember(calls) { grouped(calls.orEmpty()) }
     Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 12.dp)) {
         when {
-            !allowed -> ActionRow("Allow call history", "Your recent calls show here. Tap one to call back.", onAsk)
+            !allowed -> ActionRow(tr("Allow call history"), tr("Your recent calls show here. Tap one to call back."), onAsk)
             calls == null -> Unit
-            groups.isEmpty() -> BasicText("nothing here", style = textStyle(22, FontWeight.Light, p.muted))
+            groups.isEmpty() -> BasicText(tr("nothing here"), style = textStyle(22, FontWeight.Light, p.muted))
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(groups) { g ->
                     val c = g.newest
                     val missed = c.type == CallLog.Calls.MISSED_TYPE || c.type == CallLog.Calls.REJECTED_TYPE
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).plainClick("Call ${c.name ?: c.number}") { onCall(c) }) {
+                        Column(Modifier.weight(1f).plainClick(tr("Call {0}", c.name ?: c.number)) { onCall(c) }) {
                             BasicText(
                                 (c.name ?: c.number) + if (g.count > 1) " (${g.count})" else "",
                                 style = textStyle(24, FontWeight.Light, if (missed) p.accentText else p.fg),
@@ -279,7 +280,7 @@ private fun ColumnScope.History(
                         }
                         // The round person button: the contact card, or add the number to contacts
                         Box(
-                            Modifier.size(44.dp).plainClick(if (c.lookup != null) "Contact card" else "Save to contacts") { onContact(c) },
+                            Modifier.size(44.dp).plainClick(if (c.lookup != null) tr("Contact card") else tr("Save to contacts")) { onContact(c) },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(Modifier.size(32.dp).border(1.5.dp, p.fg, CircleShape), contentAlignment = Alignment.Center) {
@@ -319,9 +320,9 @@ private fun ColumnScope.Contacts(
     }
     Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 12.dp)) {
         when {
-            !allowed -> ActionRow("Allow contacts", "Everyone in your contacts shows here, one tap to call.", onAsk)
+            !allowed -> ActionRow(tr("Allow contacts"), tr("Everyone in your contacts shows here, one tap to call."), onAsk)
             contacts == null -> Unit
-            groups.isEmpty() -> BasicText("nothing here", style = textStyle(22, FontWeight.Light, p.muted))
+            groups.isEmpty() -> BasicText(tr("nothing here"), style = textStyle(22, FontWeight.Light, p.muted))
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 groups.forEach { (letter, list) ->
                     stickyHeader(key = "h:$letter") {
@@ -357,7 +358,7 @@ private fun ColumnScope.Contacts(
                                 Column(Modifier.weight(1f)) {
                                     BasicText(c.name, style = textStyle(22, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     BasicText(
-                                        if (c.numbers.size == 1) "${c.numbers[0].first.lowercase()}  ${c.numbers[0].second}" else "${c.numbers.size} numbers",
+                                        if (c.numbers.size == 1) "${c.numbers[0].first.lowercase()}  ${c.numbers[0].second}" else tr("{0} numbers", c.numbers.size),
                                         style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -365,7 +366,7 @@ private fun ColumnScope.Contacts(
                             // More than one number: each one to call, under the name
                             if (expanded) c.numbers.forEach { (label, number) ->
                                 Column(
-                                    Modifier.fillMaxWidth().plainClick("Call $label $number") { open = null; onCall(number) }
+                                    Modifier.fillMaxWidth().plainClick(tr("Call {0} {1}", label, number)) { open = null; onCall(number) }
                                         .padding(start = 56.dp, top = 4.dp, bottom = 6.dp)
                                 ) {
                                     BasicText(number, style = textStyle(20, FontWeight.Light, p.accentText), maxLines = 1)
@@ -410,11 +411,11 @@ private fun ColumnScope.SpeedDial(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         when {
-            !allowed -> ActionRow("Allow contacts", "Your starred contacts show here, one tap to call.", onAsk)
+            !allowed -> ActionRow(tr("Allow contacts"), tr("Your starred contacts show here, one tap to call."), onAsk)
             favourites == null -> Unit
             favourites.isEmpty() -> {
-                Hint("Star people in your contacts app and they show here: one tap calls them.")
-                MetroButton("open contacts", rounded, onClick = onOpenContacts)
+                Hint(tr("Star people in your contacts app and they show here: one tap calls them."))
+                MetroButton(tr("open contacts"), rounded, onClick = onOpenContacts)
             }
             else -> favourites.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -425,11 +426,11 @@ private fun ColumnScope.SpeedDial(
         }
         if (frequent.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            GroupLabel("called most")
+            GroupLabel(tr("called most"))
             frequent.forEach { (c, n) ->
-                Column(Modifier.fillMaxWidth().plainClick("Call ${c.name ?: c.number}") { onCall(c.number) }) {
+                Column(Modifier.fillMaxWidth().plainClick(tr("Call {0}", c.name ?: c.number)) { onCall(c.number) }) {
                     BasicText(c.name ?: c.number, style = textStyle(24, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(listOfNotNull(c.label, "$n calls").joinToString(", "), style = textStyle(14, color = p.muted), maxLines = 1)
+                    BasicText(listOfNotNull(c.label, tr("{0} calls", n)).joinToString(", "), style = textStyle(14, color = p.muted), maxLines = 1)
                 }
             }
         }
@@ -442,7 +443,7 @@ private fun RowScope.FavouriteTile(f: Favourite, repo: AppRepository, rounded: B
     val p = LocalPalette.current
     val photo by produceState<ImageBitmap?>(null, f.lookup) { value = repo.contactPhoto(f.lookup) }
     Box(
-        Modifier.weight(1f).aspectRatio(1f).background(p.accent, shapeOf(rounded)).plainClick("Call ${f.name}", onClick)
+        Modifier.weight(1f).aspectRatio(1f).background(p.accent, shapeOf(rounded)).plainClick(tr("Call {0}", f.name), onClick)
     ) {
         val pic = photo
         if (pic != null) {
@@ -477,10 +478,10 @@ private fun KeypadSheet(typed: String, match: CallEntry?, onType: (String) -> Un
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).plainClick("Close the keypad", onClose), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).plainClick(tr("Close the keypad"), onClose), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.down, p.fg, 20.dp)
             }
-            BasicText("PHONE", style = textStyle(13, FontWeight.SemiBold, p.fg))
+            BasicText(tr("PHONE"), style = textStyle(13, FontWeight.SemiBold, p.fg))
         }
         Keypad(typed, match, onType, onCall)
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -502,7 +503,7 @@ private fun ColumnScope.Keypad(typed: String, match: CallEntry?, onType: (String
                         m.name ?: m.number,
                         style = textStyle(18, color = p.accentText),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.plainClick("Use ${m.name ?: m.number}") { onType(m.number) }
+                        modifier = Modifier.plainClick(tr("Use {0}", m.name ?: m.number)) { onType(m.number) }
                     )
                 }
                 val size = when {
@@ -519,9 +520,9 @@ private fun ColumnScope.Keypad(typed: String, match: CallEntry?, onType: (String
                 PadRow(keyH, listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"), add)
                 PadRow(keyH, listOf("*" to "", "0" to "+", "#" to ""), add)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PadKey("+", "", keyH, "Plus, for a country code") { add("+") }
-                    PadKey("", "", keyH, "Call", call = true, onClick = onCall)
-                    PadKey("⌫", "", keyH, "Delete") { onType(typed.dropLast(1)) }
+                    PadKey("+", "", keyH, tr("Plus, for a country code")) { add("+") }
+                    PadKey("", "", keyH, tr("Call"), call = true, onClick = onCall)
+                    PadKey("⌫", "", keyH, tr("Delete")) { onType(typed.dropLast(1)) }
                 }
             }
             Spacer(Modifier.height(6.dp))

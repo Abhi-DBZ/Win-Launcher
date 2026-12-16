@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.winlauncher.app.core.tr
 
 /** A click with no ripple (Metro has none); [label] is read out by TalkBack. */
 fun Modifier.plainClick(label: String? = null, onClick: () -> Unit): Modifier =
@@ -231,7 +232,7 @@ fun SwatchGrid(colours: List<Pair<String, Int>>, selected: Int?, rounded: Boolea
         SwatchRows(first, selected, rounded, onPick)
         if (rest.isNotEmpty()) {
             Unfold(more) { SwatchRows(rest, selected, rounded, onPick) }
-            MoreToggle(more, if (more) "fewer colours" else "${rest.size} more colours") { more = !more }
+            MoreToggle(more, if (more) tr("fewer colours") else tr("{0} more colours", rest.size)) { more = !more }
         }
     }
 }
@@ -252,7 +253,7 @@ private fun SwatchRows(shown: List<Pair<String, Int>>, selected: Int?, rounded: 
                             .padding(if (on) 6.dp else 0.dp)
                             .background(Color(colour), shapeOf(rounded))
                             .then(if (colour == 0xFF000000.toInt() && p.dark) Modifier.border(1.dp, p.outline, shapeOf(rounded)) else Modifier)
-                            .plainClick(name) { onPick(colour) }
+                            .plainClick(tr(name)) { onPick(colour) }
                     )
                 }
                 repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -280,7 +281,7 @@ fun FoldText(text: String, lines: Int = 6) {
     Column(Modifier.animateContentSize(androidx.compose.animation.core.tween(250))) {
         Hint(if (open) text else text.lines().take(lines).joinToString("\n").take(lines * 60).trimEnd() + "...")
     }
-    MoreToggle(open, if (open) "less" else "more") { open = !open }
+    MoreToggle(open, if (open) tr("less") else tr("more")) { open = !open }
 }
 
 /** One change in the release notes: its bold name (if any) and what it does. */
@@ -314,7 +315,7 @@ fun ReleaseNotes(text: String, shown: Int = 4) {
         items.take(shown).forEach { NoteBullet(it) }
         if (items.size > shown) {
             Unfold(open, 8.dp) { items.drop(shown).forEach { NoteBullet(it) } }
-            MoreToggle(open, if (open) "fewer" else "${items.size - shown} more changes") { open = !open }
+            MoreToggle(open, if (open) tr("fewer") else tr("{0} more changes", items.size - shown)) { open = !open }
         }
     }
 }
@@ -369,7 +370,7 @@ fun <T> ListPicker(options: List<Pair<String, T>>, selected: T, rounded: Boolean
             .border(2.dp, if (open) p.accent else p.outline, shapeOf(rounded))
     ) {
         Row(
-            Modifier.fillMaxWidth().plainClick(if (open) "Close the list" else "$current, tap to change") { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, area); open = !open }
+            Modifier.fillMaxWidth().plainClick(if (open) tr("Close the list") else tr("{0}, tap to change", current)) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, area); open = !open }
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

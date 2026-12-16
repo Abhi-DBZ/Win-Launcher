@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Win Launcher</string>
+    <string name="app_name" translatable="false">Win Launcher</string>
     <string name="notification_listener_label">Win Launcher live tiles</string>
     <string name="lock_service_label">Win Launcher screen lock</string>
     <string name="lock_service_description">Locks the phone when you double-tap an empty part of Start. It only presses Android\'s lock-screen action: it reads nothing on your screen and sees nothing you type.</string>

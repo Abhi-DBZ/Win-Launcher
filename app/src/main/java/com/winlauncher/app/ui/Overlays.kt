@@ -64,13 +64,14 @@ import com.winlauncher.app.core.AppRepository
 import com.winlauncher.app.data.LauncherState
 import com.winlauncher.app.data.Person
 import java.util.Locale
+import com.winlauncher.app.core.tr
 
 /** Header shared by the folder and people pages: back arrow, big light title, optional pencil. */
 @Composable
 private fun OverlayHeader(title: String, onBack: () -> Unit, onEdit: (() -> Unit)? = null) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick("Back", onBack), contentAlignment = Alignment.Center) {
+        Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick(tr("Back"), onBack), contentAlignment = Alignment.Center) {
             Glyph(Glyphs.back, p.fg, 24.dp)
         }
         BasicText(
@@ -81,42 +82,9 @@ private fun OverlayHeader(title: String, onBack: () -> Unit, onEdit: (() -> Unit
             modifier = Modifier.weight(1f)
         )
         if (onEdit != null) {
-            Box(Modifier.size(44.dp).plainClick("Rename or recolour", onEdit), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).plainClick(tr("Rename or recolour"), onEdit), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.pencil, p.fg, 22.dp)
             }
-        }
-    }
-}
-
-/** A small menu along the bottom of the screen. */
-@Composable
-internal fun BottomMenu(title: String, items: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
-    val p = LocalPalette.current
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
-            .pointerInput(Unit) { detectTapGestures { onDismiss() } }
-    ) {
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(p.bg)
-                .pointerInput(Unit) { detectTapGestures { } }
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            BasicText(title, style = textStyle(20, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(6.dp))
-            items.forEach { (label, action) ->
-                BasicText(
-                    label,
-                    style = textStyle(17, color = p.fg),
-                    modifier = Modifier.fillMaxWidth().plainClick(label, action).padding(vertical = 12.dp)
-                )
-            }
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }
@@ -125,15 +93,14 @@ internal fun BottomMenu(title: String, items: List<Pair<String, () -> Unit>>, on
 @Composable
 internal fun StartMenu(state: LauncherState, actions: LauncherActions, go: (() -> Unit) -> Unit) {
     val close = { state.startMenuOpen = false }
-    BackHandler { close() }
     BottomMenu(
-        "start",
+        tr("ADD TO START"),
         listOf(
-            "add a widget" to { close(); go { actions.pickWidget() } },
-            "add a tile" to { close(); go { state.settingsPage = "add a tile"; state.settingsOpen = true } },
-            "win settings" to { close(); go { state.settingsOpen = true } },
-            "cancel" to close
+            MenuEntry(Glyphs.widget, tr("add a widget"), tr("any app's widget, with a preview")) { close(); go { actions.pickWidget() } },
+            MenuEntry(Glyphs.plus, tr("add a tile"), tr("clock, weather, folder, contact")) { close(); go { state.settingsPage = "add a tile"; state.settingsOpen = true } },
+            MenuEntry(Glyphs.gear, tr("win settings"), tr("colours, tiles, apps"), line = true) { close(); go { state.settingsOpen = true } }
         ),
+        animate = state.animations,
         onDismiss = close
     )
 }
@@ -167,18 +134,18 @@ fun FolderPicker(
     val list = remember(apps, state.hidden, folderKey) {
         apps.filter { it.key !in state.hidden || it.key in picked }.sortedWith { x, y -> collator.compare(labelOf(x), labelOf(y)) }
     }
-    val folderName = state.customs[folderKey]?.label?.takeIf { it.isNotBlank() } ?: "folder"
+    val folderName = state.customs[folderKey]?.label?.takeIf { it.isNotBlank() } ?: tr("folder")
 
     Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }) {
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
                 BasicText(
-                    if (isNew) "WIN SETTINGS" else "ADD APPS TO ${folderName.uppercase(Locale.getDefault())}",
+                    if (isNew) tr("WIN SETTINGS") else tr("ADD APPS TO {0}", folderName.uppercase(Locale.getDefault())),
                     style = textStyle(13, FontWeight.SemiBold, p.fg).copy(letterSpacing = 1.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (isNew) BasicText("new folder", style = textStyle(40, FontWeight.Light, p.fg))
+                if (isNew) BasicText(tr("new folder"), style = textStyle(40, FontWeight.Light, p.fg))
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -187,20 +154,20 @@ fun FolderPicker(
                 if (isNew) {
                     item(key = "name") {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BasicText("name", style = textStyle(14, color = p.muted))
-                            NameField(name, "folder") { name = it }
+                            BasicText(tr("name"), style = textStyle(14, color = p.muted))
+                            NameField(name, tr("folder")) { name = it }
                             Spacer(Modifier.height(8.dp))
-                            BasicText("tile size", style = textStyle(14, color = p.muted))
-                            ChipRow(listOf("small" to TileSize.Small, "medium" to TileSize.Medium, "wide" to TileSize.Wide), size, state.rounded) { size = it }
+                            BasicText(tr("tile size"), style = textStyle(14, color = p.muted))
+                            ChipRow(listOf(tr("small") to TileSize.Small, tr("medium") to TileSize.Medium, tr("wide") to TileSize.Wide), size, state.rounded) { size = it }
                             Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
                 item(key = "count") {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (isNew) BasicText("apps", style = textStyle(14, color = p.muted), modifier = Modifier.weight(1f))
+                        if (isNew) BasicText(tr("apps"), style = textStyle(14, color = p.muted), modifier = Modifier.weight(1f))
                         BasicText(
-                            if (picked.isEmpty()) "tick the apps for this folder" else "${picked.size} in the folder",
+                            if (picked.isEmpty()) tr("tick the apps for this folder") else tr("{0} in the folder", picked.size),
                             style = textStyle(15, FontWeight.SemiBold, p.accentText)
                         )
                     }
@@ -216,19 +183,19 @@ fun FolderPicker(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
                 if (isNew) {
-                    RoundAction(Glyphs.check, "add to Start", "Add the folder to Start", enabled = picked.isNotEmpty()) {
+                    RoundAction(Glyphs.check, tr("add to Start"), tr("Add the folder to Start"), enabled = picked.isNotEmpty()) {
                         val keys = list.map { it.key }.filter { it in picked }
                         state.addFolder(name, size, keys)
                         onClose()
                         state.settingsOpen = false
                     }
                 } else {
-                    RoundAction(Glyphs.check, "done", "Done") {
+                    RoundAction(Glyphs.check, tr("done"), tr("Done")) {
                         state.setFolderApps(folderKey, list.map { it.key }.filter { it in picked })
                         onClose()
                     }
                 }
-                RoundAction(Glyphs.close, "cancel", "Cancel", onClick = onClose)
+                RoundAction(Glyphs.close, tr("cancel"), tr("Cancel"), onClick = onClose)
             }
             Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD)))
         }
@@ -275,7 +242,7 @@ private fun NameField(value: String, placeholder: String, onChange: (String) -> 
         textStyle = textStyle(18, color = Color(0xFF111111)),
         cursorBrush = SolidColor(p.accent),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Folder name" },
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { contentDescription = tr("Folder name") },
         decorationBox = { inner ->
             Box(
                 Modifier
@@ -311,16 +278,16 @@ fun UndoBar(state: LauncherState) {
             Column(Modifier.fillMaxWidth().background(if (p.dark) Color(0xFF1F1F1F) else Color(0xFFDDDDDD)).pointerInput(Unit) { detectTapGestures { } }) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
-                        "unpinned " + (shown?.label?.ifBlank { null }?.lowercase(Locale.getDefault()) ?: "tile"),
+                        tr("unpinned ") + (shown?.label?.ifBlank { null }?.lowercase(Locale.getDefault()) ?: tr("tile")),
                         style = textStyle(16, color = p.fg),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     BasicText(
-                        "undo",
+                        tr("undo"),
                         style = textStyle(16, FontWeight.SemiBold, p.accentText),
-                        modifier = Modifier.plainClick("Undo unpin") { state.undoUnpin() }.padding(horizontal = 20.dp, vertical = 16.dp)
+                        modifier = Modifier.plainClick(tr("Undo unpin")) { state.undoUnpin() }.padding(horizontal = 20.dp, vertical = 16.dp)
                     )
                 }
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -335,24 +302,22 @@ fun ContactMenu(person: Person, state: LauncherState, repo: AppRepository, actio
     val number by produceState<String?>(null, person.lookup) { value = repo.contactNumber(person.lookup) }
     val whatsApp by produceState<android.content.Intent?>(null, number) { value = number?.let { repo.whatsAppIntent(person.lookup, it) } }
     val close = { state.contactMenu = null }
-    BackHandler { close() }
-    val items = buildList<Pair<String, () -> Unit>> {
+    val items = buildList<MenuEntry> {
         number?.let { n ->
-            add("call" to { actions.callNumber(n); close() })
-            add("message" to {
+            add(MenuEntry(Glyphs.phone, tr("call"), n) { actions.callNumber(n); close() })
+            add(MenuEntry(Glyphs.message, tr("message")) {
                 if (state.isOn(com.winlauncher.app.data.InnerApp.Messages)) state.openMessages(n)
                 else actions.startIntent(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(n))))
                 close()
             })
-            whatsApp?.let { wa -> add("whatsapp" to { actions.startIntent(wa); close() }) }
+            whatsApp?.let { wa -> add(MenuEntry(Glyphs.chat, tr("whatsapp")) { actions.startIntent(wa); close() }) }
         }
-        add("contact card" to { state.personCard = person; close() })
+        add(MenuEntry(Glyphs.people, tr("contact card")) { state.personCard = person; close() })
         if (number == null && !repo.hasContactsPermission()) {
-            add("allow contacts (for call and message)" to { actions.requestPermission(android.Manifest.permission.READ_CONTACTS); close() })
+            add(MenuEntry(Glyphs.lock, tr("allow contacts (for call and message)")) { actions.requestPermission(android.Manifest.permission.READ_CONTACTS); close() })
         }
-        add("cancel" to close)
     }
-    BottomMenu(person.name, items, onDismiss = close)
+    BottomMenu(person.name, items, animate = state.animations, onDismiss = close)
 }
 
 /**
@@ -385,7 +350,7 @@ fun UpdateBanner(state: LauncherState, actions: LauncherActions) {
             Modifier
                 .fillMaxWidth()
                 .background(if (p.dark) androidx.compose.ui.graphics.Color(0xFF1F1F1F) else androidx.compose.ui.graphics.Color(0xFFE6E6E6))
-                .plainClick("Win Launcher ${r.version}: see what is new") {
+                .plainClick(tr("Win Launcher {0}: see what is new", r.version)) {
                     seen()
                     state.settingsPage = "updates"
                     state.settingsOpen = true
@@ -397,17 +362,17 @@ fun UpdateBanner(state: LauncherState, actions: LauncherActions) {
                     Glyph(if (ready) Glyphs.check else Glyphs.download, androidx.compose.ui.graphics.Color.White, 18.dp)
                 }
                 BasicText(
-                    if (ready) "Win Launcher ${r.version} is ready to install" else "Win Launcher ${r.version} is here",
+                    if (ready) tr("Win Launcher {0} is ready to install", r.version) else tr("Win Launcher {0} is here", r.version),
                     style = textStyle(20, color = p.accentText)
                 )
                 BasicText(
-                    if (ready) "Downloaded. Tap here to see what's new." else "A new version. Tap here to see what's new.",
+                    if (ready) tr("Downloaded. Tap here to see what's new.") else tr("A new version. Tap here to see what's new."),
                     style = textStyle(14, color = p.fg)
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BannerButton("later", Modifier.weight(1f)) { seen() }
-                    BannerButton(if (ready) "install" else "download", Modifier.weight(1f)) {
+                    BannerButton(tr("later"), Modifier.weight(1f)) { seen() }
+                    BannerButton(if (ready) tr("install") else tr("download"), Modifier.weight(1f)) {
                         seen()
                         if (ready) actions.updater.install(r) else actions.updater.download(r)
                     }

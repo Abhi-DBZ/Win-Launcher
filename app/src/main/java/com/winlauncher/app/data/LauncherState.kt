@@ -422,6 +422,8 @@ class LauncherState(private val prefs: Prefs) {
     var gamesOpen by mutableStateOf(false)
     /** The menu from holding an empty spot on Start: add a widget, add a tile, Win Settings. */
     var startMenuOpen by mutableStateOf(false)
+    /** The app list's held row (its menu is open): the other rows sink back meanwhile. */
+    var heldRow by mutableStateOf<String?>(null)
     /** Win Launcher's own widget list (hold an empty spot on Start, or Win Settings > applications). */
     var widgetPickerOpen by mutableStateOf(false)
     /** The launcher's own photos hub (the photos tile, when Win Settings > photos says so). */

@@ -61,6 +61,7 @@ import com.winlauncher.app.data.TileSize
 import com.winlauncher.app.data.WEATHER_TILE
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.winlauncher.app.core.tr
 
 private const val PAGES = 6
 
@@ -93,7 +94,7 @@ fun WelcomeScreen(
     Column(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         BasicText(
-            "WIN LAUNCHER",
+            tr("WIN LAUNCHER"),
             style = textStyle(13, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp),
             modifier = Modifier.padding(start = 20.dp, top = 18.dp)
         )
@@ -151,47 +152,47 @@ private fun Body(text: String) {
 
 @Composable
 private fun HelloPage(pager: PagerState, page: Int, state: LauncherState) {
-    PageTitle(pager, page, "hello")
+    PageTitle(pager, page, tr("hello"))
     TileMosaic(state)
     Body(
-        "Win Launcher brings back the Start screen: live tiles in your colour, a turnstile when " +
-            "apps open, and every app one swipe away."
+        tr("Win Launcher brings back the Start screen: live tiles in your colour, a turnstile when ") +
+            tr("apps open, and every app one swipe away.")
     )
-    Hint("This takes a minute. Everything here can be changed later in Win Settings.")
+    Hint(tr("This takes a minute. Everything here can be changed later in Win Settings."))
 }
 
 @Composable
 private fun ColoursPage(pager: PagerState, page: Int, state: LauncherState) {
-    PageTitle(pager, page, "your colours")
+    PageTitle(pager, page, tr("your colours"))
     MiniStart(state)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Accent colour", Accents.firstOrNull { it.second == state.accent }?.first)
+        SectionTitle(tr("Accent colour"), Accents.firstOrNull { it.second == state.accent }?.first?.let { tr(it) })
         SwatchGrid(Accents, state.accent, state.rounded) { state.accent = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Background")
-        ChipRow(listOf("Dark" to Background.Dark, "Light" to Background.Light), state.background, state.rounded) {
+        SectionTitle(tr("Background"))
+        ChipRow(listOf(tr("Dark") to Background.Dark, tr("Light") to Background.Light), state.background, state.rounded) {
             state.background = it
         }
-        Hint("A photo of your own behind the tiles is in Win Settings.")
+        Hint(tr("A photo of your own behind the tiles is in Win Settings."))
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Tile corners")
-        ChipRow(listOf("Square" to false, "Rounded" to true), state.rounded, state.rounded) { state.rounded = it }
+        SectionTitle(tr("Tile corners"))
+        ChipRow(listOf(tr("Square") to false, tr("Rounded") to true), state.rounded, state.rounded) { state.rounded = it }
     }
 }
 
 @Composable
 private fun HowPage(pager: PagerState, page: Int, state: LauncherState, onSetLock: (Boolean) -> Unit) {
-    PageTitle(pager, page, "how it works")
-    GuideRow(null, state, "Tap a tile", "Opens the app. The tiles swing away like a turnstile.")
-    GuideRow(Glyphs.pencil, state, "Hold a tile", "Edit mode: drag it to a new place, or use its buttons to resize it, unpin it, or change its name, icon and colours.")
-    GuideRow(Glyphs.folder, state, "Folders", "Hold an empty spot on Start, add a tile, new folder. Tap a folder and it opens right there on Start.")
-    GuideRow(Glyphs.plus, state, "Hold an empty spot", "Add a widget or a tile, or go straight to Win Settings.")
-    GuideRow(Glyphs.arrowCircle, state, "Swipe left", "Every app from A to Z. Tap a letter to jump, type to search, hold an app to pin it to Start.")
-    GuideRow(Glyphs.gear, state, "win settings", "First in the app list, or its tile: colours, tiles, live tiles, weather, updates and more.")
-    GuideRow(Glyphs.down, state, "Pull down on Start", "The action center: quick settings, brightness and your notifications.")
-    GuideRow(Glyphs.back, state, "Home or Back", "Takes you to the top of Start.")
+    PageTitle(pager, page, tr("how it works"))
+    GuideRow(null, state, tr("Tap a tile"), tr("Opens the app. The tiles swing away like a turnstile."))
+    GuideRow(Glyphs.pencil, state, tr("Hold a tile"), tr("Edit mode: drag it to a new place, or use its buttons to resize it, unpin it, or change its name, icon and colours."))
+    GuideRow(Glyphs.folder, state, tr("Folders"), tr("Hold an empty spot on Start, add a tile, new folder. Tap a folder and it opens right there on Start."))
+    GuideRow(Glyphs.plus, state, tr("Hold an empty spot"), tr("Add a widget or a tile, or go straight to Win Settings."))
+    GuideRow(Glyphs.arrowCircle, state, tr("Swipe left"), tr("Every app from A to Z. Tap a letter to jump, type to search, hold an app to pin it to Start."))
+    GuideRow(Glyphs.gear, state, tr("win settings"), tr("First in the app list, or its tile: colours, tiles, live tiles, weather, updates and more."))
+    GuideRow(Glyphs.down, state, tr("Pull down on Start"), tr("The action center: quick settings, brightness and your notifications."))
+    GuideRow(Glyphs.back, state, tr("Home or Back"), tr("Takes you to the top of Start."))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp).background(LocalPalette.current.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
             Glyph(Glyphs.lock, androidx.compose.ui.graphics.Color.White, 26.dp)
@@ -199,8 +200,8 @@ private fun HowPage(pager: PagerState, page: Int, state: LauncherState, onSetLoc
         Spacer(Modifier.width(16.dp))
         Box(Modifier.weight(1f)) {
             SwitchRow(
-                "Double-tap to lock",
-                "Double-tap empty space on Start to turn the screen off. Start goes black at once and the phone locks a few seconds later; fingerprint and banking apps keep working. Other ways: Win Settings > gestures+animations.",
+                tr("Double-tap to lock"),
+                tr("Double-tap empty space on Start to turn the screen off. Start goes black at once and the phone locks a few seconds later; fingerprint and banking apps keep working. Other ways: Win Settings > gestures+animations."),
                 state.doubleTapLock, state.rounded
             ) { onSetLock(it) }
         }
@@ -210,17 +211,17 @@ private fun HowPage(pager: PagerState, page: Int, state: LauncherState, onSetLoc
 /** Win Launcher's own small apps: each one on, or the phone's own app instead. */
 @Composable
 private fun AppsPage(pager: PagerState, page: Int, state: LauncherState) {
-    PageTitle(pager, page, "built-in apps")
-    Body("Some tiles open Win Launcher's own apps, made to look like Windows Phone. Turn one off and its tile opens your phone's own app instead.")
+    PageTitle(pager, page, tr("built-in apps"))
+    Body(tr("Some tiles open Win Launcher's own apps, made to look like Windows Phone. Turn one off and its tile opens your phone's own app instead."))
     listOf(
-        Triple(com.winlauncher.app.data.InnerApp.Phone, Glyphs.phone, "Phone" to "History, speed dial, contacts and a keypad."),
-        Triple(com.winlauncher.app.data.InnerApp.Clock, Glyphs.clock, "Clock" to "Alarms, world clocks, a timer and a stopwatch."),
-        Triple(com.winlauncher.app.data.InnerApp.Music, Glyphs.music, "Music" to "The song playing, with its controls and queue."),
-        Triple(com.winlauncher.app.data.InnerApp.Calendar, Glyphs.calendar, "Calendar" to "Your agenda for the days ahead."),
-        Triple(com.winlauncher.app.data.InnerApp.Calc, Glyphs.calculator, "Calculator" to "Standard, scientific and a unit converter."),
-        Triple(com.winlauncher.app.data.InnerApp.Notes, Glyphs.note, "Notes" to "Quick notes; the newest shows on its tile."),
-        Triple(com.winlauncher.app.data.InnerApp.Battery, Glyphs.battery, "Battery" to "Charge, time left and the charging speed."),
-        Triple(com.winlauncher.app.data.InnerApp.Storage, Glyphs.storage, "Storage" to "Free space, memory and clean-up shortcuts.")
+        Triple(com.winlauncher.app.data.InnerApp.Phone, Glyphs.phone, tr("Phone") to tr("History, speed dial, contacts and a keypad.")),
+        Triple(com.winlauncher.app.data.InnerApp.Clock, Glyphs.clock, tr("Clock") to tr("Alarms, world clocks, a timer and a stopwatch.")),
+        Triple(com.winlauncher.app.data.InnerApp.Music, Glyphs.music, tr("Music") to tr("The song playing, with its controls and queue.")),
+        Triple(com.winlauncher.app.data.InnerApp.Calendar, Glyphs.calendar, tr("Calendar") to tr("Your agenda for the days ahead.")),
+        Triple(com.winlauncher.app.data.InnerApp.Calc, Glyphs.calculator, tr("Calculator") to tr("Standard, scientific and a unit converter.")),
+        Triple(com.winlauncher.app.data.InnerApp.Notes, Glyphs.note, tr("Notes") to tr("Quick notes; the newest shows on its tile.")),
+        Triple(com.winlauncher.app.data.InnerApp.Battery, Glyphs.battery, tr("Battery") to tr("Charge, time left and the charging speed.")),
+        Triple(com.winlauncher.app.data.InnerApp.Storage, Glyphs.storage, tr("Storage") to tr("Free space, memory and clean-up shortcuts."))
     ).forEach { (app, glyph, text) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).background(LocalPalette.current.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
@@ -232,7 +233,7 @@ private fun AppsPage(pager: PagerState, page: Int, state: LauncherState) {
             }
         }
     }
-    Hint("Change these any time in Win Settings, or from a tile's edit page.")
+    Hint(tr("Change these any time in Win Settings, or from a tile's edit page."))
 }
 
 @Composable
@@ -247,47 +248,47 @@ private fun LivePage(
     onOpenNotificationAccess: () -> Unit,
     onRefreshWeather: () -> Unit
 ) {
-    PageTitle(pager, page, "live tiles")
-    Body("Tiles turn over to show what is new: unread counts, the newest message, the song playing, your next event and the weather.")
+    PageTitle(pager, page, tr("live tiles"))
+    Body(tr("Tiles turn over to show what is new: unread counts, the newest message, the song playing, your next event and the weather."))
     ActionRow(
-        "Messages and music" + if (state.notificationAccess) "  ✓" else "",
-        if (state.notificationAccess) "Allowed." else "Tap to allow notification access. Counts and previews stay on your phone.",
+        tr("Messages and music") + if (state.notificationAccess) "  ✓" else "",
+        if (state.notificationAccess) tr("Allowed.") else tr("Tap to allow notification access. Counts and previews stay on your phone."),
         onOpenNotificationAccess
     )
     val ctx = androidx.compose.ui.platform.LocalContext.current
     fun has(perm: String) = androidx.core.content.ContextCompat.checkSelfPermission(ctx, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
     val calls = has(Manifest.permission.READ_CALL_LOG) && has(Manifest.permission.READ_CONTACTS)
     ActionRow(
-        "Calls and contacts" + if (calls) "  ✓" else "",
-        if (calls) "Allowed. The phone app shows your calls, contacts and speed dial."
-        else "Tap so the phone app can show your recent calls and contacts. They stay on your phone."
+        tr("Calls and contacts") + if (calls) "  ✓" else "",
+        if (calls) tr("Allowed. The phone app shows your calls, contacts and speed dial.")
+        else tr("Tap so the phone app can show your recent calls and contacts. They stay on your phone.")
     ) { if (!calls) onRequestPermissions(listOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)) }
     val calendar = live.hasCalendarPermission()
     ActionRow(
-        "Next event" + if (calendar) "  ✓" else "",
-        if (calendar) "Allowed. The calendar tile shows what is next." else "Tap to let the calendar tile show your next event."
+        tr("Next event") + if (calendar) "  ✓" else "",
+        if (calendar) tr("Allowed. The calendar tile shows what is next.") else tr("Tap to let the calendar tile show your next event.")
     ) { if (!calendar) onRequestPermission(Manifest.permission.READ_CALENDAR) }
     val located = weather.useLocation && weather.hasLocationPermission()
     ActionRow(
-        "Weather" + if (located) "  ✓" else "",
-        if (located) "Using your approximate location. A weather tile is on Start."
-        else "Tap to use your approximate location, or pick a city later in Win Settings."
+        tr("Weather") + if (located) "  ✓" else "",
+        if (located) tr("Using your approximate location. A weather tile is on Start.")
+        else tr("Tap to use your approximate location, or pick a city later in Win Settings.")
     ) {
         if (!state.isPinned(WEATHER_TILE)) state.pin(WEATHER_TILE, TileSize.Wide)
         weather.useLocation = true
         if (weather.hasLocationPermission()) onRefreshWeather() else onRequestPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
-    Hint("All optional. Only the place goes out, to Open-Meteo, for the forecast.")
+    Hint(tr("All optional. Only the place goes out, to Open-Meteo, for the forecast."))
 }
 
 @Composable
 private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenHomeSettings: () -> Unit, onRequestPermission: (String) -> Unit, onDone: () -> Unit) {
     val p = LocalPalette.current
-    PageTitle(pager, page, "all set")
-    Body("One last thing: make Win Launcher your home app, so the Home button brings you here.")
+    PageTitle(pager, page, tr("all set"))
+    Body(tr("One last thing: make Win Launcher your home app, so the Home button brings you here."))
     ActionRow(
-        "Home app" + if (state.isDefaultHome) "  ✓" else "",
-        if (state.isDefaultHome) "Win Launcher is your home app." else "Tap, then pick Win Launcher as the Home app.",
+        tr("Home app") + if (state.isDefaultHome) "  ✓" else "",
+        if (state.isDefaultHome) tr("Win Launcher is your home app.") else tr("Tap, then pick Win Launcher as the Home app."),
         onOpenHomeSettings
     )
     // Update notices need Android's notification permission from Android 13 on
@@ -295,8 +296,8 @@ private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenH
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val told = com.winlauncher.app.core.UpdateJob.canNotify(ctx)
         ActionRow(
-            "Tell me about updates" + if (told) "  ✓" else "",
-            if (told) "A notification comes when a new version is out." else "Tap to allow a notification when a new version of Win Launcher is out."
+            tr("Tell me about updates") + if (told) "  ✓" else "",
+            if (told) tr("A notification comes when a new version is out.") else tr("Tap to allow a notification when a new version of Win Launcher is out.")
         ) { if (!told) onRequestPermission(Manifest.permission.POST_NOTIFICATIONS) }
     }
     Box(
@@ -304,12 +305,12 @@ private fun DonePage(pager: PagerState, page: Int, state: LauncherState, onOpenH
             .fillMaxWidth()
             .height(56.dp)
             .background(p.accent, shapeOf(state.rounded))
-            .plainClick("Go to Start", onDone),
+            .plainClick(tr("Go to Start"), onDone),
         contentAlignment = Alignment.CenterStart
     ) {
-        BasicText("go to Start", style = textStyle(20, SemiLight, androidx.compose.ui.graphics.Color.White), modifier = Modifier.padding(start = 16.dp))
+        BasicText(tr("go to Start"), style = textStyle(20, SemiLight, androidx.compose.ui.graphics.Color.White), modifier = Modifier.padding(start = 16.dp))
     }
-    Hint("You can open this guide again from Win Settings.")
+    Hint(tr("You can open this guide again from Win Settings."))
 }
 
 @Composable
@@ -322,9 +323,9 @@ private fun BottomBar(page: Int, rounded: Boolean, onSkip: () -> Unit, onNext: (
     ) {
         Box(Modifier.width(88.dp)) {
             if (!last) BasicText(
-                "skip",
+                tr("skip"),
                 style = textStyle(16, color = p.muted),
-                modifier = Modifier.plainClick("Skip the guide", onSkip).padding(12.dp)
+                modifier = Modifier.plainClick(tr("Skip the guide"), onSkip).padding(12.dp)
             )
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
@@ -335,9 +336,9 @@ private fun BottomBar(page: Int, rounded: Boolean, onSkip: () -> Unit, onNext: (
         }
         Box(Modifier.width(88.dp), contentAlignment = Alignment.CenterEnd) {
             BasicText(
-                if (last) "done" else "next",
+                if (last) tr("done") else tr("next"),
                 style = textStyle(16, FontWeight.SemiBold, p.fg),
-                modifier = Modifier.plainClick(if (last) "Done" else "Next page", onNext).padding(12.dp)
+                modifier = Modifier.plainClick(if (last) tr("Done") else tr("Next page"), onNext).padding(12.dp)
             )
         }
     }
@@ -484,7 +485,7 @@ private fun MiniStart(state: LauncherState) {
         }
         Spacer(Modifier.weight(1f))
         BasicText(
-            "Start",
+            tr("Start"),
             style = textStyle(26, FontWeight.Light, p.fg),
             modifier = Modifier.align(Alignment.Bottom)
         )

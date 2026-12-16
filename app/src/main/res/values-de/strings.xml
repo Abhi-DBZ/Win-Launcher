@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Win Launcher Live-Kacheln</string>
+    <string name="lock_service_label">Displaysperre von Win Launcher</string>
+    <string name="lock_service_description">Sperrt das Telefon, wenn du doppelt auf eine leere Stelle der Startseite tippst. Löst nur die Displaysperre von Android aus: liest nichts auf deinem Bildschirm und sieht nicht, was du eingibst.</string>
+</resources>

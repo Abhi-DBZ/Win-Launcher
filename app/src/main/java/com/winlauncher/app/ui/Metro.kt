@@ -79,6 +79,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.winlauncher.app.core.tr
 
 /** How far Home has turned the launcher's own pages away (0..1), read while drawing only. */
 val LocalHomeExit = androidx.compose.runtime.staticCompositionLocalOf<() -> Float> { { 0f } }
@@ -221,13 +222,18 @@ fun MetroPage(
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = startPivot.coerceIn(0, (pivots.size - 1).coerceAtLeast(0))) { pivots.size }
-    // A click the moment a swipe (or a tap on a header) is bound for another section, not when the page has
-    // come to rest: that is up to half a second later and felt late
+    // One click as the page turns over to its next section: at the halfway point, while it is still moving. (Waiting
+    // for it to come to rest felt late; where it is heading can change twice in one swipe and clicked twice.)
     LaunchedEffect(pager) {
-        var last = pager.targetPage
-        androidx.compose.runtime.snapshotFlow { pager.targetPage }.collect { now ->
-            if (now != last) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Pages)
+        var last = pager.currentPage
+        var at = 0L
+        androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { now ->
+            if (now == last) return@collect
             last = now
+            // A finger wavering at the halfway point is still one swipe
+            val t = android.os.SystemClock.uptimeMillis()
+            if (t - at > 180L) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Pages)
+            at = t
         }
     }
     val density = LocalDensity.current
@@ -319,7 +325,7 @@ fun MetroPage(
             Modifier.graphicsLayer { motion.apply(this, 0f) }.padding(start = 6.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(40.dp).plainClick("Back", close), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).plainClick(tr("Back"), close), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.back, p.fg, 20.dp)
             }
             BasicText(app.uppercase(), style = textStyle(13, FontWeight.SemiBold, p.fg).copy(letterSpacing = 1.sp))
@@ -496,7 +502,7 @@ fun MetroAppBar(actions: List<BarAction>) {
             }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(end = 6.dp).size(width = 44.dp, height = 30.dp)
-                    .plainClick(if (named) "Hide button names" else "Show button names") { named = !named },
+                    .plainClick(if (named) tr("Hide button names") else tr("Show button names")) { named = !named },
                 contentAlignment = Alignment.Center
             ) {
                 BasicText("···", style = textStyle(18, FontWeight.Bold, p.fg))

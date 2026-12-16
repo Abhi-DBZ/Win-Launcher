@@ -78,6 +78,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.winlauncher.app.core.tr
 
 /** The looks a photo can be given in one tap. */
 private enum class Look(val label: String) { None("none"), Mono("mono"), Sepia("sepia"), Warm("warm"), Cool("cool"), Vivid("vivid") }
@@ -144,7 +145,7 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
             val ok = withContext(Dispatchers.IO) { saveCopy(context, lib, item, e) }
             saving = false
             com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Pop.takeIf { ok } ?: com.winlauncher.app.core.Feel.Double, com.winlauncher.app.core.HapticArea.Photos)
-            Toast.makeText(context, if (ok) "Saved as a new photo in Edited" else "Couldn't save the photo", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) tr("Saved as a new photo in Edited") else tr("Couldn't save the photo"), Toast.LENGTH_SHORT).show()
             if (ok) { onSaved(); onClose() }
         }
     }
@@ -153,15 +154,15 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
         Column(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).plainClick("Back") { onClose() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).plainClick(tr("Back")) { onClose() }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.back, Color.White, 20.dp)
                 }
-                BasicText("EDIT", style = textStyle(13, FontWeight.SemiBold, Color.White).copy(letterSpacing = 1.sp))
+                BasicText(tr("EDIT"), style = textStyle(13, FontWeight.SemiBold, Color.White).copy(letterSpacing = 1.sp))
             }
             // The picture, as large as fits, with the crop frame on top while cropping
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
                 val img = shown
-                if (img == null) MetroLoading("Opening the photo...")
+                if (img == null) MetroLoading(tr("Opening the photo..."))
                 else {
                     val aspect = img.width.toFloat() / img.height
                     val (w, h) = if (maxWidth / maxHeight > aspect) (maxHeight * aspect) to maxHeight else maxWidth to (maxWidth / aspect)
@@ -177,9 +178,9 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                 when (tool) {
                     0 -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            RoundTool(Glyphs.rotate, "turn left", mirror = true) { turn(-1) }
-                            RoundTool(Glyphs.rotate, "turn right") { turn(1) }
-                            RoundTool(Glyphs.swap, "flip") { edit = edit.copy(flip = !edit.flip, crop = Rect(1f - edit.crop.right, edit.crop.top, 1f - edit.crop.left, edit.crop.bottom)) }
+                            RoundTool(Glyphs.rotate, tr("turn left"), mirror = true) { turn(-1) }
+                            RoundTool(Glyphs.rotate, tr("turn right")) { turn(1) }
+                            RoundTool(Glyphs.swap, tr("flip")) { edit = edit.copy(flip = !edit.flip, crop = Rect(1f - edit.crop.right, edit.crop.top, 1f - edit.crop.left, edit.crop.bottom)) }
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CROP_SHAPES.forEachIndexed { i, (name, _) ->
@@ -192,9 +193,9 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                         }
                     }
                     1 -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        EditSlider("brightness", edit.brightness, p.accent) { edit = edit.copy(brightness = it) }
-                        EditSlider("contrast", edit.contrast, p.accent) { edit = edit.copy(contrast = it) }
-                        EditSlider("colour", edit.saturation, p.accent) { edit = edit.copy(saturation = it) }
+                        EditSlider(tr("brightness"), edit.brightness, p.accent) { edit = edit.copy(brightness = it) }
+                        EditSlider(tr("contrast"), edit.contrast, p.accent) { edit = edit.copy(contrast = it) }
+                        EditSlider(tr("colour"), edit.saturation, p.accent) { edit = edit.copy(saturation = it) }
                     }
                     else -> {
                         val small = remember(turned) { turned?.let { scaled(it, 160).asImageBitmap() } }
@@ -205,12 +206,12 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                                     if (look == Look.None) null
                                     else ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(colourMatrix(Edit(look = look)).array))
                                 }
-                                Column(Modifier.plainClick(look.label) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Photos); edit = edit.copy(look = look) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.plainClick(tr(look.label)) { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Photos); edit = edit.copy(look = look) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(Modifier.size(72.dp).border(if (on) 3.dp else 0.dp, if (on) p.accent else Color.Transparent)) {
                                         small?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = lf, modifier = Modifier.fillMaxSize().padding(if (on) 3.dp else 0.dp)) }
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    BasicText(look.label, style = textStyle(13, color = if (on) Color.White else Color(0xFFA6A6A6)))
+                                    BasicText(tr(look.label), style = textStyle(13, color = if (on) Color.White else Color(0xFFA6A6A6)))
                                 }
                             }
                         }
@@ -228,9 +229,9 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                 }
             }
             MetroAppBar(listOf(
-                BarAction(Glyphs.check, if (saving) "saving" else "save") { save() },
-                BarAction(Glyphs.refresh, "undo all") { edit = Edit(); shape = 0 },
-                BarAction(Glyphs.open, "other app") {
+                BarAction(Glyphs.check, if (saving) tr("saving") else tr("save")) { save() },
+                BarAction(Glyphs.refresh, tr("undo all")) { edit = Edit(); shape = 0 },
+                BarAction(Glyphs.open, tr("other app")) {
                     actions.startIntent(
                         Intent.createChooser(
                             Intent(Intent.ACTION_EDIT).setDataAndType(item.uri, item.mime)
@@ -239,7 +240,7 @@ fun PhotoEditor(item: MediaItem, lib: MediaLibrary, actions: LauncherActions, on
                         )
                     )
                 },
-                BarAction(Glyphs.close, "cancel") { onClose() }
+                BarAction(Glyphs.close, tr("cancel")) { onClose() }
             ))
         }
     }

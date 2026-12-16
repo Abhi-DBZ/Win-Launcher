@@ -54,6 +54,7 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Edit any tile or app**: name, icon (from any Nova/ADW/Lawnchair **icon pack**, or a **picture from your gallery** cut to a
   square), icon size, tile and name colour, and live or still.
 - **Hold an empty spot** on Start to add a widget or a tile, or to open Win Settings.
+- **In your language**: follows the phone, in English, Spanish, Portuguese (Brazil), French, German, Hindi and Russian.
 - **Folders** that open right on Start under their row, **widgets as tiles**, **contact tiles** and a **people tile**.
 - **Reply from a tile** *: answer the newest message (WhatsApp, Messages, Telegram...) in a box that swings down
   under the tile, without opening the app.

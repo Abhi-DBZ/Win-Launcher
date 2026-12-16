@@ -63,24 +63,25 @@ import com.winlauncher.app.data.STEPS_TILE
 import com.winlauncher.app.data.STORAGE_TILE
 import com.winlauncher.app.data.WEATHER_TILE
 import java.util.Locale
+import com.winlauncher.app.core.tr
 
 /** Default names of the built-in tiles. */
 fun builtInName(key: String): String? = when (key) {
-    CLOCK_TILE -> "Clock"
-    BATTERY_TILE -> "Battery"
-    WEATHER_TILE -> "Weather"
-    STEPS_TILE -> "Steps"
-    STORAGE_TILE -> "Storage"
-    PHOTOS_TILE -> "Photos"
-    PEOPLE_TILE -> "People"
-    SETTINGS_TILE -> "Win Settings"
-    com.winlauncher.app.data.MUSIC_TILE -> "Music"
-    com.winlauncher.app.data.ME_TILE -> "Notifications"
-    com.winlauncher.app.data.QUICK_TILE -> "Quick settings"
-    com.winlauncher.app.data.NOTES_TILE -> "Notes"
-    com.winlauncher.app.data.CALC_TILE -> "Calculator"
-    com.winlauncher.app.data.GAMES_TILE -> "Games"
-    else -> if (isFolderKey(key)) "Folder" else if (com.winlauncher.app.data.parseWidget(key) != null) "Widget"
+    CLOCK_TILE -> tr("Clock")
+    BATTERY_TILE -> tr("Battery")
+    WEATHER_TILE -> tr("Weather")
+    STEPS_TILE -> tr("Steps")
+    STORAGE_TILE -> tr("Storage")
+    PHOTOS_TILE -> tr("Photos")
+    PEOPLE_TILE -> tr("People")
+    SETTINGS_TILE -> tr("Win Settings")
+    com.winlauncher.app.data.MUSIC_TILE -> tr("Music")
+    com.winlauncher.app.data.ME_TILE -> tr("Notifications")
+    com.winlauncher.app.data.QUICK_TILE -> tr("Quick settings")
+    com.winlauncher.app.data.NOTES_TILE -> tr("Notes")
+    com.winlauncher.app.data.CALC_TILE -> tr("Calculator")
+    com.winlauncher.app.data.GAMES_TILE -> tr("Games")
+    else -> if (isFolderKey(key)) tr("Folder") else if (com.winlauncher.app.data.parseWidget(key) != null) tr("Widget")
         else com.winlauncher.app.data.parseShortcut(key)?.label ?: com.winlauncher.app.data.parseContact(key)?.name
 }
 
@@ -140,10 +141,10 @@ fun EditAppScreen(
         ) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.offset(x = (-10).dp).size(44.dp).plainClick("Done", onClose), contentAlignment = Alignment.Center) {
+                Box(Modifier.offset(x = (-10).dp).size(44.dp).plainClick(tr("Done"), onClose), contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.back, p.fg, 24.dp)
                 }
-                BasicText("EDIT TILE", style = textStyle(13, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp))
+                BasicText(tr("EDIT TILE"), style = textStyle(13, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp))
             }
 
             // Live preview
@@ -177,8 +178,8 @@ fun EditAppScreen(
             val ownPage = tileSettingsPage(key, repo)
             if (ownPage != null || folder) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle("Tile settings")
-                    if (folder) ActionRow("Apps in this folder", "Tick the apps to keep in it.") { state.pickFolder = key }
+                    SectionTitle(tr("Tile settings"))
+                    if (folder) ActionRow(tr("Apps in this folder"), tr("Tick the apps to keep in it.")) { state.pickFolder = key }
                     else androidx.compose.runtime.CompositionLocalProvider(LocalInEditPage provides true) {
                         SettingsPageContent(ownPage!!, state, repo, live, weather, actions)
                     }
@@ -186,7 +187,7 @@ fun EditAppScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("Name")
+                SectionTitle(tr("Name"))
                 BasicTextField(
                     value = name,
                     onValueChange = { v ->
@@ -196,7 +197,7 @@ fun EditAppScreen(
                     singleLine = true,
                     textStyle = textStyle(16, color = p.fg),
                     cursorBrush = SolidColor(p.accent),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Name" },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Name") },
                     decorationBox = { inner ->
                         Box(
                             Modifier
@@ -211,15 +212,15 @@ fun EditAppScreen(
                         }
                     }
                 )
-                Hint("Leave it empty to use \"$original\".")
+                Hint(tr("Leave it empty to use \"{0}\".", original))
             }
 
             if (!folder) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val picture = com.winlauncher.app.core.IconPictures.isPicture(custom?.icon)
-                    SectionTitle("Icon", if (picture) "your picture" else if (custom?.icon != null) "from icon pack" else "default")
+                    SectionTitle(tr("Icon"), if (picture) tr("your picture") else if (custom?.icon != null) tr("from icon pack") else tr("default"))
                     ChoiceRow(
-                        listOf("Default" to 0, "Icon pack" to 1, "Gallery" to 2),
+                        listOf(tr("Default") to 0, tr("Icon pack") to 1, tr("Gallery") to 2),
                         if (picture) 2 else if (custom?.icon != null) 1 else 0, state.rounded
                     ) { v ->
                         when (v) {
@@ -229,25 +230,25 @@ fun EditAppScreen(
                         }
                     }
                     if (picture) {
-                        ChoiceRow(listOf("Fill the tile" to true, "Icon size" to false), fills, state.rounded) { v ->
+                        ChoiceRow(listOf(tr("Fill the tile") to true, tr("Icon size") to false), fills, state.rounded) { v ->
                             state.editCustom(key) { it.copy(pictureFill = if (v) null else false) }
                         }
-                        Hint("Tap gallery again for another picture. It is always cut to a square.")
+                        Hint(tr("Tap gallery again for another picture. It is always cut to a square."))
                     }
                 }
             }
 
             if (!fills) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("Icon size", IconSizes.firstOrNull { it.second == scale }?.first)
-                ListPicker(IconSizes, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
+                SectionTitle(tr("Icon size"), IconSizes.firstOrNull { it.second == scale }?.first?.let { tr(it) })
+                ListPicker(IconSizes.map { tr(it.first) to it.second }, IconSizes.firstOrNull { it.second == scale }?.second ?: 1f, state.rounded) { v ->
                     state.editCustom(key) { it.copy(iconScale = v.takeIf { s -> s != 1f }) }
                 }
-                Hint("On Start, and at the top of the open folder.")
+                Hint(tr("On Start, and at the top of the open folder."))
             }
 
             SwitchRow(
-                "Live tile",
-                if (folder) "Show the apps inside on the tile. Off shows a plain folder icon." else if (key == PEOPLE_TILE) "Show their photos on the tile. Off shows a plain icon." else "Flip to show notifications, events or info. Off keeps this tile still.",
+                tr("Live tile"),
+                if (folder) tr("Show the apps inside on the tile. Off shows a plain folder icon.") else if (key == PEOPLE_TILE) tr("Show their photos on the tile. Off shows a plain icon.") else tr("Flip to show notifications, events or info. Off keeps this tile still."),
                 custom?.live != false,
                 state.rounded
             ) { on -> state.editCustom(key) { it.copy(live = if (on) null else false) } }
@@ -260,14 +261,14 @@ fun EditAppScreen(
             val canIdle = !folder && !widget && key != com.winlauncher.app.data.PHOTOS_TILE
             if (custom?.live != false && (canNews || canIdle)) {
                 if (canNews) SwitchRow(
-                    "Animate with news",
-                    "Turns over to show notifications, events or info.",
+                    tr("Animate with news"),
+                    tr("Turns over to show notifications, events or info."),
                     custom?.news ?: state.newsTiles,
                     state.rounded
                 ) { on -> state.editCustom(key) { it.copy(news = if (on == state.newsTiles) null else on) } }
                 if (canIdle) SwitchRow(
-                    "Animate with nothing new",
-                    if (key == PEOPLE_TILE) "Swaps a few faces now and then." else "Turns over to its name when there are no notifications.",
+                    tr("Animate with nothing new"),
+                    if (key == PEOPLE_TILE) tr("Swaps a few faces now and then.") else tr("Turns over to its name when there are no notifications."),
                     custom?.idle ?: state.idleTiles,
                     state.rounded
                 ) { on -> state.editCustom(key) { it.copy(idle = if (on == state.idleTiles) null else on) } }
@@ -275,38 +276,38 @@ fun EditAppScreen(
 
             if (!folder && key != com.winlauncher.app.data.PHOTOS_TILE && key != PEOPLE_TILE && com.winlauncher.app.data.parseWidget(key) == null && custom?.live != false) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle("Live tile motion")
+                    SectionTitle(tr("Live tile motion"))
                     val motion = custom?.anim ?: state.tileMotion
-                    ChoiceRow(listOf("Flip" to "flip", "Slide up" to "slide", "Peek" to "peek"), motion, state.rounded) { v ->
+                    ChoiceRow(listOf(tr("Flip") to "flip", tr("Slide up") to "slide", tr("Peek") to "peek"), motion, state.rounded) { v ->
                         state.editCustom(key) { it.copy(anim = if (v == state.tileMotion) null else v) }
                     }
                     Hint(
                         when (motion) {
-                            "slide" -> "The other side slides up from below and stays until the next turn."
-                            "peek" -> "The other side slides up for a moment, then the tile slides back."
-                            else -> "The tile turns over, Windows Phone style."
+                            "slide" -> tr("The other side slides up from below and stays until the next turn.")
+                            "peek" -> tr("The other side slides up for a moment, then the tile slides back.")
+                            else -> tr("The tile turns over, Windows Phone style.")
                         }
                     )
                 }
             }
 
             if (app != null || folder) {
-                SwitchRow("Unread count", "The number of unread messages beside the icon.", custom?.badge != false, state.rounded) { on ->
+                SwitchRow(tr("Unread count"), tr("The number of unread messages beside the icon."), custom?.badge != false, state.rounded) { on ->
                     state.editCustom(key) { it.copy(badge = if (on) null else false) }
                 }
             }
 
             if (app != null) {
                 val isHidden = key in state.hidden
-                SwitchRow("Hide from the app list", "It stays on Start if pinned, and search still finds it.", isHidden, state.rounded) { hide ->
+                SwitchRow(tr("Hide from the app list"), tr("It stays on Start if pinned, and search still finds it."), isHidden, state.rounded) { hide ->
                     state.setHidden(key, hide)
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("Tile colour", if (custom?.tileColor == null) "accent" else Accents.firstOrNull { it.second == custom.tileColor }?.first)
+                SectionTitle(tr("Tile colour"), if (custom?.tileColor == null) tr("accent") else Accents.firstOrNull { it.second == custom.tileColor }?.first?.let { tr(it) })
                 var ownColour by remember { mutableStateOf(false) }
-                ChoiceRow(listOf("Use accent" to 0, "My own colour" to 1), if (ownColour) 1 else if (custom?.tileColor == null) 0 else -1, state.rounded) { v ->
+                ChoiceRow(listOf(tr("Use accent") to 0, tr("My own colour") to 1), if (ownColour) 1 else if (custom?.tileColor == null) 0 else -1, state.rounded) { v ->
                     if (v == 0) { ownColour = false; state.editCustom(key) { it.copy(tileColor = null) } } else ownColour = !ownColour
                 }
                 Unfold(ownColour) {
@@ -319,14 +320,14 @@ fun EditAppScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionTitle("Name colour", LabelColours.firstOrNull { it.second == (custom?.labelColor ?: 0xFFFFFFFF.toInt()) }?.first)
+                SectionTitle(tr("Name colour"), LabelColours.firstOrNull { it.second == (custom?.labelColor ?: 0xFFFFFFFF.toInt()) }?.first?.let { tr(it) })
                 SwatchGrid(LabelColours, custom?.labelColor ?: 0xFFFFFFFF.toInt(), state.rounded) { c ->
                     state.editCustom(key) { it.copy(labelColor = c.takeIf { v -> v != 0xFFFFFFFF.toInt() }) }
                 }
-                Hint("Also used for the text on live tiles.")
+                Hint(tr("Also used for the text on live tiles."))
             }
 
-            ActionRow("Reset this tile", "Back to the default name, icon and colours.") {
+            ActionRow(tr("Reset this tile"), tr("Back to the default name, icon and colours.")) {
                 name = ""
                 state.setCustom(key, null)
             }
@@ -374,15 +375,15 @@ private fun IconPicker(
     Column(Modifier.fillMaxSize().background(p.bg).padding(horizontal = 16.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick("Close", onClose), contentAlignment = Alignment.Center) {
+            Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick(tr("Close"), onClose), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.back, p.fg, 24.dp)
             }
-            BasicText("choose an icon", style = textStyle(28, FontWeight.Light, p.fg))
+            BasicText(tr("choose an icon"), style = textStyle(28, FontWeight.Light, p.fg))
         }
         when {
-            packs == null -> MetroLoading("Looking for icon packs...")
+            packs == null -> MetroLoading(tr("Looking for icon packs..."))
             packs!!.isEmpty() -> Hint(
-                "No icon pack is installed. Install one from the Play Store: any icon pack made for Nova, ADW or Lawnchair works."
+                tr("No icon pack is installed. Install one from the Play Store: any icon pack made for Nova, ADW or Lawnchair works.")
             )
             else -> {
                 if (packs!!.size > 1) {
@@ -395,7 +396,7 @@ private fun IconPicker(
                     singleLine = true,
                     textStyle = textStyle(16, color = p.fg),
                     cursorBrush = SolidColor(p.accent),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search icons" },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Search icons") },
                     decorationBox = { inner ->
                         Row(
                             Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.outline, shapeOf(state.rounded)).padding(horizontal = 12.dp),
@@ -404,15 +405,15 @@ private fun IconPicker(
                             Glyph(Glyphs.search, p.fg, 20.dp)
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.weight(1f)) {
-                                if (query.isEmpty()) BasicText("Search icons", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                                if (query.isEmpty()) BasicText(tr("Search icons"), style = textStyle(16, color = Color(0xFF8A8A8A)))
                                 inner()
                             }
                         }
                     }
                 )
                 Spacer(Modifier.height(8.dp))
-                if (names == null) MetroLoading("Reading the icon pack...")
-                else Hint("${shown.size} icons" + if (app != null && query.isEmpty()) ". The pack's own icon for this app comes first." else "")
+                if (names == null) MetroLoading(tr("Reading the icon pack..."))
+                else Hint(tr("{0} icons", shown.size) + if (app != null && query.isEmpty()) tr(". The pack's own icon for this app comes first.") else "")
                 Spacer(Modifier.height(8.dp))
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(68.dp),

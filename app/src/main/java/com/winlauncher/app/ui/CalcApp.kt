@@ -42,6 +42,7 @@ import com.winlauncher.app.core.Calc
 import com.winlauncher.app.core.MINUS
 import com.winlauncher.app.core.Units
 import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.core.tr
 
 /** The sum being typed, shared by the standard and scientific pivots. */
 private class CalcModel {
@@ -72,8 +73,8 @@ private class CalcModel {
                 val v = Calc.tryEval(s, degrees)
                 val text = v?.let { Calc.format(it) }
                 when {
-                    v == null -> done = "Not a valid sum"
-                    text == null -> { done = "Can’t divide by zero"; expr = "" }
+                    v == null -> done = tr("Not a valid sum")
+                    text == null -> { done = tr("Can’t divide by zero"); expr = "" }
                     else -> { done = "$s ="; expr = text }
                 }
             }
@@ -142,7 +143,7 @@ fun CalculatorApp(state: LauncherState, onClose: () -> Unit) {
     val calc = remember { CalcModel() }
     val conv = remember { ConvModel() }
     Box(Modifier.fillMaxSize()) {
-        MetroPage(app = "calculator", pivots = listOf("standard", "scientific", "converter"), onBack = onClose, turnstile = state.animations, fill = true) { page ->
+        MetroPage(app = tr("calculator"), pivots = listOf(tr("standard"), tr("scientific"), tr("converter")), onBack = onClose, turnstile = state.animations, fill = true) { page ->
             when (page) {
                 0 -> CalcPad(calc, scientific = false)
                 1 -> CalcPad(calc, scientific = true)
@@ -152,9 +153,9 @@ fun CalculatorApp(state: LauncherState, onClose: () -> Unit) {
         // Choosing what to convert, or a unit: a list page of its own, as Windows Phone list pickers do
         conv.picking?.let { what ->
             val kind = Units.kinds[conv.kind]
-            val names = if (what == "kind") Units.kinds.map { it.name } else kind.units.map { it.name }
+            val names = if (what == "kind") Units.kinds.map { tr(it.name) } else kind.units.map { tr(it.name) }
             val chosen = when (what) { "kind" -> conv.kind; "from" -> conv.from; else -> conv.to }
-            MetroPage(app = "calculator", pivots = listOf(if (what == "kind") "convert" else "units"), onBack = { conv.picking = null }, turnstile = state.animations) {
+            MetroPage(app = tr("calculator"), pivots = listOf(if (what == "kind") tr("convert") else tr("units")), onBack = { conv.picking = null }, turnstile = state.animations) {
                 val p = LocalPalette.current
                 names.forEachIndexed { i, name ->
                     BasicText(
@@ -206,23 +207,23 @@ private fun ColumnScope.CalcPad(m: CalcModel, scientific: Boolean) {
                 if (scientific) {
                     val deg = if (m.degrees) "deg" else "rad"
                     KeyRow(fnH, listOf(
-                        K(deg, if (m.degrees) "Angles in degrees, tap for radians" else "Angles in radians, tap for degrees", KeyKind.Fn, "deg"),
-                        K("sin", "Sine", KeyKind.Fn), K("cos", "Cosine", KeyKind.Fn), K("tan", "Tangent", KeyKind.Fn), K("π", "Pi", KeyKind.Fn)
+                        K(deg, if (m.degrees) tr("Angles in degrees, tap for radians") else tr("Angles in radians, tap for degrees"), KeyKind.Fn, "deg"),
+                        K("sin", tr("Sine"), KeyKind.Fn), K("cos", tr("Cosine"), KeyKind.Fn), K("tan", tr("Tangent"), KeyKind.Fn), K("π", tr("Pi"), KeyKind.Fn)
                     ), m::press)
                     KeyRow(fnH, listOf(
-                        K("ln", "Natural log", KeyKind.Fn), K("log", "Log base 10", KeyKind.Fn), K("√", "Square root", KeyKind.Fn),
-                        K("x²", "Squared", KeyKind.Fn), K("xʸ", "To the power of", KeyKind.Fn)
+                        K("ln", tr("Natural log"), KeyKind.Fn), K("log", tr("Log base 10"), KeyKind.Fn), K("√", tr("Square root"), KeyKind.Fn),
+                        K("x²", tr("Squared"), KeyKind.Fn), K("xʸ", tr("To the power of"), KeyKind.Fn)
                     ), m::press)
                     KeyRow(fnH, listOf(
-                        K("(", "Open bracket", KeyKind.Fn), K(")", "Close bracket", KeyKind.Fn), K("1/x", "One over", KeyKind.Fn),
-                        K("!", "Factorial", KeyKind.Fn), K("e", "e", KeyKind.Fn)
+                        K("(", tr("Open bracket"), KeyKind.Fn), K(")", tr("Close bracket"), KeyKind.Fn), K("1/x", tr("One over"), KeyKind.Fn),
+                        K("!", tr("Factorial"), KeyKind.Fn), K("e", "e", KeyKind.Fn)
                     ), m::press)
                 }
-                KeyRow(keyH, listOf(K("C", "Clear", KeyKind.Op), K("⌫", "Delete", KeyKind.Op, "back"), K("%", "Percent", KeyKind.Op), K("÷", "Divide", KeyKind.Op)), m::press)
-                KeyRow(keyH, listOf(K("7"), K("8"), K("9"), K("×", "Times", KeyKind.Op)), m::press)
-                KeyRow(keyH, listOf(K("4"), K("5"), K("6"), K(MINUS.toString(), "Minus", KeyKind.Op)), m::press)
-                KeyRow(keyH, listOf(K("1"), K("2"), K("3"), K("+", "Plus", KeyKind.Op)), m::press)
-                KeyRow(keyH, listOf(K("±", "Plus or minus", KeyKind.Op), K("0"), K(".", "Point"), K("=", "Equals", KeyKind.Equals)), m::press)
+                KeyRow(keyH, listOf(K("C", tr("Clear the sum"), KeyKind.Op), K("⌫", tr("Delete"), KeyKind.Op, "back"), K("%", tr("Percent"), KeyKind.Op), K("÷", tr("Divide"), KeyKind.Op)), m::press)
+                KeyRow(keyH, listOf(K("7"), K("8"), K("9"), K("×", tr("Times"), KeyKind.Op)), m::press)
+                KeyRow(keyH, listOf(K("4"), K("5"), K("6"), K(MINUS.toString(), tr("Minus"), KeyKind.Op)), m::press)
+                KeyRow(keyH, listOf(K("1"), K("2"), K("3"), K("+", tr("Plus"), KeyKind.Op)), m::press)
+                KeyRow(keyH, listOf(K("±", tr("Plus or minus"), KeyKind.Op), K("0"), K(".", tr("Point")), K("=", tr("Equals"), KeyKind.Equals)), m::press)
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -240,22 +241,22 @@ private fun ColumnScope.ConverterPad(m: ConvModel, rounded: Boolean) {
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                ListPicker(kind.name, "What to convert: ${kind.name}", rounded) { m.picking = "kind" }
+                ListPicker(tr(kind.name), tr("What to convert: {0}", tr(kind.name)), rounded) { m.picking = "kind" }
                 Spacer(Modifier.height(8.dp))
-                BasicText("from", style = textStyle(14, color = p.muted))
+                BasicText(tr("from"), style = textStyle(14, color = p.muted))
                 BasicText(m.value, style = textStyle(if (m.value.length <= 10) 44 else 32, FontWeight.Light, p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ListPicker(kind.units[m.from].name, "From unit: ${kind.units[m.from].name}", rounded) { m.picking = "from" }
+                ListPicker(tr(kind.units[m.from].name), tr("From unit: {0}", tr(kind.units[m.from].name)), rounded) { m.picking = "from" }
                 Spacer(Modifier.height(10.dp))
-                BasicText("to", style = textStyle(14, color = p.muted))
+                BasicText(tr("to"), style = textStyle(14, color = p.muted))
                 val out = m.result
                 BasicText(out, style = textStyle(if (out.length <= 10) 44 else 32, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ListPicker(kind.units[m.to].name, "To unit: ${kind.units[m.to].name}", rounded) { m.picking = "to" }
+                ListPicker(tr(kind.units[m.to].name), tr("To unit: {0}", tr(kind.units[m.to].name)), rounded) { m.picking = "to" }
             }
             Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                KeyRow(keyH, listOf(K("7"), K("8"), K("9"), K("⌫", "Delete", KeyKind.Op, "back")), m::press)
-                KeyRow(keyH, listOf(K("4"), K("5"), K("6"), K("C", "Clear", KeyKind.Op)), m::press)
-                KeyRow(keyH, listOf(K("1"), K("2"), K("3"), K("±", "Plus or minus", KeyKind.Op)), m::press)
-                KeyRow(keyH, listOf(K("0", span = 2f), K(".", "Point"), K("⇅", "Swap the units", KeyKind.Equals, "swap")), m::press)
+                KeyRow(keyH, listOf(K("7"), K("8"), K("9"), K("⌫", tr("Delete"), KeyKind.Op, "back")), m::press)
+                KeyRow(keyH, listOf(K("4"), K("5"), K("6"), K("C", tr("Clear the sum"), KeyKind.Op)), m::press)
+                KeyRow(keyH, listOf(K("1"), K("2"), K("3"), K("±", tr("Plus or minus"), KeyKind.Op)), m::press)
+                KeyRow(keyH, listOf(K("0", span = 2f), K(".", tr("Point")), K("⇅", tr("Swap the units"), KeyKind.Equals, "swap")), m::press)
             }
             Spacer(Modifier.height(6.dp))
         }

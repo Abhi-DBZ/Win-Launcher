@@ -192,6 +192,7 @@ object Glyphs {
     val swap = line("M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4", 1.8f)
     val reply = line("M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 6 6v3", 2.2f)
     val send = line("M4 12l16-8-6 16-3-7z M11 13l9-9", 1.8f)
+    val widget = line("M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M16.5 13.5v7 M13 17h7")
     val up = line("M6 15l6-6 6 6", 1.8f)
     val heart = line("M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z", 1.8f)
     val heartSolid = solid("M12 20.5s-7.5-4.7-7.5-10.5a4.3 4.3 0 0 1 7.5-2.9 4.3 4.3 0 0 1 7.5 2.9c0 5.8-7.5 10.5-7.5 10.5z")

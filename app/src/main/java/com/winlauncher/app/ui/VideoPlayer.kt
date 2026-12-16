@@ -54,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.winlauncher.app.core.MediaItem
 import kotlinx.coroutines.delay
+import com.winlauncher.app.core.tr
 
 /**
  * The photos hub's own video player, as on Windows Phone 8.1: the video full screen on black, the title at the
@@ -159,9 +160,9 @@ fun VideoPlayer(item: MediaItem, poster: ImageBitmap?, actions: LauncherActions,
         CompositionLocalProvider(LocalPalette provides dark) {
             if (failed) {
                 Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BasicText("This video can't be played here.", style = textStyle(20, FontWeight.Light, Color.White))
+                    BasicText(tr("This video can't be played here."), style = textStyle(20, FontWeight.Light, Color.White))
                     Spacer(Modifier.height(16.dp))
-                    MetroButton("open in another app", false) { openElsewhere(actions, item); onClose() }
+                    MetroButton(tr("open in another app"), false) { openElsewhere(actions, item); onClose() }
                 }
             } else if (fade.value > 0f) {
                 // (Hidden controls are not there at all, so a tap on their place only brings them back)
@@ -169,11 +170,11 @@ fun VideoPlayer(item: MediaItem, poster: ImageBitmap?, actions: LauncherActions,
                 Column(Modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).plainClick("Back") { if (controls) onClose() else { controls = true; touch++ } }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).plainClick(tr("Back")) { if (controls) onClose() else { controls = true; touch++ } }, contentAlignment = Alignment.Center) {
                             Glyph(Glyphs.back, Color.White, 20.dp)
                         }
                         BasicText(
-                            item.album.ifBlank { "video" }.uppercase(),
+                            item.album.ifBlank { tr("video") }.uppercase(),
                             style = textStyle(13, FontWeight.SemiBold, Color.White).copy(letterSpacing = 1.sp)
                         )
                     }
@@ -205,10 +206,10 @@ fun VideoPlayer(item: MediaItem, poster: ImageBitmap?, actions: LauncherActions,
                         }
                     )
                     MetroAppBar(listOf(
-                        BarAction(Glyphs.prev, "back 10 s") { skip(-10_000) },
-                        BarAction(if (playing) Glyphs.pause else Glyphs.play, if (playing) "pause" else "play") { toggle() },
-                        BarAction(Glyphs.next, "forward 10 s") { skip(10_000) },
-                        BarAction(Glyphs.open, "open in") { openElsewhere(actions, item); onClose() }
+                        BarAction(Glyphs.prev, tr("back 10 s")) { skip(-10_000) },
+                        BarAction(if (playing) Glyphs.pause else Glyphs.play, if (playing) tr("pause") else tr("play")) { toggle() },
+                        BarAction(Glyphs.next, tr("forward 10 s")) { skip(10_000) },
+                        BarAction(Glyphs.open, tr("open in")) { openElsewhere(actions, item); onClose() }
                     ))
                 }
             }

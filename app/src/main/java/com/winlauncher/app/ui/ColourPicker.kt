@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.winlauncher.app.core.tr
 
 private fun hsvToInt(h: Float, s: Float, v: Float): Int = android.graphics.Color.HSVToColor(floatArrayOf(h, s, v))
 
@@ -130,7 +131,7 @@ fun ColourPicker(initial: Int, rounded: Boolean, onPick: (Int) -> Unit) {
                 textStyle = textStyle(18, color = p.fg),
                 cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                modifier = Modifier.width(130.dp).semantics { contentDescription = "Colour code" },
+                modifier = Modifier.width(130.dp).semantics { contentDescription = tr("Colour code") },
                 decorationBox = { inner ->
                     Box(
                         Modifier.height(46.dp).border(2.dp, p.outline, shapeOf(rounded)).padding(horizontal = 12.dp),
@@ -139,9 +140,9 @@ fun ColourPicker(initial: Int, rounded: Boolean, onPick: (Int) -> Unit) {
                 }
             )
             Spacer(Modifier.weight(1f))
-            MetroButton("use", rounded) { onPick(colour) }
+            MetroButton(tr("use"), rounded) { onPick(colour) }
         }
         val bright = (android.graphics.Color.red(colour) * 299 + android.graphics.Color.green(colour) * 587 + android.graphics.Color.blue(colour) * 114) / 1000
-        if (bright > 186) Hint("A light colour: white text on tiles may be hard to read.")
+        if (bright > 186) Hint(tr("A light colour: white text on tiles may be hard to read."))
     }
 }

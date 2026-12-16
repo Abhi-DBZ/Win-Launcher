@@ -163,6 +163,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.winlauncher.app.core.tr
 
 /** What one side of a tile shows. */
 sealed interface Face {
@@ -700,10 +701,10 @@ fun StartScreen(
             // All apps, bottom right, as on Windows Phone (Win Settings is at the top of the app list)
             Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 22.dp), horizontalArrangement = Arrangement.End) {
                 Row(
-                    Modifier.plainClick("All apps", onOpenApps).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                    Modifier.plainClick(tr("All apps"), onOpenApps).padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BasicText("All apps", style = textStyle(18, FontWeight.Light, p.fg))
+                    BasicText(tr("All apps"), style = textStyle(18, FontWeight.Light, p.fg))
                     Spacer(Modifier.width(10.dp))
                     Glyph(Glyphs.arrowCircle, p.fg, 40.dp)
                 }
@@ -753,12 +754,12 @@ private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick:
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText(
-                "TILE SIZE", style = textStyle(12, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp),
+                tr("TILE SIZE"), style = textStyle(12, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp),
                 modifier = Modifier.weight(1f)
             )
             BasicText(
-                "done", style = textStyle(15, FontWeight.SemiBold, p.fg),
-                modifier = Modifier.plainClick("Done choosing the size", onDone).padding(horizontal = 8.dp, vertical = 10.dp)
+                tr("done"), style = textStyle(15, FontWeight.SemiBold, p.fg),
+                modifier = Modifier.plainClick(tr("Done choosing the size"), onDone).padding(horizontal = 8.dp, vertical = 10.dp)
             )
         }
         // Equal columns across the whole width (5 a row), not packed to the left
@@ -773,7 +774,7 @@ private fun SizePicker(current: TileSize, cols: Int, modifier: Modifier, onPick:
                 Column(
                     Modifier
                         .weight(1f)
-                        .plainClick("Size ${size.label}" + if (on) ", current" else "") { onPick(size) }
+                        .plainClick(tr("Size {0}", size.label) + if (on) tr(", current") else "") { onPick(size) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -813,8 +814,8 @@ private fun DefaultHomeCard(rounded: Boolean, onClick: () -> Unit) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        BasicText("Make Win Launcher your home app", style = textStyle(16, FontWeight.SemiBold, p.fg))
-        Hint("Tap here, then pick Win Launcher as the Home app.")
+        BasicText(tr("Make Win Launcher your home app"), style = textStyle(16, FontWeight.SemiBold, p.fg))
+        Hint(tr("Tap here, then pick Win Launcher as the Home app."))
     }
 }
 
@@ -1082,7 +1083,7 @@ private fun TileView(
         // tiles), clear of the icon and its unread count
         val reply = m.reply
         if (reply != null && !small && !editing && !flipped) {
-            ReplyButton(m.textColor, replyOpen, "Reply to ${reply.title.ifBlank { m.label }}", Modifier.align(Alignment.BottomEnd), onReply)
+            ReplyButton(m.textColor, replyOpen, tr("Reply to {0}", reply.title.ifBlank { m.label }), Modifier.align(Alignment.BottomEnd), onReply)
         }
         if (folderOpen) {
             // This folder is open under its row
@@ -1092,21 +1093,21 @@ private fun TileView(
             val btn = min(36f, min(wDp.value, hDp.value) / 2.3f).dp
             // Small tiles have no room for the reply button: in edit mode it takes the free corner
             if (reply != null) {
-                EditButton(Glyphs.reply, "Reply to ${reply.title.ifBlank { m.label }}", btn, Modifier.align(Alignment.BottomStart).padding(3.dp)) {
+                EditButton(Glyphs.reply, tr("Reply to {0}", reply.title.ifBlank { m.label }), btn, Modifier.align(Alignment.BottomStart).padding(3.dp)) {
                     state.editingId = null
                     onReply()
                 }
             }
-            EditButton(Glyphs.pencil, "Edit ${m.label}", btn, Modifier.align(Alignment.TopStart).padding(3.dp)) {
+            EditButton(Glyphs.pencil, tr("Edit {0}", m.label), btn, Modifier.align(Alignment.TopStart).padding(3.dp)) {
                 hapt(com.winlauncher.app.core.Feel.Click)
                 state.editKey = m.tile.key
             }
-            EditButton(Glyphs.close, "Unpin ${m.label}", btn, Modifier.align(Alignment.TopEnd).padding(3.dp)) {
+            EditButton(Glyphs.close, tr("Unpin {0}", m.label), btn, Modifier.align(Alignment.TopEnd).padding(3.dp)) {
                 hapt(com.winlauncher.app.core.Feel.Click)
                 state.unpin(m.tile.id, m.label)
             }
             // Opens the size picker (every size at once, instead of stepping through them)
-            EditButton(Glyphs.resize, "Change the size of ${m.label}", btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
+            EditButton(Glyphs.resize, tr("Change the size of {0}", m.label), btn, Modifier.align(Alignment.BottomEnd).padding(3.dp)) {
                 hapt(com.winlauncher.app.core.Feel.Click)
                 state.sizingId = if (state.sizingId == m.tile.id) null else m.tile.id
             }
@@ -1287,7 +1288,7 @@ private fun ReplyPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         BasicText(
-            "REPLY TO ${from.uppercase()} · ${appLabel.uppercase()}",
+            tr("REPLY TO {0} · {1}", from.uppercase(), appLabel.uppercase()),
             style = textStyle(12, FontWeight.SemiBold, p.muted).copy(letterSpacing = 1.sp),
             maxLines = 1, overflow = TextOverflow.Ellipsis
         )
@@ -1305,7 +1306,7 @@ private fun ReplyPanel(
             }
             if (long) {
                 BasicText(
-                    if (showAll) "show less" else "show all",
+                    if (showAll) tr("show less") else tr("show all"),
                     style = textStyle(13, FontWeight.SemiBold, p.accentText),
                     modifier = Modifier.plainClick { showAll = !showAll }.padding(vertical = 4.dp)
                 )
@@ -1315,7 +1316,7 @@ private fun ReplyPanel(
             Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Glyph(Glyphs.check, p.accent, 20.dp)
                 Spacer(Modifier.width(8.dp))
-                BasicText("sent", style = textStyle(18, FontWeight.Light, p.accentText))
+                BasicText(tr("sent"), style = textStyle(18, FontWeight.Light, p.accentText))
             }
         } else {
             BasicTextField(
@@ -1330,7 +1331,7 @@ private fun ReplyPanel(
                     .fillMaxWidth()
                     .focusRequester(focus)
                     .onFocusChanged { focused = it.isFocused }
-                    .semantics { contentDescription = "Reply to $from" },
+                    .semantics { contentDescription = tr("Reply to {0}", from) },
                 decorationBox = { inner ->
                     Box(
                         Modifier
@@ -1339,22 +1340,22 @@ private fun ReplyPanel(
                             .border(2.dp, if (focused) p.accent else Color.White)
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
-                        if (draft.isEmpty()) BasicText("type a reply", style = textStyle(16, color = Color(0xFF767676)))
+                        if (draft.isEmpty()) BasicText(tr("type a reply"), style = textStyle(16, color = Color(0xFF767676)))
                         inner()
                     }
                 }
             )
-            if (failed) BasicText("Couldn't send: the message was answered or cleared somewhere else.", style = textStyle(13, color = p.muted))
+            if (failed) BasicText(tr("Couldn't send: the message was answered or cleared somewhere else."), style = textStyle(13, color = p.muted))
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
         ) {
-            RoundAction(Glyphs.send, "send", "Send", enabled = draft.isNotBlank() && !sent) {
+            RoundAction(Glyphs.send, tr("send"), tr("Send"), enabled = draft.isNotBlank() && !sent) {
                 if (onSend(draft)) { sent = true; draft = "" } else failed = true
             }
-            RoundAction(Glyphs.trash, "dismiss", "Dismiss the notification", onClick = onDismiss)
-            RoundAction(Glyphs.up, "close", "Close the reply box", onClick = onClose)
+            RoundAction(Glyphs.trash, tr("dismiss"), tr("Dismiss the notification"), onClick = onDismiss)
+            RoundAction(Glyphs.up, tr("close"), tr("Close the reply box"), onClick = onClose)
         }
     }
 }
@@ -1409,17 +1410,17 @@ private fun FolderPanel(
             )
             if (editing) {
                 BasicText(
-                    "rename", style = textStyle(14, FontWeight.SemiBold, p.fg),
-                    modifier = Modifier.plainClick("Rename or recolour the folder") { editing = false; state.editKey = folderKey }.padding(horizontal = 10.dp, vertical = 10.dp)
+                    tr("rename"), style = textStyle(14, FontWeight.SemiBold, p.fg),
+                    modifier = Modifier.plainClick(tr("Rename or recolour the folder")) { editing = false; state.editKey = folderKey }.padding(horizontal = 10.dp, vertical = 10.dp)
                 )
             }
             BasicText(
-                if (editing) "done" else "edit", style = textStyle(14, FontWeight.SemiBold, p.fg),
-                modifier = Modifier.plainClick(if (editing) "Done editing" else "Edit the folder") { editing = !editing }.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 6.dp)
+                if (editing) tr("done") else tr("edit"), style = textStyle(14, FontWeight.SemiBold, p.fg),
+                modifier = Modifier.plainClick(if (editing) tr("Done editing") else tr("Edit the folder")) { editing = !editing }.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 6.dp)
             )
             // Close the folder (tapping its tile again does the same)
             Box(
-                Modifier.size(40.dp).plainClick("Close the folder") { editing = false; state.openFolder = null },
+                Modifier.size(40.dp).plainClick(tr("Close the folder")) { editing = false; state.openFolder = null },
                 contentAlignment = Alignment.Center
             ) { Glyph(Glyphs.close, p.fg, 18.dp) }
         }
@@ -1469,7 +1470,7 @@ private fun FolderPanel(
                         .offset { slot(apps.size) }
                         .size(cell)
                         .border(2.dp, p.muted, shapeOf(state.rounded))
-                        .plainClick("Add apps to $name") { editing = false; onAdd() },
+                        .plainClick(tr("Add apps to {0}", name)) { editing = false; onAdd() },
                     contentAlignment = Alignment.Center
                 ) {
                     Glyph(Glyphs.plus, p.fg, cell * 0.36f)
@@ -1478,11 +1479,11 @@ private fun FolderPanel(
         }
         if (editing && apps.size > 1) {
             Spacer(Modifier.height(8.dp))
-            Hint("Drag an app to change its place in the folder.")
+            Hint(tr("Drag an app to change its place in the folder."))
         }
         if (apps.isEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Hint("Tap + to put apps in this folder.")
+            Hint(tr("Tap + to put apps in this folder."))
         }
     }
 }
@@ -1558,7 +1559,7 @@ private fun FolderAppTile(
                     .size(26.dp)
                     .clip(CircleShape)
                     .background(p.fg)
-                    .plainClick("Take $label out of the folder", onRemove),
+                    .plainClick(tr("Take {0} out of the folder", label), onRemove),
                 contentAlignment = Alignment.Center
             ) {
                 Glyph(Glyphs.close, p.bg, 13.dp)
@@ -1836,14 +1837,14 @@ private fun PictureFace(face: Face.Iconic, picture: ImageBitmap, small: Boolean,
 @Composable
 private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, size: TileSize, wDp: Float, hDp: Float, controls: Boolean, live: LiveInfo) {
     val playIcon = if (face.playing) Glyphs.pauseSolid else Glyphs.playSolid
-    val playLabel = if (face.playing) "Pause" else "Play"
+    val playLabel = if (face.playing) tr("Pause") else tr("Play")
     val playPause = { live.playPause() }
     @Composable
     fun Rings(ring: Float, gap: Float, modifier: Modifier) {
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
-            MediaRing(Glyphs.prevSolid, "Previous", ink, ring, controls) { live.skip(next = false) }
+            MediaRing(Glyphs.prevSolid, tr("Previous"), ink, ring, controls) { live.skip(next = false) }
             MediaRing(playIcon, playLabel, ink, ring, controls, onClick = playPause)
-            MediaRing(Glyphs.nextSolid, "Next", ink, ring, controls) { live.skip(next = true) }
+            MediaRing(Glyphs.nextSolid, tr("Next"), ink, ring, controls) { live.skip(next = true) }
         }
     }
     @Composable
@@ -1976,7 +1977,7 @@ private fun PeopleFace(face: Face.People, size: TileSize, ink: Color, fill: Colo
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Glyph(Glyphs.people, ink, 30.dp)
             Spacer(Modifier.height(6.dp))
-            BasicText("Tap to add people", style = textStyle(12, color = ink), maxLines = 2)
+            BasicText(tr("Tap to add people"), style = textStyle(12, color = ink), maxLines = 2)
         }
         return
     }
@@ -2156,7 +2157,7 @@ private fun WidgetFace(id: Int, wDp: Float, hDp: Float, ink: Color, editing: Boo
         Column(Modifier.fillMaxSize().padding(10.dp)) {
             Glyph(Glyphs.toggles, ink, 26.dp)
             Spacer(Modifier.height(6.dp))
-            BasicText("This widget is no longer available. Hold to unpin.", style = textStyle(12, color = ink), maxLines = 3)
+            BasicText(tr("This widget is no longer available. Hold to unpin."), style = textStyle(12, color = ink), maxLines = 3)
         }
         return
     }
@@ -2249,8 +2250,8 @@ private fun dayLabel(ms: Long, now: Long): String {
     val b = Calendar.getInstance().apply { timeInMillis = ms }
     val days = (b.get(Calendar.YEAR) - a.get(Calendar.YEAR)) * 366 + b.get(Calendar.DAY_OF_YEAR) - a.get(Calendar.DAY_OF_YEAR)
     return when (days) {
-        0 -> "Today"
-        1 -> "Tomorrow"
+        0 -> tr("Today")
+        1 -> tr("Tomorrow")
         else -> fmt("EEEE", ms)
     }
 }
@@ -2336,16 +2337,16 @@ private fun buildModel(
         // An empty folder (its apps taken out or uninstalled) stays on Start as a plain folder tile, so it
         // can be seen, filled again from its + or unpinned. It used to be hidden, yet still listed under
         // "add to folder" in the app list.
-        if (inside.isEmpty()) return TileModel(t, null, "Folder", Face.Iconic(0), null, Glyphs.folder)
+        if (inside.isEmpty()) return TileModel(t, null, tr("Folder"), Face.Iconic(0), null, Glyphs.folder)
         val count = if (liveOn) inside.filter { it.isMainUser }.sumOf { counts[it.packageName] ?: 0 } else 0
-        return TileModel(t, null, "Folder", Face.Folder(inside, count), null, Glyphs.folder)
+        return TileModel(t, null, tr("Folder"), Face.Folder(inside, count), null, Glyphs.folder)
     }
     val timePattern = if (is24) "H:mm" else "h:mm"
     val alarm = live.nextAlarmMs
-    val alarmFace = alarm?.let { Face.Text(fmt(timePattern, it), listOf(Line("Next alarm", true), Line(dayLabel(it, now)))) }
+    val alarmFace = alarm?.let { Face.Text(fmt(timePattern, it), listOf(Line(tr("Next alarm"), true), Line(dayLabel(it, now)))) }
     when (t.key) {
         CLOCK_TILE -> return TileModel(
-            t, null, "Clock",
+            t, null, tr("Clock"),
             front = Face.Text(fmt(timePattern, now), listOf(Line(fmt("EEEE", now)), Line(fmt("d MMMM", now)))),
             back = if (liveOn) alarmFace else null,
             glyph = Glyphs.clock
@@ -2353,8 +2354,8 @@ private fun buildModel(
         BATTERY_TILE -> {
             val b = live.battery
             return TileModel(
-                t, null, "Battery",
-                front = Face.Text(b?.let { "${it.level}%" } ?: "", listOf(Line(if (b?.charging == true) "charging" else "battery"))),
+                t, null, tr("Battery"),
+                front = Face.Text(b?.let { "${it.level}%" } ?: "", listOf(Line(if (b?.charging == true) tr("charging") else tr("battery")))),
                 // Static: no back face, so it never flips
                 back = null,
                 glyph = if (b?.charging == true) Glyphs.bolt else Glyphs.battery
@@ -2364,10 +2365,10 @@ private fun buildModel(
             val w = weather.weather
             val f = weather.fahrenheit
             val front = if (w == null) {
-                Face.Text(null, listOf(Line("Weather", true), Line(if (weather.hasPlace) "Loading..." else "Pick a place in Win Settings")))
+                Face.Text(null, listOf(Line(tr("Weather"), true), Line(if (weather.hasPlace) tr("Loading...") else tr("Pick a place in Win Settings"))))
             } else {
                 val today = listOf(
-                    Line(w.place.ifBlank { "Weather" }, true),
+                    Line(w.place.ifBlank { tr("Weather") }, true),
                     Line("${WeatherParser.describe(w.code)}, ${WeatherParser.temp(w.maxC, f)} / ${WeatherParser.temp(w.minC, f)}")
                 )
                 // A large tile has room for the next days; smaller ones keep to today
@@ -2377,32 +2378,32 @@ private fun buildModel(
                 Face.Text(WeatherParser.temp(w.tempC, f), today + days)
             }
             // Static: no back face, so it never flips
-            return TileModel(t, null, "Weather", front, null, weatherGlyph(w?.code))
+            return TileModel(t, null, tr("Weather"), front, null, weatherGlyph(w?.code))
         }
         STEPS_TILE -> {
             val steps = live.stepsToday
             val front = if (steps == null) {
-                Face.Text(null, listOf(Line("Steps", true), Line(if (live.hasStepPermission()) "No step counter" else "Tap to allow")))
+                Face.Text(null, listOf(Line(tr("Steps"), true), Line(if (live.hasStepPermission()) tr("No step counter") else tr("Tap to allow"))))
             } else {
-                Face.Text("%,d".format(steps), listOf(Line("steps today")))
+                Face.Text("%,d".format(steps), listOf(Line(tr("steps today"))))
             }
             val back = steps?.takeIf { liveOn }?.let {
-                Face.Text(null, listOf(Line("Goal ${"%,d".format(stepGoal)}", true), Line("${it * 100 / stepGoal.coerceAtLeast(1)}% done")))
+                Face.Text(null, listOf(Line(tr("Goal {0}", "%,d".format(stepGoal)), true), Line(tr("{0}% done", it * 100 / stepGoal.coerceAtLeast(1)))))
             }
-            return TileModel(t, null, "Steps", front, back, Glyphs.steps)
+            return TileModel(t, null, tr("Steps"), front, back, Glyphs.steps)
         }
-        PEOPLE_TILE -> return TileModel(t, null, "People", Face.People(people), null, Glyphs.people)
-        SETTINGS_TILE -> return TileModel(t, null, "Win Settings", Face.Iconic(0), null, Glyphs.gear)
+        PEOPLE_TILE -> return TileModel(t, null, tr("People"), Face.People(people), null, Glyphs.people)
+        SETTINGS_TILE -> return TileModel(t, null, tr("Win Settings"), Face.Iconic(0), null, Glyphs.gear)
         PHOTOS_TILE -> return TileModel(
-            t, null, "Photos",
-            front = Face.Text(null, listOf(Line("Photos", true), Line("Tap to pick a few pictures", maxLines = 2))),
+            t, null, tr("Photos"),
+            front = Face.Text(null, listOf(Line(tr("Photos"), true), Line(tr("Tap to pick a few pictures"), maxLines = 2))),
             back = null,
             glyph = Glyphs.photo
         )
         MUSIC_TILE -> {
             val playing = live.nowPlaying?.takeIf { liveOn }
             val front: Face = playing?.let { Face.Music(it.title, it.artist, it.playing, it.art) } ?: Face.Iconic(0)
-            return TileModel(t, null, "Music", front, null, Glyphs.music)
+            return TileModel(t, null, tr("Music"), front, null, Glyphs.music)
         }
         // Turned off in Win Settings: the tile stays saved but is not drawn
         ME_TILE -> {
@@ -2414,14 +2415,14 @@ private fun buildModel(
             val back = newest.take(4).takeIf { it.size > 1 }?.let { list ->
                 Face.Text(null, list.map { (pkg, n) -> Line(listOf(appName(pkg), n.title).filter { it.isNotBlank() }.joinToString(": ")) })
             }
-            return TileModel(t, null, "Notifications", front, back, Glyphs.bell)
+            return TileModel(t, null, tr("Notifications"), front, back, Glyphs.bell)
         }
         QUICK_TILE -> {
             if (InnerApp.Quick in off) return null
-            return TileModel(t, null, "Quick settings", Face.Iconic(0), null, Glyphs.toggles)
+            return TileModel(t, null, tr("Quick settings"), Face.Iconic(0), null, Glyphs.toggles)
         }
-        CALC_TILE -> return TileModel(t, null, "Calculator", Face.Iconic(0), null, Glyphs.calculator)
-        com.winlauncher.app.data.GAMES_TILE -> return TileModel(t, null, "Games", Face.Iconic(0), null, Glyphs.gamepad)
+        CALC_TILE -> return TileModel(t, null, tr("Calculator"), Face.Iconic(0), null, Glyphs.calculator)
+        com.winlauncher.app.data.GAMES_TILE -> return TileModel(t, null, tr("Games"), Face.Iconic(0), null, Glyphs.gamepad)
         NOTES_TILE -> {
             if (InnerApp.Notes in off) return null
             val n = notes.firstOrNull()
@@ -2430,20 +2431,20 @@ private fun buildModel(
                 val rest = n.text.trim().removePrefix(first).trim()
                 Face.Text(null, listOf(Line(first, true), Line(rest, maxLines = if (t.size.look == TileSize.Large) 12 else 4)).filter { it.text.isNotBlank() })
             }
-            return TileModel(t, null, "Notes", front, null, Glyphs.note)
+            return TileModel(t, null, tr("Notes"), front, null, Glyphs.note)
         }
         STORAGE_TILE -> {
             val st = live.storage
-            val front = Face.Text(st?.let { gb(it.freeBytes) } ?: "", listOf(Line("free")))
+            val front = Face.Text(st?.let { gb(it.freeBytes) } ?: "", listOf(Line(tr("free"))))
             val back = st?.takeIf { liveOn }?.let {
-                Face.Text(null, listOf(Line("Storage", true), Line("${gb(it.totalBytes - it.freeBytes)} used"), Line("of ${gb(it.totalBytes)}")))
+                Face.Text(null, listOf(Line(tr("Storage"), true), Line(tr("{0} used", gb(it.totalBytes - it.freeBytes))), Line(tr("of {0}", gb(it.totalBytes)))))
             }
-            return TileModel(t, null, "Storage", front, back, Glyphs.storage)
+            return TileModel(t, null, tr("Storage"), front, back, Glyphs.storage)
         }
     }
     // A widget: drawn by its own app, never live
     com.winlauncher.app.data.parseWidget(t.key)?.let { id ->
-        return TileModel(t, null, "Widget", Face.Widget(id), null, null)
+        return TileModel(t, null, tr("Widget"), Face.Widget(id), null, null)
     }
     // One person: their photo fills the tile, their name at the bottom
     com.winlauncher.app.data.parseContact(t.key)?.let { person ->

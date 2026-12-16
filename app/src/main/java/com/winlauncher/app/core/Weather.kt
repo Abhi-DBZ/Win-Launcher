@@ -133,21 +133,21 @@ object WeatherParser {
 
     /** WMO weather codes in plain words. */
     fun describe(code: Int): String = when (code) {
-        0 -> "Clear"
-        1 -> "Mostly clear"
-        2 -> "Partly cloudy"
-        3 -> "Cloudy"
-        45, 48 -> "Fog"
-        51, 53, 55, 56, 57 -> "Drizzle"
-        61, 63, 66 -> "Rain"
-        65, 67 -> "Heavy rain"
-        71, 73, 75, 77 -> "Snow"
-        80, 81 -> "Showers"
-        82 -> "Heavy showers"
-        85, 86 -> "Snow showers"
-        95 -> "Thunderstorm"
-        96, 99 -> "Storm with hail"
-        else -> "Weather"
+        0 -> tr("Clear")
+        1 -> tr("Mostly clear")
+        2 -> tr("Partly cloudy")
+        3 -> tr("Cloudy")
+        45, 48 -> tr("Fog")
+        51, 53, 55, 56, 57 -> tr("Drizzle")
+        61, 63, 66 -> tr("Rain")
+        65, 67 -> tr("Heavy rain")
+        71, 73, 75, 77 -> tr("Snow")
+        80, 81 -> tr("Showers")
+        82 -> tr("Heavy showers")
+        85, 86 -> tr("Snow showers")
+        95 -> tr("Thunderstorm")
+        96, 99 -> tr("Storm with hail")
+        else -> tr("Weather")
     }
 
     fun temp(c: Double, fahrenheit: Boolean): String =
@@ -246,7 +246,7 @@ class WeatherRepository(private val context: Context) {
                 val name = runCatching {
                     Geocoder(context, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)
                         ?.firstOrNull()?.let { it.locality ?: it.subAdminArea ?: it.adminArea }
-                }.getOrNull() ?: "My location"
+                }.getOrNull() ?: tr("My location")
                 return Triple(loc.latitude, loc.longitude, name)
             }
         }

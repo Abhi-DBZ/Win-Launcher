@@ -82,6 +82,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
+import com.winlauncher.app.core.tr
 
 /** A conversation to show: known by its number; the SMS store's thread is found once a message exists. */
 private data class Convo(val address: String, val name: String?, val lookup: String?, val text: String = "")
@@ -133,15 +134,15 @@ fun MessagingApp(state: LauncherState, repo: AppRepository, actions: LauncherAct
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = "messaging",
+            app = tr("messaging"),
             pivots = SECTIONS,
             onBack = onClose,
             turnstile = state.animations,
             fill = true,
             covered = open != null || composing != null,
             actions = listOf(
-                BarAction(Glyphs.plus, "new") { composing = "" },
-                BarAction(Glyphs.search, "search") { query = if (query == null) "" else null }
+                BarAction(Glyphs.plus, tr("new")) { composing = "" },
+                BarAction(Glyphs.search, tr("search")) { query = if (query == null) "" else null }
             )
         ) { page ->
             query?.let { q -> SmsSearchBox(q, state.rounded) { query = it } }
@@ -159,13 +160,13 @@ fun MessagingApp(state: LauncherState, repo: AppRepository, actions: LauncherAct
             Box(Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 12.dp)) {
                 when {
                     !canRead -> Column {
-                        ActionRow("Allow SMS", "Your conversations show here. Your messages app stays the default and keeps its notifications.") {
+                        ActionRow(tr("Allow SMS"), tr("Your conversations show here. Your messages app stays the default and keeps its notifications.")) {
                             sms.allowRestricted()
                             actions.requestPermissions(listOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CONTACTS))
                         }
                     }
                     list == null -> Unit
-                    list.isEmpty() -> BasicText("nothing here", style = textStyle(22, FontWeight.Light, LocalPalette.current.muted))
+                    list.isEmpty() -> BasicText(tr("nothing here"), style = textStyle(22, FontWeight.Light, LocalPalette.current.muted))
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(list, key = { it.id }) { t ->
                             ThreadRow(
@@ -224,7 +225,7 @@ private fun shortWhen(ms: Long, is24: Boolean): String {
     val days = ChronoUnit.DAYS.between(Instant.ofEpochMilli(ms).atZone(zone).toLocalDate(), LocalDate.now(zone))
     return when {
         days <= 0L -> SimpleDateFormat(if (is24) "H:mm" else "h:mma", Locale.getDefault()).format(Date(ms)).lowercase(Locale.getDefault())
-        days == 1L -> "yesterday"
+        days == 1L -> tr("yesterday")
         days < 7L -> SimpleDateFormat("EEE", Locale.getDefault()).format(Date(ms))
         else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
     }
@@ -248,10 +249,10 @@ private fun SmsSearchBox(q: String, rounded: Boolean, onChange: (String) -> Unit
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) {
-                    if (q.isEmpty()) BasicText("name, number or words", style = textStyle(18, color = p.muted))
+                    if (q.isEmpty()) BasicText(tr("name, number or words"), style = textStyle(18, color = p.muted))
                     inner()
                 }
-                Box(Modifier.size(32.dp).plainClick("Close search") { onChange("") }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).plainClick(tr("Close search")) { onChange("") }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.close, p.muted, 14.dp)
                 }
             }
@@ -320,9 +321,9 @@ private fun ThreadRow(
                     BasicText(shortWhen(t.date, is24), style = textStyle(13, color = if (unread) p.accentText else p.muted))
                 }
                 val line = when {
-                    draft.isNotBlank() -> "Draft: $draft"
-                    t.failed -> "Not sent: ${t.snippet}"
-                    t.fromMe -> "You: ${t.snippet}"
+                    draft.isNotBlank() -> tr("Draft: {0}", draft)
+                    t.failed -> tr("Not sent: {0}", t.snippet)
+                    t.fromMe -> tr("You: {0}", t.snippet)
                     else -> t.snippet
                 }
                 BasicText(
@@ -334,12 +335,12 @@ private fun ThreadRow(
         }
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 70.dp, bottom = 8.dp)) {
-                SmsCodeOf(t.snippet)?.let { code -> SmsMenuItem("copy code $code") { onCopy(code) } }
-                SmsMenuItem(if (t.pinned) "unpin from top" else "pin to top", onPinTop)
-                if (t.lookup != null && !state.isOnStart(contactKey(t.lookup, t.title))) SmsMenuItem("pin to Start", onPinStart)
-                if (SmsRepository.canReply(t.address)) SmsMenuItem("call", onCall)
-                if (t.lookup != null) SmsMenuItem("contact card", onContact)
-                else if (SmsRepository.canReply(t.address)) SmsMenuItem("add to contacts", onContact)
+                SmsCodeOf(t.snippet)?.let { code -> SmsMenuItem(tr("copy code {0}", code)) { onCopy(code) } }
+                SmsMenuItem(if (t.pinned) tr("unpin from top") else tr("pin to top"), onPinTop)
+                if (t.lookup != null && !state.isOnStart(contactKey(t.lookup, t.title))) SmsMenuItem(tr("pin to Start"), onPinStart)
+                if (SmsRepository.canReply(t.address)) SmsMenuItem(tr("call"), onCall)
+                if (t.lookup != null) SmsMenuItem(tr("contact card"), onContact)
+                else if (SmsRepository.canReply(t.address)) SmsMenuItem(tr("add to contacts"), onContact)
             }
         }
     }
@@ -403,16 +404,16 @@ private fun ConversationPage(
     Box(Modifier.fillMaxSize().imePadding()) {
         MetroPage(
             app = c.name ?: c.address,
-            pivots = listOf("conversation"),
+            pivots = listOf(tr("conversation")),
             onBack = onBack,
             turnstile = state.animations,
             fill = true,
             headers = false,
             enterDelayMs = 135,
             actions = buildList {
-                if (canReply) add(BarAction(Glyphs.send, "send") { send() })
-                if (canReply) add(BarAction(Glyphs.phone, "call") { actions.callNumber(c.address) })
-                add(BarAction(Glyphs.people, if (c.lookup != null) "contact" else "add contact") {
+                if (canReply) add(BarAction(Glyphs.send, tr("send")) { send() })
+                if (canReply) add(BarAction(Glyphs.phone, tr("call")) { actions.callNumber(c.address) })
+                add(BarAction(Glyphs.people, if (c.lookup != null) tr("contact") else tr("add contact")) {
                     if (c.lookup != null) actions.openPerson(Person(c.lookup, c.name ?: c.address)) else actions.startIntent(addContact(c.address))
                 })
             }
@@ -421,7 +422,7 @@ private fun ConversationPage(
                 val msgs = messages
                 if (msgs != null && msgs.isEmpty()) {
                     BasicText(
-                        if (sms.canRead()) "no messages yet" else "allow SMS to see this conversation",
+                        if (sms.canRead()) tr("no messages yet") else tr("allow SMS to see this conversation"),
                         style = textStyle(20, FontWeight.Light, p.muted),
                         modifier = Modifier.padding(start = 20.dp, top = 12.dp)
                     )
@@ -455,7 +456,7 @@ private fun ConversationPage(
                 ComposeBox(text, sim, sims.size > 1, state.rounded, onSim = { if (sims.isNotEmpty()) simAt = (simAt + 1) % sims.size }) { text = it }
             } else {
                 BasicText(
-                    "this sender can't take replies",
+                    tr("this sender can't take replies"),
                     style = textStyle(14, color = p.muted),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
                 )
@@ -476,8 +477,8 @@ private fun rowCount(msgs: List<SmsItem>): Int {
 private fun dayLabel(day: LocalDate): String {
     val today = LocalDate.now()
     return when {
-        day == today -> "today"
-        day == today.minusDays(1) -> "yesterday"
+        day == today -> tr("today")
+        day == today.minusDays(1) -> tr("yesterday")
         ChronoUnit.DAYS.between(day, today) < 7 -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()).lowercase(Locale.getDefault())
         else -> SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(Date(day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()))
     }
@@ -532,7 +533,7 @@ private fun Bubble(
     val fill = if (m.fromMe) darker(p.accent) else p.accent
     val time = SimpleDateFormat(if (is24) "H:mm" else "h:mm a", Locale.getDefault()).format(Date(m.date))
     val status = when {
-        m.failed -> "not sent · hold to send again"
+        m.failed -> tr("not sent · hold to send again")
         m.pending -> "sending..."
         else -> null
     }
@@ -553,21 +554,21 @@ private fun Bubble(
         AnimatedVisibility(menuOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             var details by remember { mutableStateOf(false) }
             Column(Modifier.widthIn(max = 300.dp).padding(top = 4.dp)) {
-                SmsCodeOf(m.body)?.let { code -> SmsMenuItem("copy code $code") { onCopy(code) } }
-                SmsMenuItem("copy") { onCopy(m.body) }
-                SmsMenuItem("forward", onForward)
-                if (m.failed) SmsMenuItem("send again", onRetry)
-                SmsMenuItem(if (details) "details:" else "details") { details = !details }
+                SmsCodeOf(m.body)?.let { code -> SmsMenuItem(tr("copy code {0}", code)) { onCopy(code) } }
+                SmsMenuItem(tr("copy")) { onCopy(m.body) }
+                SmsMenuItem(tr("forward"), onForward)
+                if (m.failed) SmsMenuItem(tr("send again"), onRetry)
+                SmsMenuItem(if (details) tr("details:") else tr("details")) { details = !details }
                 if (details) {
                     val full = SimpleDateFormat(if (is24) "d MMM yyyy, H:mm" else "d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(m.date))
                     val simName = sims.firstOrNull { it.subId == m.subId }?.let { "SIM ${it.slot}" + if (it.name.isNotBlank()) " · ${it.name}" else "" }
                     BasicText(
                         listOfNotNull(
-                            (if (m.fromMe) "to " else "from ") + m.address,
+                            (if (m.fromMe) tr("to ") else tr("from ")) + m.address,
                             full,
                             simName,
-                            when { m.failed -> "not sent"; m.pending -> "sending"; m.fromMe -> "sent"; else -> "received" },
-                            "${m.body.length} characters"
+                            when { m.failed -> tr("not sent"); m.pending -> tr("sending"); m.fromMe -> tr("sent"); else -> tr("received") },
+                            tr("{0} characters", m.body.length)
                         ).joinToString("\n"),
                         style = textStyle(14, color = p.muted),
                         modifier = Modifier.padding(bottom = 6.dp)
@@ -594,13 +595,13 @@ private fun ComposeBox(text: String, sim: Sim?, canSwitch: Boolean, rounded: Boo
                 BasicText(
                     simText + if (canSwitch) "  ⇄" else "",
                     style = textStyle(13, FontWeight.SemiBold, if (canSwitch) p.accentText else p.muted),
-                    modifier = if (canSwitch) Modifier.plainClick("Switch SIM", onSim).padding(vertical = 4.dp) else Modifier
+                    modifier = if (canSwitch) Modifier.plainClick(tr("Switch SIM"), onSim).padding(vertical = 4.dp) else Modifier
                 )
             }
             Spacer(Modifier.weight(1f))
             if (text.isNotEmpty()) {
                 val len = runCatching { android.telephony.SmsMessage.calculateLength(text, false) }.getOrNull()
-                if (len != null) BasicText("${len[2]} left · ${len[0]} SMS", style = textStyle(13, color = p.muted))
+                if (len != null) BasicText(tr("{0} left · {1} SMS", len[2], len[0]), style = textStyle(13, color = p.muted))
             }
         }
         BasicTextField(
@@ -614,7 +615,7 @@ private fun ComposeBox(text: String, sim: Sim?, canSwitch: Boolean, rounded: Boo
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 46.dp).inputBox(rounded, p.dark).padding(horizontal = 10.dp, vertical = 11.dp)
                 ) {
-                    if (text.isEmpty()) BasicText("type a message", style = textStyle(17, color = Color(0xFF777777)))
+                    if (text.isEmpty()) BasicText(tr("type a message"), style = textStyle(17, color = Color(0xFF777777)))
                     inner()
                 }
             }
@@ -641,8 +642,8 @@ private fun NewMessagePage(state: LauncherState, people: List<PhoneContact>, onB
     }
     Box(Modifier.fillMaxSize().imePadding()) {
         MetroPage(
-            app = "new message",
-            pivots = listOf("new message"),
+            app = tr("new message"),
+            pivots = listOf(tr("new message")),
             onBack = onBack,
             turnstile = state.animations,
             fill = true,
@@ -650,7 +651,7 @@ private fun NewMessagePage(state: LauncherState, people: List<PhoneContact>, onB
             enterDelayMs = 135
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText("to:", style = textStyle(20, FontWeight.Light, p.fg))
+                BasicText(tr("to:"), style = textStyle(20, FontWeight.Light, p.fg))
                 Spacer(Modifier.width(10.dp))
                 BasicTextField(
                     value = to,
@@ -661,7 +662,7 @@ private fun NewMessagePage(state: LauncherState, people: List<PhoneContact>, onB
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     decorationBox = { inner ->
                         Box(Modifier.fillMaxWidth().height(44.dp).inputBox(state.rounded, p.dark).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                            if (to.isEmpty()) BasicText("name or number", style = textStyle(17, color = Color(0xFF777777)))
+                            if (to.isEmpty()) BasicText(tr("name or number"), style = textStyle(17, color = Color(0xFF777777)))
                             inner()
                         }
                     }
@@ -669,13 +670,13 @@ private fun NewMessagePage(state: LauncherState, people: List<PhoneContact>, onB
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
                 if (isNumber) item {
-                    PickRow(null, q, "send to this number", state) { onPick(q, null, null) }
+                    PickRow(null, q, tr("send to this number"), state) { onPick(q, null, null) }
                 }
                 items(matches, key = { (c, _, n) -> c.lookup + n }) { (c, label, number) ->
-                    PickRow(c, c.name, listOf(label.ifBlank { "mobile" }, number).joinToString(" · "), state) { onPick(number, c.name, c.lookup) }
+                    PickRow(c, c.name, listOf(label.ifBlank { tr("mobile") }, number).joinToString(" · "), state) { onPick(number, c.name, c.lookup) }
                 }
                 if (q.isEmpty()) item {
-                    BasicText("type a name or a number", style = textStyle(18, FontWeight.Light, p.muted), modifier = Modifier.padding(top = 8.dp))
+                    BasicText(tr("type a name or a number"), style = textStyle(18, FontWeight.Light, p.muted), modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }

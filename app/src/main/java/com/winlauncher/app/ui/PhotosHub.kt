@@ -104,6 +104,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.winlauncher.app.core.tr
 
 /** A photo open full screen: the list it belongs to, which one, and the grid square it grew from (window coordinates). */
 private data class ViewerAt(val items: List<MediaItem>, val index: Int, val from: Rect?, val instant: Boolean = false)
@@ -156,22 +157,22 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = if (pick.on) "${pick.ids.size} selected" else "photos",
-            pivots = listOf("collection", "albums", "favorites"),
+            app = if (pick.on) tr("{0} selected", pick.ids.size) else tr("photos"),
+            pivots = listOf(tr("collection"), tr("albums"), tr("favorites")),
             onBack = onClose,
             turnstile = state.animations,
             fill = true,
             covered = album != null,
             actions = if (pick.on) listOfNotNull(
-                BarAction(Glyphs.share, "share") { shareChosen() },
-                if (Build.VERSION.SDK_INT >= 30) BarAction(Glyphs.trash, "delete") {
+                BarAction(Glyphs.share, tr("share")) { shareChosen() },
+                if (Build.VERSION.SDK_INT >= 30) BarAction(Glyphs.trash, tr("delete")) {
                     actions.deleteMedia(chosen.map { it.uri }) { ok -> if (ok) { pick.clear(); reload++ } }
                 } else null,
-                BarAction(Glyphs.close, "cancel") { pick.clear() }
+                BarAction(Glyphs.close, tr("cancel")) { pick.clear() }
             ) else listOf(
-                BarAction(Glyphs.camera, "camera") { actions.startIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
-                BarAction(Glyphs.select, "select") { pick.on = true },
-                BarAction(Glyphs.open, "gallery app") {
+                BarAction(Glyphs.camera, tr("camera")) { actions.startIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
+                BarAction(Glyphs.select, tr("select")) { pick.on = true },
+                BarAction(Glyphs.open, tr("gallery app")) {
                     actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))
                 }
             ),
@@ -179,19 +180,19 @@ fun PhotosHub(state: LauncherState, actions: LauncherActions, onClose: () -> Uni
         ) { page ->
             androidx.compose.runtime.CompositionLocalProvider(LocalPick provides pick) { when {
                 !allowed -> Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Hint("Win Launcher needs access to your photos and videos to show them here. They stay on your phone.")
-                    MetroButton("allow", state.rounded) { actions.requestPermissions(lib.permissions()) }
-                    Hint("Rather use another gallery? Win Settings > photos: pick the app the photos tile opens.")
+                    Hint(tr("Win Launcher needs access to your photos and videos to show them here. They stay on your phone."))
+                    MetroButton(tr("allow"), state.rounded) { actions.requestPermissions(lib.permissions()) }
+                    Hint(tr("Rather use another gallery? Win Settings > photos: pick the app the photos tile opens."))
                 }
-                loaded == null -> Box(Modifier.padding(horizontal = 20.dp)) { MetroLoading("Reading your photos...") }
-                list.isEmpty() -> Box(Modifier.padding(horizontal = 20.dp)) { Hint("No photos or videos on this phone yet.") }
+                loaded == null -> Box(Modifier.padding(horizontal = 20.dp)) { MetroLoading(tr("Reading your photos...")) }
+                list.isEmpty() -> Box(Modifier.padding(horizontal = 20.dp)) { Hint(tr("No photos or videos on this phone yet.")) }
                 page == 0 -> CollectionGrid(
                     list, favs, lib, partial, state.rounded,
                     onAllowAll = { actions.requestPermissions(lib.permissions()) }
                 ) { i, r -> open(list, i, r) }
                 page == 1 -> AlbumList(albums, lib) { album = it }
                 else -> if (favItems.isEmpty()) {
-                    Box(Modifier.padding(horizontal = 20.dp)) { Hint("Open a photo and tap the heart to keep it here.") }
+                    Box(Modifier.padding(horizontal = 20.dp)) { Hint(tr("Open a photo and tap the heart to keep it here.")) }
                 } else FavouritesMosaic(favItems, lib) { i, r -> open(favItems, i, r) }
             } }
         }
@@ -245,8 +246,8 @@ private fun dayTitle(ms: Long, today: LocalDate): String {
     val d = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
     val days = ChronoUnit.DAYS.between(d, today)
     return when {
-        days <= 0L -> "today"
-        days == 1L -> "yesterday"
+        days <= 0L -> tr("today")
+        days == 1L -> tr("yesterday")
         days < 7L -> d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).lowercase()
         else -> d.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).lowercase()
     }
@@ -289,8 +290,8 @@ private fun CollectionGrid(
         // Android 14+: only some photos were allowed
         if (partial) item(key = "partial") {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Hint("Only the photos you picked are shown.")
-                MetroButton("allow all", rounded, onClick = onAllowAll)
+                Hint(tr("Only the photos you picked are shown."))
+                MetroButton(tr("allow all"), rounded, onClick = onAllowAll)
             }
         }
         items(lines, key = { it.key }) { line ->
@@ -492,7 +493,7 @@ private fun AlbumPage(
     onOpen: (Int, Rect?) -> Unit
 ) {
     MetroPage(
-        app = "photos",
+        app = tr("photos"),
         pivots = listOf(album.name.lowercase()),
         onBack = onBack,
         turnstile = state.animations,
@@ -646,7 +647,7 @@ private fun PhotoViewer(
                     }
                 ) {
                     MetroAppBar(buildList {
-                        add(BarAction(Glyphs.share, "share") {
+                        add(BarAction(Glyphs.share, tr("share")) {
                             actions.startIntent(
                                 Intent.createChooser(
                                     Intent(Intent.ACTION_SEND).setType(current.mime).putExtra(Intent.EXTRA_STREAM, current.uri)
@@ -655,12 +656,12 @@ private fun PhotoViewer(
                                 )
                             )
                         })
-                        add(BarAction(if (fav) Glyphs.heartSolid else Glyphs.heart, if (fav) "unfavorite" else "favorite") {
+                        add(BarAction(if (fav) Glyphs.heartSolid else Glyphs.heart, if (fav) tr("unfavorite") else tr("favorite")) {
                             onFavourite(current, !fav)
                             if (!fav) scope.launch { pop.snapTo(0f); pop.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)); pop.snapTo(0f) }
                         })
-                        if (!current.video) add(BarAction(Glyphs.pencil, "edit") { onEdit(current) })
-                        if (Build.VERSION.SDK_INT >= 30) add(BarAction(Glyphs.trash, "delete") {
+                        if (!current.video) add(BarAction(Glyphs.pencil, tr("edit")) { onEdit(current) })
+                        if (Build.VERSION.SDK_INT >= 30) add(BarAction(Glyphs.trash, tr("delete")) {
                             val at2 = pager.currentPage
                             actions.deleteMedia(listOf(current.uri)) { ok -> if (ok) onDeleted(current, at2) }
                         })

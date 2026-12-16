@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Mosaicos dinámicos de Win Launcher</string>
+    <string name="lock_service_label">Bloqueo de pantalla de Win Launcher</string>
+    <string name="lock_service_description">Bloquea el teléfono cuando tocas dos veces una zona vacía de Inicio. Solo usa la acción de bloqueo de pantalla de Android: no lee nada de tu pantalla ni ve lo que escribes.</string>
+</resources>

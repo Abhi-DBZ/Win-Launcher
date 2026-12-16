@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Vignettes dynamiques Win Launcher</string>
+    <string name="lock_service_label">Verrouillage d\'écran Win Launcher</string>
+    <string name="lock_service_description">Verrouille le téléphone quand vous touchez deux fois une zone vide de l\'accueil. Utilise seulement l\'action de verrouillage d\'Android : ne lit rien à l\'écran et ne voit rien de ce que vous tapez.</string>
+</resources>

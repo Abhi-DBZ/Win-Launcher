@@ -166,8 +166,8 @@ object TimerAlarm {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Timer", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Rings when the clock app's timer is up"
+                NotificationChannel(CHANNEL, tr("Timer"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = tr("Rings when the clock app's timer is up")
                     setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 600, 400, 600)
@@ -180,8 +180,8 @@ object TimerAlarm {
         )
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Time's up")
-            .setContentText("The timer has finished. Tap to stop it.")
+            .setContentTitle(tr("Time's up"))
+            .setContentText(tr("The timer has finished. Tap to stop it."))
             .setCategory(Notification.CATEGORY_ALARM)
             .setContentIntent(open)
             .setAutoCancel(true)

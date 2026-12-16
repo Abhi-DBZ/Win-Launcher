@@ -56,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.util.Locale
+import com.winlauncher.app.core.tr
 
 /** One widget an app offers: its name, the room it asks for (in Start blocks) and what it says about itself. */
 private class WidgetChoice(val info: AppWidgetProviderInfo, val label: String, val w: Int, val h: Int, val about: String?)
@@ -83,20 +84,20 @@ fun WidgetPicker(state: LauncherState, actions: LauncherActions, onClose: () -> 
         }
     }
     MetroPage(
-        app = "add to start",
-        pivots = listOf("widgets"),
+        app = tr("add to start"),
+        pivots = listOf(tr("widgets")),
         onBack = onClose,
         turnstile = state.animations,
         fill = true,
-        actions = listOf(BarAction(Glyphs.open, "phone's list") { onClose(); actions.pickWidgetSystem() })
+        actions = listOf(BarAction(Glyphs.open, tr("phone's list")) { onClose(); actions.pickWidgetSystem() })
     ) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.padding(horizontal = 20.dp)) { SearchBox(query, "Search widgets", state.rounded) { query = it } }
+            Box(Modifier.padding(horizontal = 20.dp)) { SearchBox(query, tr("Search widgets"), state.rounded) { query = it } }
             Spacer(Modifier.height(8.dp))
             when {
-                groups == null -> Box(Modifier.padding(horizontal = 20.dp)) { MetroLoading("Reading your widgets...") }
+                groups == null -> Box(Modifier.padding(horizontal = 20.dp)) { MetroLoading(tr("Reading your widgets...")) }
                 shown.isEmpty() -> Box(Modifier.padding(horizontal = 20.dp)) {
-                    Hint(if (q.isEmpty()) "No app on this phone offers a widget." else "No widget matches that search.")
+                    Hint(if (q.isEmpty()) tr("No app on this phone offers a widget.") else tr("No widget matches that search."))
                 }
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 16.dp, bottom = 16.dp)) {
                     items(shown, key = { it.key }) { g ->
@@ -133,7 +134,7 @@ private fun AppHeader(g: WidgetGroup, unfolded: Boolean, rounded: Boolean, onCli
         Column(Modifier.weight(1f)) {
             BasicText(g.label, style = textStyle(20, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(
-                if (g.widgets.size == 1) "1 widget" else "${g.widgets.size} widgets",
+                if (g.widgets.size == 1) tr("1 widget") else tr("{0} widgets", g.widgets.size),
                 style = textStyle(13, color = if (unfolded) p.accentText else p.muted)
             )
         }
@@ -174,7 +175,7 @@ private fun WidgetCard(w: WidgetChoice, rounded: Boolean, onPick: () -> Unit) {
                     picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
                 }
                 // Taps go to the card, never into the preview
-                Box(Modifier.fillMaxSize().plainClick("Add ${w.label}", onPick))
+                Box(Modifier.fillMaxSize().plainClick(tr("Add {0}", w.label), onPick))
             }
         }
         Spacer(Modifier.height(6.dp))

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.44
+
+- **Your phone's language**: Win Launcher now speaks Spanish, Portuguese (Brazil), French, German, Hindi and Russian,
+  besides English. It follows the phone's language by itself; there is nothing to set. Other languages show English.
+- **Hold an empty spot on Start**: the menu now slides up, with its options arriving one after another and an icon in a
+  thin ring beside each. The heading is a small grey label, so it no longer looks like an option. Tap outside or press
+  Back to close it. The menus of contact tiles and of the people tile look and move the same way.
+- **App list**: hold an app and a dark grey box unfolds under it with its options, while the rest of the list fades and
+  sinks back, as on Windows Phone. Held games in the games hub open the same way.
+- **Haptics**: one tap, not two, when you swipe between sections.
+
 ## v0.9.43
 
 - **Action center**: the song playing or paused has its own row under the brightness bar, with previous, play or

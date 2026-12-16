@@ -74,6 +74,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
+import com.winlauncher.app.core.tr
 
 private const val MAX_TILE_PHOTOS = 10
 private const val WIDGET_HOST_ID = 1024
@@ -193,7 +194,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun addWidget(provider: android.content.ComponentName, profile: android.os.UserHandle) {
-        val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast("Widgets are not available")
+        val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast(tr("Widgets are not available"))
         pendingWidget = id
         val allowed = runCatching { widgetManager.bindAppWidgetIdIfAllowed(id, profile, provider, null) }.getOrDefault(false)
         if (allowed) { widgetBound(id); return }
@@ -204,19 +205,19 @@ class MainActivity : ComponentActivity(), LauncherActions {
         runCatching { widgetBind.launch(ask) }.onFailure {
             runCatching { widgetHost.deleteAppWidgetId(id) }
             pendingWidget = -1
-            toast("This phone does not allow it")
+            toast(tr("This phone does not allow it"))
         }
     }
 
     override fun pickWidgetSystem() {
-        val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast("Widgets are not available")
+        val id = runCatching { widgetHost.allocateAppWidgetId() }.getOrNull() ?: return toast(tr("Widgets are not available"))
         pendingWidget = id
         val intent = Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_PICK)
             .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         runCatching { widgetPick.launch(intent) }.onFailure {
             runCatching { widgetHost.deleteAppWidgetId(id) }
             pendingWidget = -1
-            toast("This phone has no widget list")
+            toast(tr("This phone has no widget list"))
         }
     }
 
@@ -233,7 +234,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
             else -> com.winlauncher.app.data.TileSize.Wide
         }
         state.pin(com.winlauncher.app.data.widgetKey(id), size)
-        toast("The widget is at the end of Start", warn = false)
+        toast(tr("The widget is at the end of Start"), warn = false)
     }
 
     override fun widgetView(id: Int): android.view.View? {
@@ -243,7 +244,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun pickContactTile() {
-        runCatching { contactTilePicker.launch(null) }.onFailure { toast("No contacts app found") }
+        runCatching { contactTilePicker.launch(null) }.onFailure { toast(tr("No contacts app found")) }
     }
     private val backupSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) writeBackup(uri)
@@ -268,8 +269,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         if (keyguard == null || !keyguard.isDeviceSecure) { onOk(); return }
         if (Build.VERSION.SDK_INT >= 29) {
             val builder = android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("Hidden apps")
-                .setSubtitle("Confirm it is you")
+                .setTitle(tr("Hidden apps"))
+                .setSubtitle(tr("Confirm it is you"))
             if (Build.VERSION.SDK_INT >= 30) {
                 builder.setAllowedAuthenticators(
                     android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -292,13 +293,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
             }.onFailure {
                 // No biometric prompt here: the phone's lock screen asks instead
                 @Suppress("DEPRECATION")
-                val intent = keyguard.createConfirmDeviceCredentialIntent("Hidden apps", "Confirm it is you")
-                if (intent == null) toast("Could not ask for the screen lock")
+                val intent = keyguard.createConfirmDeviceCredentialIntent(tr("Hidden apps"), tr("Confirm it is you"))
+                if (intent == null) toast(tr("Could not ask for the screen lock"))
                 else { unlockDone = onOk; runCatching { credentialAsk.launch(intent) }.onFailure { unlockDone = null } }
             }
         } else {
             @Suppress("DEPRECATION")
-            val intent = keyguard.createConfirmDeviceCredentialIntent("Hidden apps", "Confirm it is you")
+            val intent = keyguard.createConfirmDeviceCredentialIntent(tr("Hidden apps"), tr("Confirm it is you"))
             if (intent == null) { onOk(); return }
             unlockDone = onOk
             runCatching { credentialAsk.launch(intent) }.onFailure { unlockDone = null }
@@ -636,7 +637,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     private fun dial(number: String) {
-        if (!repo.openIntent(Intent(Intent.ACTION_DIAL, telUri(number)))) toast("No phone app found")
+        if (!repo.openIntent(Intent(Intent.ACTION_DIAL, telUri(number)))) toast(tr("No phone app found"))
     }
 
     override fun openCalendarApp() {
@@ -650,10 +651,10 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun voiceSearch() {
         val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say an app, or what to search for")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, tr("Say an app, or what to search for"))
         runCatching { voiceAsk.launch(ask) }.onFailure {
             // No speech service to answer us: the phone's own voice search, if there is one
-            if (!repo.openIntent(Intent(RecognizerIntent.ACTION_WEB_SEARCH))) toast("Voice search is not available on this phone")
+            if (!repo.openIntent(Intent(RecognizerIntent.ACTION_WEB_SEARCH))) toast(tr("Voice search is not available on this phone"))
         }
     }
 
@@ -690,7 +691,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         } ?: false
         if (!sent) {
             val app = repo.apps.value.firstOrNull { it.packageName == item.packageName && it.isMainUser }
-            if (app != null) openApp(app) else toast("Could not open it")
+            if (app != null) openApp(app) else toast(tr("Could not open it"))
         }
         if (item.autoCancel) NotificationHub.dismiss(item.key)
     }
@@ -702,20 +703,20 @@ class MainActivity : ComponentActivity(), LauncherActions {
     }
 
     override fun pickPerson() {
-        runCatching { contactPicker.launch(null) }.onFailure { toast("No contacts app found") }
+        runCatching { contactPicker.launch(null) }.onFailure { toast(tr("No contacts app found")) }
     }
 
     override fun openPerson(person: Person) {
-        if (!repo.openIntent(Intent(Intent.ACTION_VIEW, Uri.parse(person.lookup)))) toast("That contact is no longer on this phone")
+        if (!repo.openIntent(Intent(Intent.ACTION_VIEW, Uri.parse(person.lookup)))) toast(tr("That contact is no longer on this phone"))
     }
 
     override fun exportBackup() {
-        runCatching { backupSaver.launch("win-launcher-backup.json") }.onFailure { toast("No file app found") }
+        runCatching { backupSaver.launch("win-launcher-backup.json") }.onFailure { toast(tr("No file app found")) }
     }
 
     override fun importBackup() {
         runCatching { backupOpener.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-            .onFailure { toast("No file app found") }
+            .onFailure { toast(tr("No file app found")) }
     }
 
     /** Asked Android for the chosen way of locking; onResume turns the switch on when it was allowed. */
@@ -734,16 +735,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 if (Settings.System.canWrite(this)) { state.doubleTapLock = true; return }
                 lockPending = true
                 runCatching { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) }
-                    .onFailure { lockPending = false; toast("This phone does not allow it") }
+                    .onFailure { lockPending = false; toast(tr("This phone does not allow it")) }
                 return
             }
             LockMethod.Access -> {
-                if (Build.VERSION.SDK_INT < 28) { toast("Needs Android 9 or later"); return }
+                if (Build.VERSION.SDK_INT < 28) { toast(tr("Needs Android 9 or later")); return }
                 if (LockService.isOn(this)) { state.doubleTapLock = true; return }
                 lockPending = true
-                toast("Turn on \"Win Launcher screen lock\"")
+                toast(tr("Turn on \"Win Launcher screen lock\""))
                 runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                    .onFailure { lockPending = false; toast("This phone does not allow it") }
+                    .onFailure { lockPending = false; toast(tr("This phone does not allow it")) }
                 return
             }
             LockMethod.Admin -> Unit
@@ -753,9 +754,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
             .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, lockAdmin)
             .putExtra(
                 DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Lets Win Launcher turn the screen off when you double-tap Start. It cannot do anything else."
+                tr("Lets Win Launcher turn the screen off when you double-tap Start. It cannot do anything else.")
             )
-        runCatching { adminAsk.launch(ask) }.onFailure { toast("This phone does not allow it") }
+        runCatching { adminAsk.launch(ask) }.onFailure { toast(tr("This phone does not allow it")) }
     }
 
     override fun setLockMethod(method: LockMethod) {
@@ -772,8 +773,8 @@ class MainActivity : ComponentActivity(), LauncherActions {
         when (state.lockMethod) {
             LockMethod.Admin -> if (isLockAdmin()) runCatching { policy.lockNow() } else state.doubleTapLock = false
             LockMethod.Access -> if (!LockService.lockNow()) {
-                if (LockService.isOn(this)) toast("The screen lock is starting. Try again.", warn = false)
-                else { state.doubleTapLock = false; toast("Turn the screen lock on again in Win Settings") }
+                if (LockService.isOn(this)) toast(tr("The screen lock is starting. Try again."), warn = false)
+                else { state.doubleTapLock = false; toast(tr("Turn the screen lock on again in Win Settings")) }
             }
             LockMethod.Screen -> startBlackout()
         }
@@ -786,12 +787,12 @@ class MainActivity : ComponentActivity(), LauncherActions {
      */
     private fun startBlackout() {
         if (state.blackout) return
-        if (!Settings.System.canWrite(this)) { state.doubleTapLock = false; toast("Allow Win Launcher to change system settings again"); return }
+        if (!Settings.System.canWrite(this)) { state.doubleTapLock = false; toast(tr("Allow Win Launcher to change system settings again")); return }
         val ok = runCatching {
             if (lockPrefs.savedTimeout < 0) lockPrefs.savedTimeout = Settings.System.getInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT)
             Settings.System.putInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 1000)
         }.getOrDefault(false)
-        if (!ok) { restoreTimeout(); toast("This phone did not allow it"); return }
+        if (!ok) { restoreTimeout(); toast(tr("This phone did not allow it")); return }
         state.blackout = true
         window.attributes = window.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF }
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let {
@@ -866,7 +867,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
                     }
                 }.getOrNull()
             }
-            if (person == null) { toast("Could not read that contact"); return@launch }
+            if (person == null) { toast(tr("Could not read that contact")); return@launch }
             if (asTile) {
                 state.pin(com.winlauncher.app.data.contactKey(person.lookup, person.name), com.winlauncher.app.data.TileSize.Medium)
                 if (!repo.hasContactsPermission()) requestPermission(Manifest.permission.READ_CONTACTS)
@@ -887,7 +888,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
                     contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } != null
                 }.getOrDefault(false)
             }
-            toast(if (ok) "Backup saved" else "Could not save the backup", warn = !ok)
+            toast(if (ok) tr("Backup saved") else tr("Could not save the backup"), warn = !ok)
         }
     }
 
@@ -900,9 +901,9 @@ class MainActivity : ComponentActivity(), LauncherActions {
                 }.getOrDefault(false)
             }
             if (ok) {
-                toast("Backup restored", warn = false)
+                toast(tr("Backup restored"), warn = false)
                 recreate()
-            } else toast("That file is not a Win Launcher backup")
+            } else toast(tr("That file is not a Win Launcher backup"))
         }
     }
 
@@ -960,7 +961,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun pickIconPicture(onPicked: (Uri) -> Unit) {
         iconPicked = onPicked
         runCatching { iconPicturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            .onFailure { iconPicked = null; toast("No gallery found") }
+            .onFailure { iconPicked = null; toast(tr("No gallery found")) }
     }
 
     /** Icon pictures: a tile whose picture is missing (a backup from another phone) gets its own icon back, unused pictures go. */

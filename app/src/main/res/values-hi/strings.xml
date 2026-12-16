@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Win Launcher लाइव टाइल</string>
+    <string name="lock_service_label">Win Launcher स्क्रीन लॉक</string>
+    <string name="lock_service_description">स्टार्ट की खाली जगह पर दो बार टैप करने पर फ़ोन लॉक करता है। यह सिर्फ़ Android का स्क्रीन लॉक चालू करता है: आपकी स्क्रीन पर कुछ नहीं पढ़ता और आप जो टाइप करते हैं उसे नहीं देखता।</string>
+</resources>

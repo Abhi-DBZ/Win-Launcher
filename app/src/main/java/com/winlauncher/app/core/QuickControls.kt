@@ -183,7 +183,7 @@ class QuickControls(context: Context) {
         val NAMES = mapOf(
             "torch" to "flashlight", "wifi" to "wi-fi", "bluetooth" to "bluetooth", "rotation" to "rotation",
             "data" to "mobile data", "plane" to "flight mode", "location" to "location", "settings" to "all settings",
-            "dnd" to "quiet hours", "saver" to "battery saver", "brightness" to "brightness", "volume" to "volume"
+            "dnd" to "quiet hours", "saver" to "battery saver", "brightness" to "brightness", "volume" to "volume##sound"
         )
         const val SHOWN = 8
 

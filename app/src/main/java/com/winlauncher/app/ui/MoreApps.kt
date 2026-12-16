@@ -90,6 +90,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.winlauncher.app.core.tr
 
 private fun fmtTime(pattern: String, ms: Long) = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(ms))
 
@@ -102,10 +103,10 @@ private fun gbText(bytes: Long): String {
 private fun agoText(ms: Long, now: Long): String {
     val min = (now - ms) / 60_000L
     return when {
-        min < 1 -> "now"
-        min < 60 -> "$min min"
+        min < 1 -> tr("now")
+        min < 60 -> tr("{0} min", min)
         min < 24 * 60 -> "${min / 60} h"
-        min < 48 * 60 -> "yesterday"
+        min < 48 * 60 -> tr("yesterday")
         else -> fmtTime("d MMM", ms)
     }
 }
@@ -114,10 +115,10 @@ private fun agoText(ms: Long, now: Long): String {
 private fun untilText(ms: Long): String {
     val min = ((ms + 59_999L) / 60_000L).coerceAtLeast(0)
     return when {
-        min < 1 -> "a moment"
-        min < 60 -> "$min min"
+        min < 1 -> tr("a moment")
+        min < 60 -> tr("{0} min", min)
         min % 60 == 0L -> "${min / 60} h"
-        else -> "${min / 60} h ${min % 60} min"
+        else -> tr("{0} h {1} min", min / 60, min % 60)
     }
 }
 
@@ -188,20 +189,20 @@ fun ClockApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
     val zoneFormat = remember(is24) { DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm a", Locale.getDefault()) }
 
     MetroPage(
-        app = "clock",
-        pivots = listOf("alarms", "world", "timer", "stopwatch"),
+        app = tr("clock"),
+        pivots = listOf(tr("alarms"), tr("world"), tr("timer"), tr("stopwatch")),
         onBack = onClose,
         turnstile = state.animations,
         actions = listOf(
-            BarAction(Glyphs.plus, "new alarm") { actions.startIntent(Intent(AlarmClock.ACTION_SET_ALARM)) },
-            BarAction(Glyphs.open, "clock app") { actions.startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+            BarAction(Glyphs.plus, tr("new alarm")) { actions.startIntent(Intent(AlarmClock.ACTION_SET_ALARM)) },
+            BarAction(Glyphs.open, tr("clock app")) { actions.startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
         )
     ) { page ->
         when (page) {
             0 -> {
                 val alarm = live.nextAlarmMs
                 if (alarm != null && alarm > now) {
-                    GroupLabel("next alarm")
+                    GroupLabel(tr("next alarm"))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Big(fmtTime(timePattern, alarm))
                         if (!is24) {
@@ -210,53 +211,53 @@ fun ClockApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                         }
                     }
                     BasicText(fmtTime("EEEE d MMMM", alarm).lowercase(), style = textStyle(22, FontWeight.Light, p.fg))
-                    Muted("Rings in ${untilText(alarm - now)}")
+                    Muted(tr("Rings in {0}", untilText(alarm - now)))
                 } else {
-                    Big("no alarm", 56)
-                    Muted("No alarm is set.")
+                    Big(tr("no alarm"), 56)
+                    Muted(tr("No alarm is set."))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MetroButton("new alarm", state.rounded, Modifier.weight(1f)) { actions.startIntent(Intent(AlarmClock.ACTION_SET_ALARM)) }
-                    MetroButton("all alarms", state.rounded, Modifier.weight(1f)) { actions.startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+                    MetroButton(tr("new alarm"), state.rounded, Modifier.weight(1f)) { actions.startIntent(Intent(AlarmClock.ACTION_SET_ALARM)) }
+                    MetroButton(tr("all alarms"), state.rounded, Modifier.weight(1f)) { actions.startIntent(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
                 }
-                Hint("Android lets other apps see only your next alarm. The full list stays in your clock app.")
+                Hint(tr("Android lets other apps see only your next alarm. The full list stays in your clock app."))
             }
             1 -> {
                 var query by remember { mutableStateOf("") }
                 val local = ZoneId.systemDefault()
                 val here = Instant.ofEpochMilli(now).atZone(local)
-                GroupLabel("here")
+                GroupLabel(tr("here"))
                 BasicText(here.format(zoneFormat).lowercase(), style = textStyle(56, FontWeight.Light, p.fg))
                 Muted(cityOf(local.id).lowercase() + " · " + here.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).lowercase())
-                if (state.worldClocks.isNotEmpty()) GroupLabel("world")
+                if (state.worldClocks.isNotEmpty()) GroupLabel(tr("world"))
                 state.worldClocks.toList().forEach { id ->
                     val zone = runCatching { ZoneId.of(id) }.getOrNull() ?: return@forEach
                     val t = Instant.ofEpochMilli(now).atZone(zone)
                     val days = t.toLocalDate().toEpochDay() - here.toLocalDate().toEpochDay()
                     val diffMin = (t.offset.totalSeconds - here.offset.totalSeconds) / 60
                     val diff = when {
-                        diffMin == 0 -> "same time"
+                        diffMin == 0 -> tr("same time")
                         diffMin % 60 == 0 -> "%+d h".format(diffMin / 60)
                         else -> "%s%d:%02d h".format(if (diffMin < 0) "-" else "+", abs(diffMin) / 60, abs(diffMin) % 60)
                     }
-                    val day = when (days) { 0L -> "today"; 1L -> "tomorrow"; -1L -> "yesterday"; else -> "" }
+                    val day = when (days) { 0L -> tr("today"); 1L -> tr("tomorrow"); -1L -> tr("yesterday"); else -> "" }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             BasicText(cityOf(id).lowercase(), style = textStyle(22, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Muted(listOf(day, diff).filter { it.isNotEmpty() }.joinToString(", "), 14)
                         }
                         BasicText(t.format(zoneFormat).lowercase(), style = textStyle(34, FontWeight.Light, p.fg))
-                        Box(Modifier.size(44.dp).plainClick("Remove ${cityOf(id)}") { state.removeWorldClock(id) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(44.dp).plainClick(tr("Remove {0}", cityOf(id))) { state.removeWorldClock(id) }, contentAlignment = Alignment.Center) {
                             Glyph(Glyphs.close, p.muted, 14.dp)
                         }
                     }
                 }
-                GroupLabel("add a city")
-                SearchBox(query, "Search a city", state.rounded) { query = it }
+                GroupLabel(tr("add a city"))
+                SearchBox(query, tr("Search a city"), state.rounded) { query = it }
                 val q = query.trim()
                 if (q.length >= 2) {
                     val hits = remember(q) { ALL_ZONES.filter { cityOf(it).contains(q, ignoreCase = true) || it.contains(q, ignoreCase = true) }.take(8) }
-                    if (hits.isEmpty()) Hint("No time zone matches. Try the nearest big city.")
+                    if (hits.isEmpty()) Hint(tr("No time zone matches. Try the nearest big city."))
                     hits.forEach { id ->
                         ActionRow(cityOf(id), id.substringBeforeLast('/').replace('_', ' ') + " · " + Instant.ofEpochMilli(now).atZone(ZoneId.of(id)).format(zoneFormat).lowercase()) {
                             state.addWorldClock(id)
@@ -270,39 +271,39 @@ fun ClockApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                 when {
                     finished -> {
                         Big("0:00", color = p.accent)
-                        BasicText("time's up", style = textStyle(26, FontWeight.Light, p.fg))
-                        MetroButton("stop", state.rounded, Modifier.fillMaxWidth()) { clock.timerStop() }
+                        BasicText(tr("time's up"), style = textStyle(26, FontWeight.Light, p.fg))
+                        MetroButton(tr("stop"), state.rounded, Modifier.fillMaxWidth()) { clock.timerStop() }
                     }
                     clock.timerRunning -> {
                         val left = clock.timerEnd - now
                         Big(ClockData.timerText(left))
                         MetroBar(1f - left.toFloat() / clock.timerLength.coerceAtLeast(1L), 10.dp)
-                        Muted("Rings at ${fmtTime(if (is24) "HH:mm" else "h:mm a", clock.timerEnd)}")
+                        Muted(tr("Rings at {0}", fmtTime(if (is24) "HH:mm" else "h:mm a", clock.timerEnd)))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            MetroButton("pause", state.rounded, Modifier.weight(1f)) { clock.timerPause(System.currentTimeMillis()) }
-                            MetroButton("cancel", state.rounded, Modifier.weight(1f)) { clock.timerStop() }
+                            MetroButton(tr("pause"), state.rounded, Modifier.weight(1f)) { clock.timerPause(System.currentTimeMillis()) }
+                            MetroButton(tr("cancel"), state.rounded, Modifier.weight(1f)) { clock.timerStop() }
                         }
                     }
                     clock.timerPaused -> {
                         Big(ClockData.timerText(clock.timerLeft), color = p.muted)
-                        Muted("Paused")
+                        Muted(tr("Paused"))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            MetroButton("resume", state.rounded, Modifier.weight(1f)) { clock.timerResume(System.currentTimeMillis()) }
-                            MetroButton("cancel", state.rounded, Modifier.weight(1f)) { clock.timerStop() }
+                            MetroButton(tr("resume"), state.rounded, Modifier.weight(1f)) { clock.timerResume(System.currentTimeMillis()) }
+                            MetroButton(tr("cancel"), state.rounded, Modifier.weight(1f)) { clock.timerStop() }
                         }
                     }
                     else -> {
                         Big(ClockData.timerText(clock.timerLength))
                         // Steps, not choices: nothing shows as picked
                         ChipRow(
-                            listOf("- 1 min" to -60_000L, "+ 10 s" to 10_000L, "+ 1 min" to 60_000L, "+ 5 min" to 300_000L),
+                            listOf(tr("- 1 min") to -60_000L, "+ 10 s" to 10_000L, tr("+ 1 min") to 60_000L, tr("+ 5 min") to 300_000L),
                             Long.MIN_VALUE, state.rounded
                         ) { d -> clock.timerLength = (clock.timerLength + d).coerceIn(10_000L, 24 * 3_600_000L) }
                         ChipRow(
-                            listOf(1, 3, 5, 10, 15, 30, 60).map { (if (it == 60) "1 h" else "$it min") to it * 60_000L },
+                            listOf(1, 3, 5, 10, 15, 30, 60).map { (if (it == 60) "1 h" else tr("{0} min", it)) to it * 60_000L },
                             clock.timerLength, state.rounded
                         ) { clock.timerLength = it }
-                        MetroButton("start", state.rounded, Modifier.fillMaxWidth()) {
+                        MetroButton(tr("start"), state.rounded, Modifier.fillMaxWidth()) {
                             clock.timerStart(System.currentTimeMillis())
                             if (Build.VERSION.SDK_INT >= 33 && !TimerAlarm.canNotify(context)) actions.requestPermission(Manifest.permission.POST_NOTIFICATIONS)
                         }
@@ -310,32 +311,32 @@ fun ClockApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                 }
                 @Suppress("UNUSED_VARIABLE") val tick = state.resumeSignal
                 if (!TimerAlarm.canNotify(context)) {
-                    Hint("Notifications are off for Win Launcher, so the timer can only show here, without a sound.")
-                    if (Build.VERSION.SDK_INT >= 33) MetroButton("allow notifications", state.rounded) { actions.requestPermission(Manifest.permission.POST_NOTIFICATIONS) }
+                    Hint(tr("Notifications are off for Win Launcher, so the timer can only show here, without a sound."))
+                    if (Build.VERSION.SDK_INT >= 33) MetroButton(tr("allow notifications"), state.rounded) { actions.requestPermission(Manifest.permission.POST_NOTIFICATIONS) }
                 } else {
-                    Hint("The timer rings with your alarm sound, even when Win Launcher is closed.")
+                    Hint(tr("The timer rings with your alarm sound, even when Win Launcher is closed."))
                 }
             }
             else -> {
                 val elapsed = clock.swElapsed(now)
                 Big(ClockData.stopwatchText(elapsed), 64)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MetroButton(if (clock.swRunning) "stop" else if (elapsed > 0) "resume" else "start", state.rounded, Modifier.weight(1f)) {
+                    MetroButton(if (clock.swRunning) tr("stop") else if (elapsed > 0) tr("resume") else tr("start"), state.rounded, Modifier.weight(1f)) {
                         clock.swToggle(System.currentTimeMillis())
                     }
-                    if (clock.swRunning) MetroButton("lap", state.rounded, Modifier.weight(1f)) { clock.swLap(System.currentTimeMillis()) }
-                    else MetroButton("reset", state.rounded, Modifier.weight(1f)) { clock.swReset() }
+                    if (clock.swRunning) MetroButton(tr("lap"), state.rounded, Modifier.weight(1f)) { clock.swLap(System.currentTimeMillis()) }
+                    else MetroButton(tr("reset"), state.rounded, Modifier.weight(1f)) { clock.swReset() }
                 }
                 val laps = clock.laps
                 laps.forEachIndexed { i, total ->
                     val split = total - (laps.getOrNull(i + 1) ?: 0L)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText("lap ${laps.size - i}", style = textStyle(18, FontWeight.Light, p.muted), modifier = Modifier.width(80.dp))
+                        BasicText(tr("lap {0}", laps.size - i), style = textStyle(18, FontWeight.Light, p.muted), modifier = Modifier.width(80.dp))
                         BasicText(ClockData.stopwatchText(split), style = textStyle(22, FontWeight.Light, p.fg), modifier = Modifier.weight(1f))
                         BasicText(ClockData.stopwatchText(total), style = textStyle(16, color = p.muted))
                     }
                 }
-                if (laps.isEmpty()) Hint("The stopwatch keeps running when you leave this page.")
+                if (laps.isEmpty()) Hint(tr("The stopwatch keeps running when you leave this page."))
             }
         }
     }
@@ -355,60 +356,60 @@ fun StorageApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, o
     }
     fun open(vararg intents: Intent) { intents.firstOrNull { actions.startIntent(it) } }
     MetroPage(
-        app = "storage",
-        pivots = listOf("phone", "memory"),
+        app = tr("storage"),
+        pivots = listOf(tr("phone"), tr("memory")),
         onBack = onClose,
         turnstile = state.animations,
         actions = listOf(
-            BarAction(Glyphs.trash, "free up") { open(Intent(StorageManager.ACTION_MANAGE_STORAGE), Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) },
-            BarAction(Glyphs.gear, "settings") { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
+            BarAction(Glyphs.trash, tr("free up")) { open(Intent(StorageManager.ACTION_MANAGE_STORAGE), Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) },
+            BarAction(Glyphs.gear, tr("settings")) { open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
         )
     ) { page ->
         if (page == 0) {
-            if (st == null || st.totalBytes <= 0) { MetroLoading("Reading storage..."); return@MetroPage }
+            if (st == null || st.totalBytes <= 0) { MetroLoading(tr("Reading storage...")); return@MetroPage }
             val used = st.totalBytes - st.freeBytes
             Row(verticalAlignment = Alignment.Bottom) {
                 Big(gbText(st.freeBytes), 72)
                 Spacer(Modifier.width(8.dp))
-                BasicText("free", style = textStyle(22, FontWeight.Light, LocalPalette.current.muted), modifier = Modifier.padding(bottom = 12.dp))
+                BasicText(tr("free"), style = textStyle(22, FontWeight.Light, LocalPalette.current.muted), modifier = Modifier.padding(bottom = 12.dp))
             }
             val sp = split
             if (sp != null && sp.total > 0) {
                 StorageKinds(sp, state.rounded, state.animations)
             } else {
                 MetroBar(used.toFloat() / st.totalBytes, 14.dp, if (st.freeBytes * 10 < st.totalBytes) Color(0xFFE51400) else LocalPalette.current.accent)
-                Muted("${gbText(used)} used of ${gbText(st.totalBytes)}")
-                ActionRow("See what uses the space", "Allow usage access to split this into apps, photos and videos, audio, other files and system. Nothing leaves your phone.") {
+                Muted(tr("{0} used of {1}", gbText(used), gbText(st.totalBytes)))
+                ActionRow(tr("See what uses the space"), tr("Allow usage access to split this into apps, photos and videos, audio, other files and system. Nothing leaves your phone.")) {
                     open(*com.winlauncher.app.core.StorageBreakdown.accessIntents(context).toTypedArray())
                 }
             }
-            GroupLabel("make room")
-            ActionRow("Free up space", "Android's clean-up: old downloads, photos already backed up, apps you don't use.") {
+            GroupLabel(tr("make room"))
+            ActionRow(tr("Free up space"), tr("Android's clean-up: old downloads, photos already backed up, apps you don't use.")) {
                 open(Intent(StorageManager.ACTION_MANAGE_STORAGE), Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
             }
-            ActionRow("What uses the space", "Apps, photos, videos, audio and files, in Android's storage settings.") {
+            ActionRow(tr("What uses the space"), tr("Apps, photos, videos, audio and files, in Android's storage settings.")) {
                 open(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
             }
-            ActionRow("Apps by size", "Clear an app's cache or uninstall the big ones.") {
+            ActionRow(tr("Apps by size"), tr("Clear an app's cache or uninstall the big ones.")) {
                 open(Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS), Intent(Settings.ACTION_APPLICATION_SETTINGS))
             }
             if (Build.VERSION.SDK_INT >= 29) {
-                ActionRow("Files", "Open your files app.") {
+                ActionRow(tr("Files"), tr("Open your files app.")) {
                     open(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_FILES))
                 }
             }
         } else {
-            if (mem == null) { Hint("This phone does not report its memory."); return@MetroPage }
+            if (mem == null) { Hint(tr("This phone does not report its memory.")); return@MetroPage }
             val (used, total) = mem
             Row(verticalAlignment = Alignment.Bottom) {
                 Big(gbText(total - used), 72)
                 Spacer(Modifier.width(8.dp))
-                BasicText("free", style = textStyle(22, FontWeight.Light, LocalPalette.current.muted), modifier = Modifier.padding(bottom = 12.dp))
+                BasicText(tr("free"), style = textStyle(22, FontWeight.Light, LocalPalette.current.muted), modifier = Modifier.padding(bottom = 12.dp))
             }
             MetroBar(used.toFloat() / total.coerceAtLeast(1L), 14.dp)
-            Muted("${gbText(used)} in use of ${gbText(total)}")
-            StatSquares(listOf("In use" to gbText(used), "Free" to gbText(total - used)), state.rounded)
-            Hint("Android frees memory by itself when an app needs it, so a full bar is normal. Closing apps does not make the phone faster.")
+            Muted(tr("{0} in use of {1}", gbText(used), gbText(total)))
+            StatSquares(listOf(tr("In use") to gbText(used), tr("Free") to gbText(total - used)), state.rounded)
+            Hint(tr("Android frees memory by itself when an app needs it, so a full bar is normal. Closing apps does not make the phone faster."))
         }
     }
 }
@@ -418,11 +419,11 @@ fun StorageApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, o
 private fun StorageKinds(sp: com.winlauncher.app.core.StorageSplit, rounded: Boolean, animate: Boolean) {
     val p = LocalPalette.current
     val kinds = listOf(
-        Triple("Apps", sp.apps, p.accent),
-        Triple("Photos and videos", sp.media, Color(0xFFF0A30A)),
-        Triple("Music and audio", sp.audio, Color(0xFFAA00FF)),
-        Triple("Other files", sp.other, Color(0xFF00ABA9)),
-        Triple("System", sp.system, p.fg.copy(alpha = 0.45f))
+        Triple(tr("Apps"), sp.apps, p.accent),
+        Triple(tr("Photos and videos"), sp.media, Color(0xFFF0A30A)),
+        Triple(tr("Music and audio"), sp.audio, Color(0xFFAA00FF)),
+        Triple(tr("Other files"), sp.other, Color(0xFF00ABA9)),
+        Triple(tr("System"), sp.system, p.fg.copy(alpha = 0.45f))
     )
     val grow = remember { androidx.compose.animation.core.Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { if (animate) grow.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) }
@@ -447,7 +448,7 @@ private fun StorageKinds(sp: com.winlauncher.app.core.StorageSplit, rounded: Boo
         if (free > 0.002f) Box(Modifier.weight(free).fillMaxSize().background(p.fg.copy(alpha = 0.12f)))
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        (kinds + Triple("Free", sp.free, p.fg.copy(alpha = 0.12f))).forEach { (name, bytes, color) ->
+        (kinds + Triple(tr("Free"), sp.free, p.fg.copy(alpha = 0.12f))).forEach { (name, bytes, color) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(14.dp).background(color, shapeOf(rounded, 3)))
                 Spacer(Modifier.width(12.dp))
@@ -478,27 +479,27 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
     val musicBackdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(np?.art, state.animations, pos, drift = np?.playing == true) }
 
     MetroPage(
-        app = "music",
-        pivots = listOf("now playing", "queue"),
+        app = tr("music"),
+        pivots = listOf(tr("now playing"), tr("queue")),
         onBack = onClose,
         turnstile = state.animations,
         fillPage = { it == 0 && state.notificationAccess && np != null },
         // The song's picture fills the page behind the player, zooming slowly while it plays
         backdrop = musicBackdrop.takeIf { state.photosBackdrop && state.notificationAccess && np?.art != null },
         actions = listOf(
-            BarAction(Glyphs.open, "player") {
+            BarAction(Glyphs.open, tr("player")) {
                 if (!live.openPlayer()) actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
             }
         )
     ) { page ->
         if (!state.notificationAccess) {
-            Hint("Win Launcher needs notification access to see and control the music playing. Nothing leaves your phone.")
-            MetroButton("allow", state.rounded) { actions.openNotificationAccess() }
+            Hint(tr("Win Launcher needs notification access to see and control the music playing. Nothing leaves your phone."))
+            MetroButton(tr("allow"), state.rounded) { actions.openNotificationAccess() }
             return@MetroPage
         }
         if (np == null) {
-            Hint("Nothing playing. Start a song in any music app (YouTube Music, Spotify...) and it shows here.")
-            MetroButton("open a music app", state.rounded) {
+            Hint(tr("Nothing playing. Start a song in any music app (YouTube Music, Spotify...) and it shows here."))
+            MetroButton(tr("open a music app"), state.rounded) {
                 actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
             }
             return@MetroPage
@@ -511,7 +512,7 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
             val next = queue.indexOfFirst { it.id == active }.let { if (it >= 0) queue.getOrNull(it + 1) else null }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
                 BasicText(np.title, style = textStyle(if (state.playerArt) 22 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (np.artist.isNotBlank()) BasicText("by ${np.artist}", style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (np.artist.isNotBlank()) BasicText(tr("by {0}", np.artist), style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // The art (80% of the width at most), then the seek bar and "up next" right under it. The
@@ -540,19 +541,19 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                         }
                         if (next != null) {
                             Spacer(Modifier.height(6.dp))
-                            Muted("Up next:", 14)
+                            Muted(tr("Up next:"), 14)
                             BasicText(
-                                next.title.ifBlank { "untitled" } + if (next.subtitle.isNotBlank()) " - ${next.subtitle}" else "",
+                                next.title.ifBlank { tr("untitled") } + if (next.subtitle.isNotBlank()) " - ${next.subtitle}" else "",
                                 style = textStyle(15, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                RoundButton(Glyphs.prev, "Previous", 60) { live.skip(next = false) }
+                                RoundButton(Glyphs.prev, tr("Previous"), 60) { live.skip(next = false) }
                                 Spacer(Modifier.width(24.dp))
-                                RoundButton(if (np.playing) Glyphs.pause else Glyphs.play, if (np.playing) "Pause" else "Play", 76) { live.playPause() }
+                                RoundButton(if (np.playing) Glyphs.pause else Glyphs.play, if (np.playing) tr("Pause") else tr("Play"), 76) { live.playPause() }
                                 Spacer(Modifier.width(24.dp))
-                                RoundButton(Glyphs.next, "Next", 60) { live.skip(next = true) }
+                                RoundButton(Glyphs.next, tr("Next"), 60) { live.skip(next = true) }
                             }
                         }
                     }
@@ -560,11 +561,11 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                 Spacer(Modifier.height(8.dp))
             }
         } else {
-            if (queue.isEmpty()) Hint("This player does not share its queue.")
+            if (queue.isEmpty()) Hint(tr("This player does not share its queue."))
             queue.forEach { q ->
                 val on = q.id == active
                 Column(Modifier.fillMaxWidth().plainClick(q.title) { live.skipToQueueItem(q.id) }) {
-                    BasicText(q.title.ifBlank { "untitled" }, style = textStyle(20, if (on) FontWeight.Normal else FontWeight.Light, if (on) p.accentText else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(q.title.ifBlank { tr("untitled") }, style = textStyle(20, if (on) FontWeight.Normal else FontWeight.Light, if (on) p.accentText else p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (q.subtitle.isNotBlank()) BasicText(q.subtitle, style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -667,11 +668,11 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
     fun open(vararg intents: Intent) { if (intents.any { actions.startIntent(it) }) onClose() }
     fun panel(action: String, fallback: String) =
         if (Build.VERSION.SDK_INT >= 29) open(Intent(action), Intent(fallback)) else open(Intent(fallback))
-    fun onOff(on: Boolean?) = when (on) { true -> "on"; false -> "off"; null -> "" }
+    fun onOff(on: Boolean?) = when (on) { true -> tr("on"); false -> tr("off"); null -> "" }
     // A tap switches what can be switched here, else opens Android's small panel; a long press opens the full settings page
     fun page(vararg names: String): () -> Unit = { open(*names.map { Intent(it) }.toTypedArray()) }
     val squares: List<QuickSquareInfo> = listOf(
-        QuickSquareInfo("torch", Glyphs.torch, if (!quick.hasTorch) "none" else onOff(quick.torchOn), quick.torchOn, null) {
+        QuickSquareInfo("torch", Glyphs.torch, if (!quick.hasTorch) tr("none") else onOff(quick.torchOn), quick.torchOn, null) {
             torchFailed = !quick.toggleTorch()
         },
         QuickSquareInfo("wifi", Glyphs.wifi, onOff(wifi), wifi == true, page(Settings.ACTION_WIFI_SETTINGS)) {
@@ -698,7 +699,7 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
         QuickSquareInfo("saver", Glyphs.battery, onOff(saver), saver, page(Settings.ACTION_BATTERY_SAVER_SETTINGS, Intent.ACTION_POWER_USAGE_SUMMARY)) {
             open(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
         },
-        QuickSquareInfo("brightness", Glyphs.sun, if (autoBright) "auto" else bright?.let { "${(it * 100).roundToInt()}%" } ?: "", false, page(Settings.ACTION_DISPLAY_SETTINGS)) {
+        QuickSquareInfo("brightness", Glyphs.sun, if (autoBright) tr("auto") else bright?.let { "${(it * 100).roundToInt()}%" } ?: "", false, page(Settings.ACTION_DISPLAY_SETTINGS)) {
             if (!quick.setAutoBrightness(!autoBright)) open(Intent(Settings.ACTION_DISPLAY_SETTINGS))
         },
         QuickSquareInfo("volume", Glyphs.volume, "", false, page(Settings.ACTION_SOUND_SETTINGS)) {
@@ -797,25 +798,25 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.notificationAccess && items.any { it.clearable }) BasicText(
-                    "Clear all",
+                    tr("Clear all"),
                     style = textStyle(13, color = p.fg),
-                    modifier = Modifier.plainClick("Clear all notifications") { NotificationHub.dismissAll() }.padding(vertical = 12.dp)
+                    modifier = Modifier.plainClick(tr("Clear all notifications")) { NotificationHub.dismissAll() }.padding(vertical = 12.dp)
                 )
                 Spacer(Modifier.weight(1f))
                 BasicText(
-                    if (allQuick) "Collapse" else "Expand",
+                    if (allQuick) tr("Collapse") else tr("Expand"),
                     style = textStyle(13, color = p.fg),
-                    modifier = Modifier.plainClick(if (allQuick) "Fewer quick settings" else "All quick settings") { allQuick = !allQuick }.padding(vertical = 12.dp)
+                    modifier = Modifier.plainClick(if (allQuick) tr("Fewer quick settings") else tr("All quick settings")) { allQuick = !allQuick }.padding(vertical = 12.dp)
                 )
             }
-            if (torchFailed) Box(Modifier.padding(horizontal = 16.dp)) { Hint("The flashlight could not be switched. Another app may be using the camera.") }
+            if (torchFailed) Box(Modifier.padding(horizontal = 16.dp)) { Hint(tr("The flashlight could not be switched. Another app may be using the camera.")) }
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 when {
                     !state.notificationAccess -> {
-                        Hint("Win Launcher needs notification access to show your notifications here. Nothing leaves your phone.")
-                        MetroButton("allow", state.rounded) { actions.openNotificationAccess() }
+                        Hint(tr("Win Launcher needs notification access to show your notifications here. Nothing leaves your phone."))
+                        MetroButton(tr("allow"), state.rounded) { actions.openNotificationAccess() }
                     }
-                    items.isEmpty() -> BasicText("No new notifications", style = textStyle(16, color = p.muted))
+                    items.isEmpty() -> BasicText(tr("No new notifications"), style = textStyle(16, color = p.muted))
                     else -> items.groupBy { it.packageName }.toList().forEachIndexed { g, (pkg, list) ->
                         // The app's icon and name in bold, then its notifications, as on Windows Phone
                         Column(
@@ -842,7 +843,7 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
         }
         // The accent bar with its handle, as on Windows Phone: tap or drag it up to put the action center away
         // A slim strip; the gesture area under it stays the page colour but still takes the drag and the tap
-        Column(Modifier.fillMaxWidth().then(handleDrag).plainClick("Close the action center") { close() }) {
+        Column(Modifier.fillMaxWidth().then(handleDrag).plainClick(tr("Close the action center")) { close() }) {
             Box(Modifier.fillMaxWidth().height(16.dp).background(p.accent), contentAlignment = Alignment.Center) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(Modifier.size(width = 16.dp, height = 1.5.dp).background(Color.White))
@@ -859,7 +860,7 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
 private fun SongRow(song: com.winlauncher.app.core.NowPlaying, live: LiveInfo, rounded: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     val p = LocalPalette.current
     Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).plainClick("Open ${song.title}", onOpen), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).plainClick(tr("Open {0}", song.title), onOpen), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).background(p.accent, shapeOf(rounded)), contentAlignment = Alignment.Center) {
                 song.art?.let { SquareIcon(it, true, 52.dp, rounded) } ?: Glyph(Glyphs.music, Color.White, 26.dp)
             }
@@ -871,9 +872,9 @@ private fun SongRow(song: com.winlauncher.app.core.NowPlaying, live: LiveInfo, r
         }
         Spacer(Modifier.width(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Glyphs.prevSolid, "Previous song", 40) { live.skip(next = false) }
-            RoundButton(if (song.playing) Glyphs.pauseSolid else Glyphs.playSolid, if (song.playing) "Pause" else "Play", 48) { live.playPause() }
-            RoundButton(Glyphs.nextSolid, "Next song", 40) { live.skip(next = true) }
+            RoundButton(Glyphs.prevSolid, tr("Previous song"), 40) { live.skip(next = false) }
+            RoundButton(if (song.playing) Glyphs.pauseSolid else Glyphs.playSolid, if (song.playing) tr("Pause") else tr("Play"), 48) { live.playPause() }
+            RoundButton(Glyphs.nextSolid, tr("Next song"), 40) { live.skip(next = true) }
         }
     }
 }
@@ -932,7 +933,7 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
             if (n.canReply) NotifReply(n)
         }
         if (n.clearable) {
-            Box(Modifier.size(40.dp).plainClick("Dismiss") { NotificationHub.dismiss(n.key) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).plainClick(tr("Dismiss")) { NotificationHub.dismiss(n.key) }, contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.close, p.muted, 14.dp)
             }
         }
@@ -947,9 +948,9 @@ private fun NotifCode(n: NotifItem) {
     val code = remember(n.key, n.text) { com.winlauncher.app.core.SmsRepository.codeIn(n.title + " " + n.text) } ?: return
     var copied by remember(n.key) { mutableStateOf(false) }
     BasicText(
-        if (copied) "copied $code" else "copy code $code",
+        if (copied) tr("copied {0}", code) else tr("copy code {0}", code),
         style = textStyle(14, FontWeight.SemiBold, p.accentText),
-        modifier = Modifier.plainClick("Copy code $code") {
+        modifier = Modifier.plainClick(tr("Copy code {0}", code)) {
             runCatching {
                 context.getSystemService(android.content.ClipboardManager::class.java)
                     ?.setPrimaryClip(android.content.ClipData.newPlainText("code", code))
@@ -971,8 +972,8 @@ private fun NotifReply(n: NotifItem) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (!open) {
         BasicText(
-            "reply", style = textStyle(14, FontWeight.SemiBold, p.accentText),
-            modifier = Modifier.plainClick("Reply to ${n.title}") { open = true }.padding(top = 6.dp, bottom = 2.dp, end = 12.dp)
+            tr("reply"), style = textStyle(14, FontWeight.SemiBold, p.accentText),
+            modifier = Modifier.plainClick(tr("Reply to {0}", n.title)) { open = true }.padding(top = 6.dp, bottom = 2.dp, end = 12.dp)
         )
         return
     }
@@ -990,21 +991,21 @@ private fun NotifReply(n: NotifItem) {
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),
             maxLines = 4,
-            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Reply to ${n.title}" },
+            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = tr("Reply to {0}", n.title) },
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth().inputBox(false, p.dark).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    if (text.isEmpty()) BasicText("type a reply", style = textStyle(15, color = Color(0xFF767676)))
+                    if (text.isEmpty()) BasicText(tr("type a reply"), style = textStyle(15, color = Color(0xFF767676)))
                     inner()
                 }
             }
         )
         Spacer(Modifier.width(8.dp))
         Box(
-            Modifier.size(38.dp).border(2.dp, p.fg, CircleShape).plainClick("Send") { send() },
+            Modifier.size(38.dp).border(2.dp, p.fg, CircleShape).plainClick(tr("Send")) { send() },
             contentAlignment = Alignment.Center
         ) { Glyph(Glyphs.send, p.fg, 16.dp) }
     }
-    if (failed) BasicText("Couldn't send. Open the app to answer.", style = textStyle(12, color = p.muted), modifier = Modifier.padding(top = 4.dp))
+    if (failed) BasicText(tr("Couldn't send. Open the app to answer."), style = textStyle(12, color = p.muted), modifier = Modifier.padding(top = 4.dp))
 }
 
 // ---------------------------------------------------------------- quick settings
@@ -1012,7 +1013,7 @@ private fun NotifReply(n: NotifItem) {
 private class QuickSquareInfo(
     val id: String, val icon: ImageVector, val status: String, val on: Boolean, val onLong: (() -> Unit)?, val onClick: () -> Unit
 ) {
-    val label: String get() = QuickControls.NAMES[id] ?: id
+    val label: String get() = QuickControls.NAMES[id]?.let { tr(it) } ?: id
 }
 
 @Composable
@@ -1061,14 +1062,14 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
     if (!allowed) {
         // Not allowed yet: the empty bar with its hint on a line of its own under it, the whole row a tap target
         Row(
-            Modifier.fillMaxWidth().plainClick("Allow brightness control", onAllow).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().plainClick(tr("Allow brightness control"), onAllow).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Glyph(Glyphs.sun, p.fg, 18.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.fillMaxWidth().height(4.dp).background(track))
-                BasicText("tap to allow brightness control", style = textStyle(12, color = p.muted), maxLines = 1)
+                BasicText(tr("tap to allow brightness control"), style = textStyle(12, color = p.muted), maxLines = 1)
             }
         }
         return
@@ -1083,7 +1084,7 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
                 .onSizeChanged { width = it.width.coerceAtLeast(1) }
                 .then(
                     Modifier
-                        .semantics { contentDescription = "Brightness ${(shown * 100).roundToInt()}%" }
+                        .semantics { contentDescription = tr("Brightness {0}%", (shown * 100).roundToInt()) }
                         .pointerInput(Unit) { detectTapGestures { o -> onMove(at(o.x)) } }
                         .pointerInput(Unit) {
                             detectHorizontalDragGestures(
@@ -1106,9 +1107,9 @@ private fun BrightnessSlider(position: Float, auto: Boolean, allowed: Boolean, o
         }
         Spacer(Modifier.width(12.dp))
         BasicText(
-            "auto",
+            tr("auto"),
             style = textStyle(13, FontWeight.SemiBold, if (auto) p.accentText else p.muted),
-            modifier = Modifier.plainClick(if (auto) "Automatic brightness on" else "Automatic brightness off", onAuto).padding(vertical = 6.dp)
+            modifier = Modifier.plainClick(if (auto) tr("Automatic brightness on") else tr("Automatic brightness off"), onAuto).padding(vertical = 6.dp)
         )
     }
 }
@@ -1123,13 +1124,13 @@ fun NotesApp(state: LauncherState, onClose: () -> Unit) {
     val now = remember(state.notes.size, editorOpen) { System.currentTimeMillis() }
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = "notes",
-            pivots = listOf("notes"),
+            app = tr("notes"),
+            pivots = listOf(tr("notes")),
             onBack = onClose,
             turnstile = state.animations,
-            actions = listOf(BarAction(Glyphs.plus, "new") { editing = null; editorOpen = true })
+            actions = listOf(BarAction(Glyphs.plus, tr("new")) { editing = null; editorOpen = true })
         ) {
-            if (state.notes.isEmpty()) Hint("No notes yet. Tap new to write one. The newest note shows on the notes tile.")
+            if (state.notes.isEmpty()) Hint(tr("No notes yet. Tap new to write one. The newest note shows on the notes tile."))
             state.notes.toList().forEach { n ->
                 val first = n.text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
                 val rest = n.text.trim().removePrefix(first).trim()
@@ -1167,13 +1168,13 @@ private fun NoteEditor(state: LauncherState, note: QuickNote?, onClose: () -> Un
     }
     Box(Modifier.fillMaxSize().imePadding()) {
         MetroPage(
-            app = "notes",
-            pivots = listOf(if (note == null) "new note" else "note"),
+            app = tr("notes"),
+            pivots = listOf(if (note == null) tr("new note") else tr("note")),
             onBack = ::saveAndClose,
             turnstile = state.animations,
             actions = listOf(
-                BarAction(Glyphs.trash, "delete") { handled[0] = true; note?.let { state.deleteNote(it.id) }; onClose() },
-                BarAction(Glyphs.back, "save") { saveAndClose() }
+                BarAction(Glyphs.trash, tr("delete")) { handled[0] = true; note?.let { state.deleteNote(it.id) }; onClose() },
+                BarAction(Glyphs.back, tr("save")) { saveAndClose() }
             )
         ) {
             BasicTextField(
@@ -1181,10 +1182,10 @@ private fun NoteEditor(state: LauncherState, note: QuickNote?, onClose: () -> Un
                 onValueChange = { text = it },
                 textStyle = textStyle(20, FontWeight.Light, p.fg),
                 cursorBrush = SolidColor(p.accent),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp).focusRequester(focus).semantics { contentDescription = "Note" },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp).focusRequester(focus).semantics { contentDescription = tr("Note") },
                 decorationBox = { inner ->
                     Box {
-                        if (text.isEmpty()) BasicText("Write something", style = textStyle(20, FontWeight.Light, p.muted))
+                        if (text.isEmpty()) BasicText(tr("Write something"), style = textStyle(20, FontWeight.Light, p.muted))
                         inner()
                     }
                 }

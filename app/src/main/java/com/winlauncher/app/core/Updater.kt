@@ -118,7 +118,7 @@ class Updater(private val context: Context) {
                         else -> UpdateState.Available(r)
                     }
                 },
-                onFailure = { e -> if (silent) before else UpdateState.Error(e.message ?: "No connection") }
+                onFailure = { e -> if (silent) before else UpdateState.Error(e.message ?: tr("No connection")) }
             )
             (_state.value as? UpdateState.Available)?.let { if (_autoWifi.value && unmetered()) download(it.release) }
         }
@@ -136,7 +136,7 @@ class Updater(private val context: Context) {
                 _state.value = UpdateState.Available(r)
                 throw e
             } catch (e: Exception) {
-                _state.value = UpdateState.Error("Download failed: ${e.message ?: "network error"}", r)
+                _state.value = UpdateState.Error(tr("Download failed: {0}", e.message ?: tr("network error")), r)
             }
         }
     }
@@ -158,14 +158,14 @@ class Updater(private val context: Context) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             }
-            _state.value = UpdateState.Downloaded(r, "Allow Win Launcher to install apps, then come back and tap Install.")
+            _state.value = UpdateState.Downloaded(r, tr("Allow Win Launcher to install apps, then come back and tap Install."))
             return
         }
         promptShown = false
         _state.value = UpdateState.Installing(r)
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { commit(file) } }
-                .onFailure { _state.value = UpdateState.Error("Couldn't start the installer: ${it.message}", r) }
+                .onFailure { _state.value = UpdateState.Error(tr("Couldn't start the installer: {0}", it.message), r) }
         }
     }
 
@@ -178,7 +178,7 @@ class Updater(private val context: Context) {
             val now = _state.value
             if (now is UpdateState.Installing && promptShown) {
                 promptShown = false
-                _state.value = UpdateState.Downloaded(s.release, "Install not finished? Tap Install to try again.")
+                _state.value = UpdateState.Downloaded(s.release, tr("Install not finished? Tap Install to try again."))
             }
         }
     }
@@ -201,10 +201,10 @@ class Updater(private val context: Context) {
         conn.setRequestProperty("Accept", "application/vnd.github+json")
         conn.setRequestProperty("User-Agent", "WinLauncher-Android")
         try {
-            when (val code = runCatching { conn.responseCode }.getOrElse { error("No connection to GitHub. Try again when you are online.") }) {
+            when (val code = runCatching { conn.responseCode }.getOrElse { error(tr("No connection to GitHub. Try again when you are online.")) }) {
                 200 -> Unit
-                404 -> error("Can't find the releases on GitHub.")
-                else -> error("GitHub answered $code. Try again later.")
+                404 -> error(tr("Can't find the releases on GitHub."))
+                else -> error(tr("GitHub answered {0}. Try again later.", code))
             }
             val arr = org.json.JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
             (0 until arr.length()).map { arr.getJSONObject(it) }
@@ -244,13 +244,13 @@ class Updater(private val context: Context) {
                             withContext(Dispatchers.Main) { _state.value = UpdateState.Downloading(r, d, total) }
                         }
                     }
-                    if (total > 0 && done != total) error("incomplete download")
+                    if (total > 0 && done != total) error(tr("incomplete download"))
                 }
             }
         } finally {
             conn.disconnect()
         }
-        if (!part.renameTo(apk(r))) error("couldn't save the update")
+        if (!part.renameTo(apk(r))) error(tr("couldn't save the update"))
     }
 
     /** The public download link; GitHub redirects it to its storage host. */
@@ -307,9 +307,9 @@ class Updater(private val context: Context) {
             try {
                 when (val code = conn.responseCode) {
                     200 -> Unit
-                    404 -> error("Can't find the releases on GitHub.")
-                    403 -> error("GitHub said no (too many checks). Try again later.")
-                    else -> error("GitHub answered $code")
+                    404 -> error(tr("Can't find the releases on GitHub."))
+                    403 -> error(tr("GitHub said no (too many checks). Try again later."))
+                    else -> error(tr("GitHub answered {0}", code))
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 val assets = json.optJSONArray("assets") ?: return null
@@ -361,16 +361,16 @@ class UpdateReceiver : BroadcastReceiver() {
                 if (Updater.foreground) {
                     runCatching { context.startActivity(confirm) }
                         .onSuccess { u?.promptShown = true }
-                        .onFailure { u?.feedback("Couldn't open Android's installer. Tap Install to try again.", cancelled = true) }
+                        .onFailure { u?.feedback(tr("Couldn't open Android's installer. Tap Install to try again."), cancelled = true) }
                 } else {
-                    u?.feedback("Open Win Settings > updates and tap Install to finish.", cancelled = true)
+                    u?.feedback(tr("Open Win Settings > updates and tap Install to finish."), cancelled = true)
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> u?.feedback(null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> u?.feedback("Install cancelled. Tap Install to try again.", cancelled = true)
-            PackageInstaller.STATUS_FAILURE_CONFLICT -> u?.feedback("This update is signed with a different key than the installed app.")
-            PackageInstaller.STATUS_FAILURE_STORAGE -> u?.feedback("Not enough storage to install the update.")
-            else -> u?.feedback("Install failed ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "unknown error"}")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> u?.feedback(tr("Install cancelled. Tap Install to try again."), cancelled = true)
+            PackageInstaller.STATUS_FAILURE_CONFLICT -> u?.feedback(tr("This update is signed with a different key than the installed app."))
+            PackageInstaller.STATUS_FAILURE_STORAGE -> u?.feedback(tr("Not enough storage to install the update."))
+            else -> u?.feedback(tr("Install failed ({0}): {1}", status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: tr("unknown error")))
         }
     }
 }

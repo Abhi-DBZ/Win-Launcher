@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Blocos dinâmicos do Win Launcher</string>
+    <string name="lock_service_label">Bloqueio de tela do Win Launcher</string>
+    <string name="lock_service_description">Bloqueia o telefone quando você toca duas vezes em uma área vazia da Tela Inicial. Só aciona o bloqueio de tela do Android: não lê nada na sua tela nem vê o que você digita.</string>
+</resources>

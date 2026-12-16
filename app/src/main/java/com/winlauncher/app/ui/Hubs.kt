@@ -87,6 +87,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlinx.coroutines.launch
+import com.winlauncher.app.core.tr
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
@@ -116,10 +117,10 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = "games",
-            pivots = listOf("played", "collection", "new"),
+            app = tr("games"),
+            pivots = listOf(tr("played"), tr("collection"), tr("new")),
             onBack = onClose,
-            actions = listOf(BarAction(Glyphs.plus, "add a game") { menuFor = null; adding = true }),
+            actions = listOf(BarAction(Glyphs.plus, tr("add a game")) { menuFor = null; adding = true }),
             turnstile = state.animations,
             startPivot = if (played.isEmpty()) 1 else 0,
             backdrop = backdrop.takeIf { state.photosBackdrop && backIcon != null }
@@ -128,9 +129,9 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
             if (list.isEmpty()) {
                 Hint(
                     when (page) {
-                        0 -> "The games you open from Win Launcher show here, the last one played first."
-                        1 -> "No games found on this phone. Tap + to add an app as a game."
-                        else -> "Games installed in the last two weeks show here."
+                        0 -> tr("The games you open from Win Launcher show here, the last one played first.")
+                        1 -> tr("No games found on this phone. Tap + to add an app as a game.")
+                        else -> tr("Games installed in the last two weeks show here.")
                     }
                 )
             }
@@ -139,12 +140,13 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
             val rest = if (first != null) list.drop(1) else list
             fun nameOf(app: AppItem) = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label
             fun subOf(app: AppItem) = when (page) {
-                2 -> agoText("installed", app.installedAt, now)
-                else -> opened[app.key]?.let { agoText("played", it, now) }
+                2 -> agoText(tr("installed"), app.installedAt, now)
+                else -> opened[app.key]?.let { agoText(tr("played"), it, now) }
             }
             val menu: @Composable (AppItem) -> Unit = { app ->
                 GameMenu(
-                    name = nameOf(app),
+                    animate = state.animations,
+                    rounded = state.rounded,
                     pinned = state.isOnStart(app.key),
                     canUninstall = app.isMainUser,
                     onPin = { if (state.isOnStart(app.key)) state.unpinTile(app.key) else state.pin(app.key); menuFor = null },
@@ -157,21 +159,23 @@ fun GamesScreen(state: LauncherState, repo: AppRepository, apps: List<AppItem>, 
             fun hold(app: AppItem) { menuFor = if (menuFor == app.key) null else app.key }
             Column {
                 first?.let { app ->
-                    ContinueBanner(app, nameOf(app), subOf(app), state, repo, onTap = { tap(app) }, onHold = { hold(app) })
-                    AnimatedVisibility(menuFor == app.key, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { menu(app) }
+                    Box(Modifier.heldBack(menuFor != null && menuFor != app.key, state.animations)) {
+                        ContinueBanner(app, nameOf(app), subOf(app), state, repo, onTap = { tap(app) }, onHold = { hold(app) })
+                    }
+                    AnimatedVisibility(menuFor == app.key, enter = menuEnter(state.animations), exit = menuExit(state.animations)) { menu(app) }
                     if (rest.isNotEmpty()) {
                         Spacer(Modifier.height(18.dp))
-                        BasicText("more games", style = textStyle(15, FontWeight.SemiBold, p.muted))
+                        BasicText(tr("more games"), style = textStyle(15, FontWeight.SemiBold, p.muted), modifier = Modifier.heldBack(menuFor != null, state.animations))
                         Spacer(Modifier.height(8.dp))
                     }
                 }
                 rest.forEach { app ->
                     key(app.key) {
-                        GameListRow(app, nameOf(app), subOf(app), state, repo, onTap = { tap(app) }, onHold = { hold(app) })
-                        // The held game's menu unfolds under it, as in the app list
-                        AnimatedVisibility(menuFor == app.key, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            Box(Modifier.padding(start = 70.dp)) { menu(app) }
+                        Box(Modifier.heldBack(menuFor != null && menuFor != app.key, state.animations)) {
+                            GameListRow(app, nameOf(app), subOf(app), state, repo, onTap = { tap(app) }, onHold = { hold(app) })
                         }
+                        // The held game's menu unfolds under it, as in the app list
+                        AnimatedVisibility(menuFor == app.key, enter = menuEnter(state.animations), exit = menuExit(state.animations)) { menu(app) }
                     }
                 }
             }
@@ -189,9 +193,9 @@ private fun agoText(verb: String, time: Long, now: Long): String {
     val zone = ZoneId.systemDefault()
     val days = ChronoUnit.DAYS.between(Instant.ofEpochMilli(time).atZone(zone).toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
     return when {
-        days <= 0L -> "$verb today"
-        days == 1L -> "$verb yesterday"
-        else -> "$verb $days days ago"
+        days <= 0L -> tr("{0} today", verb)
+        days == 1L -> tr("{0} yesterday", verb)
+        else -> tr("{0} {1} days ago", verb, days)
     }
 }
 
@@ -219,10 +223,10 @@ private fun ContinueBanner(
             .clip(shapeOf(state.rounded))
             .background(colour)
             .semantics {
-                contentDescription = "Continue playing $name"
+                contentDescription = tr("Continue playing {0}", name)
                 role = Role.Button
                 onClick { onTap(); true }
-                onLongClick(label = "Options") { onHold(); true }
+                onLongClick(label = tr("Options")) { onHold(); true }
             }
             .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
     ) {
@@ -240,7 +244,7 @@ private fun ContinueBanner(
             icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(68.dp)) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                BasicText("CONTINUE PLAYING", style = textStyle(12, FontWeight.SemiBold, Color.White.copy(alpha = 0.8f)))
+                BasicText(tr("CONTINUE PLAYING"), style = textStyle(12, FontWeight.SemiBold, Color.White.copy(alpha = 0.8f)))
                 BasicText(name, style = textStyle(26, FontWeight.Light, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (sub != null) BasicText(sub, style = textStyle(13, color = Color.White.copy(alpha = 0.8f)), maxLines = 1)
             }
@@ -267,7 +271,7 @@ private fun GameListRow(
                 contentDescription = name
                 role = Role.Button
                 onClick { onTap(); true }
-                onLongClick(label = "Options") { onHold(); true }
+                onLongClick(label = tr("Options")) { onHold(); true }
             }
             .pointerInput(app.key) { detectTapGestures(onTap = { onTap() }, onLongPress = { onHold() }) }
             .padding(vertical = 7.dp),
@@ -282,10 +286,11 @@ private fun GameListRow(
     }
 }
 
-/** The dark menu that unfolds under a held game (its banner, or its line in the list). */
+/** The grey menu that unfolds under a held game (its banner, or its line in the list). */
 @Composable
 private fun GameMenu(
-    name: String,
+    animate: Boolean,
+    rounded: Boolean,
     pinned: Boolean,
     canUninstall: Boolean,
     onPin: () -> Unit,
@@ -293,13 +298,11 @@ private fun GameMenu(
     onInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 10.dp)) {
-        BasicText(name, style = textStyle(14, FontWeight.SemiBold, p.accentText), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        HubMenuItem(if (pinned) "unpin from Start" else "pin to Start", onPin)
-        HubMenuItem("remove from games", onRemove)
-        HubMenuItem("app info", onInfo)
-        if (canUninstall) HubMenuItem("uninstall", onUninstall)
+    HoldBox(rounded) {
+        OptionLine(if (pinned) tr("unpin from Start") else tr("pin to Start"), 0, animate, onPin)
+        OptionLine(tr("remove from games"), 1, animate, onRemove)
+        OptionLine(tr("app info"), 2, animate, onInfo)
+        if (canUninstall) OptionLine(tr("uninstall"), 3, animate, onUninstall)
     }
 }
 
@@ -323,18 +326,12 @@ private fun AppSquare(app: AppItem, size: Dp, state: LauncherState, repo: AppRep
     }
 }
 
-@Composable
-private fun HubMenuItem(text: String, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    BasicText(text, style = textStyle(17, color = p.fg), modifier = Modifier.fillMaxWidth().plainClick(text, onClick).padding(vertical = 10.dp))
-}
-
 /** A back arrow and a big light title, for full-screen pages that are not pivots. */
 @Composable
 private fun HubHeader(title: String, onBack: () -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).plainClick("Back", onBack), contentAlignment = Alignment.Center) { Glyph(Glyphs.back, p.fg, 22.dp) }
+        Box(Modifier.size(44.dp).plainClick(tr("Back"), onBack), contentAlignment = Alignment.Center) { Glyph(Glyphs.back, p.fg, 22.dp) }
         BasicText(title, style = textStyle(32, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -349,13 +346,13 @@ private fun AddGamePicker(state: LauncherState, repo: AppRepository, apps: List<
     }
     Column(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        HubHeader("add a game", onClose)
-        Box(Modifier.padding(horizontal = 20.dp)) { Hint("Tap an app to put it in games.") }
+        HubHeader(tr("add a game"), onClose)
+        Box(Modifier.padding(horizontal = 20.dp)) { Hint(tr("Tap an app to put it in games.")) }
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             items(others, key = { it.key }) { app ->
                 Row(
-                    Modifier.fillMaxWidth().plainClick("Add ${app.label} to games") { onPick(app) }.padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth().plainClick(tr("Add {0} to games", app.label)) { onPick(app) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppSquare(app, 48.dp, state, repo)
@@ -399,12 +396,12 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
 
     Box(Modifier.fillMaxSize()) {
         MetroPage(
-            app = "people",
-            pivots = listOf("all", "favorites", "groups", "recent", "tile"),
+            app = tr("people"),
+            pivots = listOf(tr("all"), tr("favorites"), tr("groups"), tr("recent"), tr("tile")),
             onBack = onClose,
             covered = state.personCard != null,
             actions = listOf(
-                BarAction(Glyphs.plus, "new contact") {
+                BarAction(Glyphs.plus, tr("new contact")) {
                     actions.startIntent(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
                 }
             ),
@@ -416,7 +413,7 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
                 when {
                     page == 4 -> TilePeople(state, repo, open, onAdd = actions::pickPerson, onHold = { tileMenu = it })
                     !allowed -> Column(Modifier.padding(horizontal = 20.dp)) {
-                        ActionRow("Allow contacts", "Your people, their photos, favourites and groups show here. Nothing leaves your phone.", askContacts)
+                        ActionRow(tr("Allow contacts"), tr("Your people, their photos, favourites and groups show here. Nothing leaves your phone."), askContacts)
                     }
                     page == 0 -> AllPeople(contacts, state, repo, open, allList, onLetters = { com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Apps); jumpOpen = true }, onIndex = { letterIndex = it })
                     page == 1 -> FavoritePeople(contacts, state, repo, open)
@@ -448,10 +445,10 @@ fun PeopleHub(state: LauncherState, repo: AppRepository, actions: LauncherAction
             BottomMenu(
                 person.name,
                 listOf(
-                    "remove from people tile" to { state.removePerson(person.lookup); tileMenu = null },
-                    "pin to Start as own tile" to { state.pin(contactKey(person.lookup, person.name), TileSize.Medium); tileMenu = null },
-                    "cancel" to { tileMenu = null }
+                    MenuEntry(Glyphs.close, tr("remove from people tile")) { state.removePerson(person.lookup); tileMenu = null },
+                    MenuEntry(Glyphs.pin, tr("pin to Start as own tile")) { state.pin(contactKey(person.lookup, person.name), TileSize.Medium); tileMenu = null }
                 ),
+                animate = state.animations,
                 onDismiss = { tileMenu = null }
             )
         }
@@ -513,7 +510,7 @@ private fun AllPeople(
             singleLine = true,
             textStyle = textStyle(16, color = p.fg),
             cursorBrush = SolidColor(p.accent),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { contentDescription = "Search people" },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { contentDescription = tr("Search people") },
             decorationBox = { inner ->
                 Row(
                     Modifier.fillMaxWidth().height(44.dp).border(2.dp, p.outline, shapeOf(state.rounded)).padding(horizontal = 12.dp),
@@ -522,7 +519,7 @@ private fun AllPeople(
                     Glyph(Glyphs.search, p.fg, 20.dp)
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) BasicText("Search people", style = textStyle(16, color = Color(0xFF8A8A8A)))
+                        if (query.isEmpty()) BasicText(tr("Search people"), style = textStyle(16, color = Color(0xFF8A8A8A)))
                         inner()
                     }
                 }
@@ -532,7 +529,7 @@ private fun AllPeople(
         when {
             contacts == null -> Unit
             groups.isEmpty() -> Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                BasicText(if (q.isEmpty()) "nobody here yet" else "nobody matches", style = textStyle(22, FontWeight.Light, p.muted))
+                BasicText(if (q.isEmpty()) tr("nobody here yet") else tr("nobody matches"), style = textStyle(22, FontWeight.Light, p.muted))
             }
             else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 20.dp, end = 12.dp, bottom = 12.dp)) {
                 groups.forEach { (letter, list) ->
@@ -541,7 +538,7 @@ private fun AllPeople(
                         Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
                             Box(
                                 Modifier.size(44.dp).border(2.dp, p.accent, shapeOf(state.rounded))
-                                    .plainClick("Jump to a letter") { if (q.isEmpty()) onLetters() }
+                                    .plainClick(tr("Jump to a letter")) { if (q.isEmpty()) onLetters() }
                                     .padding(start = 7.dp, bottom = 1.dp),
                                 contentAlignment = Alignment.BottomStart
                             ) { BasicText(letter.lowercase(), style = textStyle(24, FontWeight.Light, p.fg)) }
@@ -572,7 +569,7 @@ private fun FavoritePeople(contacts: List<HubContact>?, state: LauncherState, re
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (contacts != null && starred.isEmpty()) Hint("Star people in your contacts app and they show here.")
+        if (contacts != null && starred.isEmpty()) Hint(tr("Star people in your contacts app and they show here."))
         starred.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { c ->
@@ -602,13 +599,13 @@ private fun GroupList(groups: List<ContactGroup>?, state: LauncherState, repo: A
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (groups != null && groups.isEmpty()) Hint("No groups yet. Make groups (family, work...) in your contacts app and they show here.")
+        if (groups != null && groups.isEmpty()) Hint(tr("No groups yet. Make groups (family, work...) in your contacts app and they show here."))
         groups.orEmpty().forEach { g ->
             val open = openId == g.id
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().plainClick(g.title) { openId = if (open) null else g.id }) {
                     BasicText(g.title.lowercase(Locale.getDefault()), style = textStyle(26, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(if (g.members.size == 1) "1 person" else "${g.members.size} people", style = textStyle(14, color = p.accentText))
+                    BasicText(if (g.members.size == 1) tr("1 person") else tr("{0} people", g.members.size), style = textStyle(14, color = p.accentText))
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         g.members.take(6).forEach { m -> key(m.lookup) { PersonThumb(m.lookup, m.name, 40.dp, state, repo) } }
@@ -650,8 +647,8 @@ private fun RecentPeople(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (!allowed) ActionRow("Allow call history", "The people you talked to lately show here.") { actions.requestPermission(Manifest.permission.READ_CALL_LOG) }
-        else if (recent.isEmpty()) Hint("Nobody yet: the people you call show here.")
+        if (!allowed) ActionRow(tr("Allow call history"), tr("The people you talked to lately show here.")) { actions.requestPermission(Manifest.permission.READ_CALL_LOG) }
+        else if (recent.isEmpty()) Hint(tr("Nobody yet: the people you call show here."))
         recent.forEach { c ->
             val name = c.name ?: c.number
             Row(
@@ -689,19 +686,19 @@ private fun TilePeople(state: LauncherState, repo: AppRepository, onOpen: (Perso
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Hint("The people on your people tile. Tap someone for their card, hold to remove them.")
+        Hint(tr("The people on your people tile. Tap someone for their card, hold to remove them."))
         val cells: List<Person?> = state.people.toList() + listOf(null)
         cells.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { person ->
                     if (person == null) {
-                        Column(Modifier.weight(1f).plainClick("Add someone", onAdd)) {
+                        Column(Modifier.weight(1f).plainClick(tr("Add someone"), onAdd)) {
                             Box(
                                 Modifier.fillMaxWidth().aspectRatio(1f).background(p.fg.copy(alpha = 0.08f), shapeOf(state.rounded)),
                                 contentAlignment = Alignment.Center
                             ) { BasicText("+", style = textStyle(40, FontWeight.Light, p.fg)) }
                             Spacer(Modifier.height(4.dp))
-                            BasicText("add", style = textStyle(13, color = p.muted))
+                            BasicText(tr("add"), style = textStyle(13, color = p.muted))
                         }
                     } else {
                         Column(
@@ -729,13 +726,13 @@ private fun TilePeople(state: LauncherState, repo: AppRepository, onOpen: (Perso
 private fun tailOf(number: String) = number.filter(Char::isDigit).takeLast(9)
 
 private fun callKind(type: Int): String = when (type) {
-    CallLog.Calls.INCOMING_TYPE -> "incoming"
-    CallLog.Calls.OUTGOING_TYPE -> "outgoing"
-    CallLog.Calls.MISSED_TYPE -> "missed"
-    CallLog.Calls.REJECTED_TYPE -> "declined"
-    CallLog.Calls.BLOCKED_TYPE -> "blocked"
-    CallLog.Calls.VOICEMAIL_TYPE -> "voicemail"
-    else -> "call"
+    CallLog.Calls.INCOMING_TYPE -> tr("incoming")
+    CallLog.Calls.OUTGOING_TYPE -> tr("outgoing")
+    CallLog.Calls.MISSED_TYPE -> tr("missed")
+    CallLog.Calls.REJECTED_TYPE -> tr("declined")
+    CallLog.Calls.BLOCKED_TYPE -> tr("blocked")
+    CallLog.Calls.VOICEMAIL_TYPE -> tr("voicemail")
+    else -> tr("call")
 }
 
 /** "14:05" today, "yesterday 14:05", else "3 Dec 14:05" (with the year when it is not this year). */
@@ -747,7 +744,7 @@ private fun whenText(ctx: android.content.Context, time: Long): String {
     val day = at.toLocalDate()
     return when {
         day == today -> at.format(clock)
-        day == today.minusDays(1) -> "yesterday " + at.format(clock)
+        day == today.minusDays(1) -> tr("yesterday ") + at.format(clock)
         day.year == today.year -> at.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) + " " + at.format(clock)
         else -> at.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
     }
@@ -796,19 +793,19 @@ fun ContactCard(person: Person, state: LauncherState, repo: AppRepository, actio
 
     MetroPage(
         app = name,
-        pivots = listOf("profile", "history"),
+        pivots = listOf(tr("profile"), tr("history")),
         onBack = onClose,
         turnstile = state.animations,
         enterDelayMs = if (state.peopleOpen) 135 else 0,
         backdrop = backdrop.takeIf { state.photosBackdrop && photo != null },
         actions = listOf(
-            BarAction(Glyphs.pin, if (pinned != null) "unpin" else "pin to Start") {
+            BarAction(Glyphs.pin, if (pinned != null) tr("unpin") else tr("pin to Start")) {
                 if (pinned != null) state.unpinKey(pinned.key) else state.pin(contactKey(person.lookup, name), TileSize.Medium)
             },
-            BarAction(Glyphs.people, if (onTile) "off people tile" else "on people tile") {
+            BarAction(Glyphs.people, if (onTile) tr("off people tile") else tr("on people tile")) {
                 if (onTile) state.removePerson(person.lookup) else state.addPerson(Person(person.lookup, name))
             },
-            BarAction(Glyphs.pencil, "edit") {
+            BarAction(Glyphs.pencil, tr("edit")) {
                 val uri = details?.uri
                 if (uri == null || !actions.startIntent(Intent(Intent.ACTION_EDIT, Uri.parse(uri)))) actions.openPerson(person)
             }
@@ -845,15 +842,15 @@ private fun ColumnScope.Profile(
         PersonHero(person.lookup, name, state, repo)
         if (details?.starred == true) {
             BasicText(
-                "★ favourite", style = textStyle(13, FontWeight.SemiBold, Color.White),
+                tr("★ favourite"), style = textStyle(13, FontWeight.SemiBold, Color.White),
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
                     .background(Color.Black.copy(alpha = 0.45f), shapeOf(state.rounded)).padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
     }
     when {
-        !allowed -> ActionRow("Allow contacts", "Their numbers, email and birthday show here.") { actions.requestPermission(Manifest.permission.READ_CONTACTS) }
-        loaded && details == null -> Hint("This contact is no longer on the phone.")
+        !allowed -> ActionRow(tr("Allow contacts"), tr("Their numbers, email and birthday show here.")) { actions.requestPermission(Manifest.permission.READ_CONTACTS) }
+        loaded && details == null -> Hint(tr("This contact is no longer on the phone."))
     }
     details?.let { d ->
         // The four ways to reach them, as round buttons under the photo
@@ -862,30 +859,30 @@ private fun ColumnScope.Profile(
         if (number != null || email != null || whatsApp != null) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 number?.let { n ->
-                    CardAction(Glyphs.phone, "call") { actions.callNumber(n) }
-                    CardAction(Glyphs.message, "text") { text(n) }
+                    CardAction(Glyphs.phone, tr("call")) { actions.callNumber(n) }
+                    CardAction(Glyphs.message, tr("text")) { text(n) }
                 }
-                whatsApp?.let { wa -> CardAction(Glyphs.chat, "whatsapp") { actions.startIntent(wa) } }
-                email?.let { e -> CardAction(Glyphs.mail, "email") { mail(e) } }
+                whatsApp?.let { wa -> CardAction(Glyphs.chat, tr("whatsapp")) { actions.startIntent(wa) } }
+                email?.let { e -> CardAction(Glyphs.mail, tr("email")) { mail(e) } }
             }
         }
         // Every number and email: tap the line to call or write, the small round button to text
         d.numbers.forEach { (label, n) ->
-            DetailLine(label.lowercase(Locale.getDefault()), n, "Call $n", { actions.callNumber(n) }) {
-                Box(Modifier.size(40.dp).border(2.dp, p.fg, androidx.compose.foundation.shape.CircleShape).plainClick("Text $n") { text(n) }, contentAlignment = Alignment.Center) {
+            DetailLine(label.lowercase(Locale.getDefault()), n, tr("Call {0}", n), { actions.callNumber(n) }) {
+                Box(Modifier.size(40.dp).border(2.dp, p.fg, androidx.compose.foundation.shape.CircleShape).plainClick(tr("Text {0}", n)) { text(n) }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.message, p.fg, 18.dp)
                 }
             }
         }
-        d.emails.forEach { (label, e) -> DetailLine("email ${label.lowercase(Locale.getDefault())}", e, "Email $e", { mail(e) }) {} }
+        d.emails.forEach { (label, e) -> DetailLine(tr("email {0}", label.lowercase(Locale.getDefault())), e, tr("Email {0}", e), { mail(e) }) {} }
         d.birthday?.let { b ->
             Column {
-                BasicText("birthday", style = textStyle(22, FontWeight.Light, p.fg))
+                BasicText(tr("birthday"), style = textStyle(22, FontWeight.Light, p.fg))
                 BasicText(birthdayText(b), style = textStyle(14, color = p.accentText))
             }
         }
     }
-    MetroItem("open in contacts", "the phone's own contact page") { actions.openPerson(person) }
+    MetroItem(tr("open in contacts"), tr("the phone's own contact page")) { actions.openPerson(person) }
 }
 
 /** A contact's photo filling the box, or their initials big on the accent. */
@@ -929,12 +926,12 @@ private fun DetailLine(label: String, value: String, describe: String, onClick: 
 private fun ColumnScope.CallHistory(calls: List<CallEntry>, allowed: Boolean, name: String, ctx: android.content.Context, actions: LauncherActions) {
     val p = LocalPalette.current
     if (!allowed) {
-        ActionRow("Allow call history", "Your calls with ${name.substringBefore(' ')} show here.") { actions.requestPermission(Manifest.permission.READ_CALL_LOG) }
+        ActionRow(tr("Allow call history"), tr("Your calls with {0} show here.", name.substringBefore(' '))) { actions.requestPermission(Manifest.permission.READ_CALL_LOG) }
         return
     }
-    if (calls.isEmpty()) Hint("No calls with ${name.substringBefore(' ')} yet.")
+    if (calls.isEmpty()) Hint(tr("No calls with {0} yet.", name.substringBefore(' ')))
     calls.take(60).forEach { c ->
-        Column(Modifier.fillMaxWidth().plainClick("Call ${c.number}") { actions.callNumber(c.number) }) {
+        Column(Modifier.fillMaxWidth().plainClick(tr("Call {0}", c.number)) { actions.callNumber(c.number) }) {
             BasicText(
                 callKind(c.type),
                 style = textStyle(22, FontWeight.Light, if (c.type == CallLog.Calls.MISSED_TYPE) p.accentText else p.fg)

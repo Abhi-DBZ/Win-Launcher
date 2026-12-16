@@ -176,7 +176,7 @@ class SmsRepository(private val context: Context) {
      * or failed) because the launcher is not the default SMS app. Returns null when handed over, else why not.
      */
     fun send(address: String, text: String, subId: Int): String? {
-        if (!canSend()) return "Allow sending SMS first."
+        if (!canSend()) return tr("Allow sending SMS first.")
         return runCatching {
             val manager: SmsManager = if (Build.VERSION.SDK_INT >= 31) {
                 val base = context.getSystemService(SmsManager::class.java)
@@ -189,7 +189,7 @@ class SmsRepository(private val context: Context) {
             if (parts.size <= 1) manager.sendTextMessage(address, null, text, null, null)
             else manager.sendMultipartTextMessage(address, null, parts, null, null)
             null
-        }.getOrElse { it.message ?: "The message could not be sent." }
+        }.getOrElse { it.message ?: tr("The message could not be sent.") }
     }
 
     // ------------------------------------------------------------------ kept by the launcher

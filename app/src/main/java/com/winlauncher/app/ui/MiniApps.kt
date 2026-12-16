@@ -64,6 +64,7 @@ import java.time.temporal.WeekFields
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.winlauncher.app.core.tr
 
 /** Opens one of the launcher's own small apps. */
 @Composable
@@ -100,10 +101,10 @@ private fun isoTime(iso: String, is24: Boolean): String = runCatching {
 private fun duration(ms: Long): String {
     val min = (ms / 60_000L).coerceAtLeast(0)
     return when {
-        min < 1 -> "a moment"
-        min < 60 -> "$min min"
+        min < 1 -> tr("a moment")
+        min < 60 -> tr("{0} min", min)
         min % 60 == 0L -> "${min / 60} h"
-        else -> "${min / 60} h ${min % 60} min"
+        else -> tr("{0} h {1} min", min / 60, min % 60)
     }
 }
 
@@ -143,14 +144,14 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
     fun openSettings() { state.settingsPage = "weather"; state.settingsOpen = true }
 
     MetroPage(
-        app = "weather",
-        pivots = listOf("now", "hourly", "daily"),
+        app = tr("weather"),
+        pivots = listOf(tr("now"), tr("hourly"), tr("daily")),
         onBack = onClose,
         turnstile = state.animations,
         actions = listOf(
-            BarAction(Glyphs.refresh, "refresh") { scope.launch { weather.refresh(force = true) } },
-            BarAction(Glyphs.gear, "settings") { openSettings() },
-            BarAction(Glyphs.search, "web") {
+            BarAction(Glyphs.refresh, tr("refresh")) { scope.launch { weather.refresh(force = true) } },
+            BarAction(Glyphs.gear, tr("settings")) { openSettings() },
+            BarAction(Glyphs.search, tr("web")) {
                 val q = "weather " + (w?.place ?: weather.cityName).orEmpty()
                 actions.startIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(q.trim()))))
             }
@@ -160,12 +161,12 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
         if (weather.loading && w != null) MetroDots()
         when {
             !weather.hasPlace -> {
-                Hint("Choose a city, or allow your approximate location, to see the forecast here.")
-                MetroButton("choose a place", state.rounded) { openSettings() }
+                Hint(tr("Choose a city, or allow your approximate location, to see the forecast here."))
+                MetroButton(tr("choose a place"), state.rounded) { openSettings() }
             }
-            w == null -> if (weather.loading) MetroLoading("Getting the forecast...") else Hint("No forecast yet. Tap refresh.")
+            w == null -> if (weather.loading) MetroLoading(tr("Getting the forecast...")) else Hint(tr("No forecast yet. Tap refresh."))
             page == 0 -> {
-                BasicText(w.place.ifBlank { "weather" }.lowercase(), style = textStyle(30, FontWeight.Light, p.fg))
+                BasicText(w.place.ifBlank { tr("weather") }.lowercase(), style = textStyle(30, FontWeight.Light, p.fg))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BigValue(t(w.tempC), size = 104)
                     Spacer(Modifier.width(18.dp))
@@ -173,9 +174,9 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     PageLine(WeatherParser.describe(w.code), 22)
-                    PageLine("Feels like ${t(w.feelsC)} · high ${t(w.maxC)} · low ${t(w.minC)}", 15, p.muted)
+                    PageLine(tr("Feels like {0} · high {1} · low {2}", t(w.feelsC), t(w.maxC), t(w.minC)), 15, p.muted)
                     val age = System.currentTimeMillis() - weather.fetchedAt
-                    if (weather.fetchedAt > 0) PageLine(if (weather.loading) "Updating..." else "Updated ${duration(age)} ago", 13, p.muted)
+                    if (weather.fetchedAt > 0) PageLine(if (weather.loading) tr("Updating...") else tr("Updated {0} ago", duration(age)), 13, p.muted)
                 }
                 val today = w.week.firstOrNull()
                 val wind = when {
@@ -185,13 +186,13 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                 }
                 StatSquares(
                     buildList {
-                        add("Humidity" to if (w.humidity >= 0) "${w.humidity}%" else "-")
-                        add("Wind" to wind)
+                        add(tr("Humidity") to if (w.humidity >= 0) "${w.humidity}%" else "-")
+                        add(tr("Wind") to wind)
                         if (today != null) {
-                            add("Rain chance" to "${today.rain}%")
-                            add("UV index" to today.uv.roundToInt().toString())
-                            add("Sunrise" to isoTime(today.sunrise, true).ifBlank { "-" })
-                            add("Sunset" to isoTime(today.sunset, true).ifBlank { "-" })
+                            add(tr("Rain chance") to "${today.rain}%")
+                            add(tr("UV index") to today.uv.roundToInt().toString())
+                            add(tr("Sunrise") to isoTime(today.sunrise, true).ifBlank { "-" })
+                            add(tr("Sunset") to isoTime(today.sunset, true).ifBlank { "-" })
                         }
                     },
                     state.rounded
@@ -199,12 +200,12 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
             }
             page == 1 -> {
                 if (w.hours.isEmpty()) {
-                    if (weather.loading) MetroLoading("Getting the hourly forecast...")
-                    else Hint("No hourly forecast yet. Tap refresh.")
+                    if (weather.loading) MetroLoading(tr("Getting the hourly forecast..."))
+                    else Hint(tr("No hourly forecast yet. Tap refresh."))
                 }
                 w.hours.forEachIndexed { i, h ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(if (i == 0) "now" else isoTime(h.time, is24), style = textStyle(20, FontWeight.Light, p.fg), modifier = Modifier.width(78.dp))
+                        BasicText(if (i == 0) tr("now") else isoTime(h.time, is24), style = textStyle(20, FontWeight.Light, p.fg), modifier = Modifier.width(78.dp))
                         Glyph(weatherIcon(h.code, h.isDay), p.fg, 26.dp)
                         Spacer(Modifier.width(14.dp))
                         BasicText(t(h.tempC), style = textStyle(24, FontWeight.Light, p.fg), modifier = Modifier.width(60.dp))
@@ -218,8 +219,8 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                 days.forEachIndexed { i, d ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(96.dp)) {
-                            BasicText(if (i == 0 && w.week.isNotEmpty()) "today" else d.day.lowercase(), style = textStyle(24, FontWeight.Light, p.fg))
-                            if (d.rain >= 20) BasicText("rain ${d.rain}%", style = textStyle(13, FontWeight.SemiBold, p.accentText))
+                            BasicText(if (i == 0 && w.week.isNotEmpty()) tr("today") else d.day.lowercase(), style = textStyle(24, FontWeight.Light, p.fg))
+                            if (d.rain >= 20) BasicText(tr("rain {0}%", d.rain), style = textStyle(13, FontWeight.SemiBold, p.accentText))
                         }
                         Glyph(weatherIcon(d.code), p.fg, 28.dp)
                         Spacer(Modifier.width(14.dp))
@@ -229,7 +230,7 @@ private fun WeatherApp(state: LauncherState, weather: WeatherRepository, actions
                         }
                     }
                 }
-                Hint("Forecast from Open-Meteo.")
+                Hint(tr("Forecast from Open-Meteo."))
             }
         }
     }
@@ -257,13 +258,13 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
         }
     }
     MetroPage(
-        app = "battery",
-        pivots = listOf("now", "details", "options"),
+        app = tr("battery"),
+        pivots = listOf(tr("now"), tr("details"), tr("options")),
         onBack = onClose,
         turnstile = state.animations,
         // One button: the phone's own battery page in Settings (usage, saver and the rest are there)
         actions = listOf(
-            BarAction(Glyphs.battery, "more info") {
+            BarAction(Glyphs.battery, tr("more info")) {
                 // Same as Vega: on most phones this opens the main Battery page (usage lives there too)
                 actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) ||
                     actions.startIntent(Intent(Settings.ACTION_SETTINGS))
@@ -271,98 +272,98 @@ private fun BatteryApp(state: LauncherState, live: LiveInfo, actions: LauncherAc
         )
     ) { page ->
         if (b == null) {
-            MetroLoading("Reading the battery...")
+            MetroLoading(tr("Reading the battery..."))
             return@MetroPage
         }
         if (page == 0) {
             BigValue("${b.level}", "%", 120)
             val plug = when (b.plugged) {
-                BatteryManager.BATTERY_PLUGGED_AC -> "charger"
+                BatteryManager.BATTERY_PLUGGED_AC -> tr("charger")
                 BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
+                BatteryManager.BATTERY_PLUGGED_WIRELESS -> tr("wireless")
                 else -> null
             }
             PageLine(
                 when {
-                    b.full -> "Fully charged"
-                    b.charging -> "Charging" + (plug?.let { " from $it" } ?: "")
-                    else -> "On battery"
+                    b.full -> tr("Fully charged")
+                    b.charging -> tr("Charging") + (plug?.let { tr(" from {0}", it) } ?: "")
+                    else -> tr("On battery")
                 },
                 22
             )
             MetroBar(b.level / 100f, 18.dp, if (!b.charging && b.level <= 15) Color(0xFFE51400) else p.accent)
             val left = remember(b.level, b.charging) { if (b.charging) live.chargeTimeLeftMs() else -1L }
             if (left > 0) {
-                PageLine("Full in ${duration(left)}, at about ${fmt(if (is24) "HH:mm" else "h:mm a", System.currentTimeMillis() + left)}", 16, p.muted)
+                PageLine(tr("Full in {0}, at about {1}", duration(left), fmt(if (is24) "HH:mm" else "h:mm a", System.currentTimeMillis() + left)), 16, p.muted)
             } else if (!b.charging) {
                 // Time left at the rate the phone is using power right now (a rough guide)
                 val ma = flow.currentMa?.let { kotlin.math.abs(it) }
                 val mah = flow.chargeMah
                 if (ma != null && mah != null && ma >= 30) {
                     val ms = (mah.toDouble() / ma * 3_600_000.0).toLong()
-                    PageLine("About ${duration(ms)} left at this rate", 16, p.muted)
+                    PageLine(tr("About {0} left at this rate", duration(ms)), 16, p.muted)
                 }
-                if (b.level <= 20) PageLine("Battery is low. Battery saver helps it last.", 16, p.muted)
+                if (b.level <= 20) PageLine(tr("Battery is low. Battery saver helps it last."), 16, p.muted)
             }
             flow.currentMa?.let { ma ->
                 val a = kotlin.math.abs(ma)
                 val watts = if (b.voltageMv > 0) String.format(Locale.getDefault(), " · %.1f W", a * b.voltageMv / 1_000_000f) else ""
-                PageLine((if (b.charging) "Charging at " else "Using ") + num(a) + " mA" + watts, 16, p.muted)
+                PageLine((if (b.charging) tr("Charging at ") else tr("Using ")) + num(a) + " mA" + watts, 16, p.muted)
             }
             StatSquares(
                 buildList {
-                    add("Temperature" to String.format(Locale.getDefault(), "%.1f°C", b.tempC))
-                    add("Health" to healthName(b.health))
-                    add("Battery saver" to if (flow.saver) "On" else "Off")
-                    flow.chargeMah?.let { add("Charge left" to "≈ ${num(it)} mAh") }
+                    add(tr("Temperature") to String.format(Locale.getDefault(), "%.1f°C", b.tempC))
+                    add(tr("Health") to healthName(b.health))
+                    add(tr("Battery saver") to if (flow.saver) tr("On") else tr("Off"))
+                    flow.chargeMah?.let { add(tr("Charge left") to "≈ ${num(it)} mAh") }
                 },
                 state.rounded
             )
         } else if (page == 2) {
-            ActionRow("Battery usage", "Which apps have used the most battery since the last charge.") {
+            ActionRow(tr("Battery usage"), tr("Which apps have used the most battery since the last charge.")) {
                 actions.startIntent(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) || actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
             }
-            ActionRow("Battery saver", if (flow.saver) "On. Tap to change when it turns on." else "Off. Turn it on, or set it to turn on by itself.") {
+            ActionRow(tr("Battery saver"), if (flow.saver) tr("On. Tap to change when it turns on.") else tr("Off. Turn it on, or set it to turn on by itself.")) {
                 actions.startIntent(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) || actions.startIntent(Intent(Settings.ACTION_SETTINGS))
             }
-            ActionRow("Apps allowed to run in the background", "Battery optimisation for each app: the fewer that are unrestricted, the longer it lasts.") {
+            ActionRow(tr("Apps allowed to run in the background"), tr("Battery optimisation for each app: the fewer that are unrestricted, the longer it lasts.")) {
                 actions.startIntent(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
-            ActionRow("Screen timeout and brightness", "The screen uses the most power: a shorter timeout and lower brightness help most.") {
+            ActionRow(tr("Screen timeout and brightness"), tr("The screen uses the most power: a shorter timeout and lower brightness help most.")) {
                 actions.startIntent(Intent(Settings.ACTION_DISPLAY_SETTINGS))
             }
-            ActionRow("Win Launcher's own battery use", "Its page in Android's app settings.") {
+            ActionRow(tr("Win Launcher's own battery use"), tr("Its page in Android's app settings.")) {
                 actions.startIntent(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + context.packageName)))
             }
-            GroupLabel("make it last")
+            GroupLabel(tr("make it last"))
             Hint(
-                "• A dark background (Win Settings > start+theme) saves power on OLED screens.\n" +
-                    "• Live tiles rest by themselves when you have not touched the phone for a while.\n" +
-                    "• Keep the phone out of the heat: above 35°C the battery wears faster.\n" +
-                    "• Charging between about 20% and 80% is kindest to the battery."
+                tr("• A dark background (Win Settings > start+theme) saves power on OLED screens.\n") +
+                    tr("• Live tiles rest by themselves when you have not touched the phone for a while.\n") +
+                    tr("• Keep the phone out of the heat: above 35°C the battery wears faster.\n") +
+                    tr("• Charging between about 20% and 80% is kindest to the battery.")
             )
         } else {
             val cap = remember(b.level) { live.capacityMah() }
             StatSquares(
                 buildList {
-                    add("Temperature" to String.format(Locale.getDefault(), "%.1f°C", b.tempC))
-                    add("Health" to healthName(b.health))
-                    if (b.voltageMv > 0) add("Voltage" to String.format(Locale.getDefault(), "%.2f V", b.voltageMv / 1000f))
-                    if (b.technology.isNotBlank()) add("Type" to b.technology)
-                    if (b.cycles >= 0) add("Charge cycles" to num(b.cycles))
-                    cap?.let { add("Capacity" to "≈ ${num(it)} mAh") }
-                    flow.chargeMah?.let { add("Charge left" to "≈ ${num(it)} mAh") }
-                    flow.currentMa?.let { add(if (b.charging) "Charging current" to "${num(kotlin.math.abs(it))} mA" else "Current draw" to "${num(kotlin.math.abs(it))} mA") }
-                    add("Power source" to when (b.plugged) {
-                        BatteryManager.BATTERY_PLUGGED_AC -> "Charger"
+                    add(tr("Temperature") to String.format(Locale.getDefault(), "%.1f°C", b.tempC))
+                    add(tr("Health") to healthName(b.health))
+                    if (b.voltageMv > 0) add(tr("Voltage") to String.format(Locale.getDefault(), "%.2f V", b.voltageMv / 1000f))
+                    if (b.technology.isNotBlank()) add(tr("Type") to b.technology)
+                    if (b.cycles >= 0) add(tr("Charge cycles") to num(b.cycles))
+                    cap?.let { add(tr("Capacity") to "≈ ${num(it)} mAh") }
+                    flow.chargeMah?.let { add(tr("Charge left") to "≈ ${num(it)} mAh") }
+                    flow.currentMa?.let { add(if (b.charging) tr("Charging current") to "${num(kotlin.math.abs(it))} mA" else tr("Current draw") to "${num(kotlin.math.abs(it))} mA") }
+                    add(tr("Power source") to when (b.plugged) {
+                        BatteryManager.BATTERY_PLUGGED_AC -> tr("Charger")
                         BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-                        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-                        else -> "Battery"
+                        BatteryManager.BATTERY_PLUGGED_WIRELESS -> tr("Wireless")
+                        else -> tr("Battery")
                     })
                 },
                 state.rounded
             )
-            Hint("Capacity is worked out from the charge counter, so it is only a guide. Some phones do not report every value.")
+            Hint(tr("Capacity is worked out from the charge counter, so it is only a guide. Some phones do not report every value."))
         }
     }
 }
@@ -390,12 +391,12 @@ private fun readBatteryFlow(context: android.content.Context): BatteryFlow {
 }
 
 private fun healthName(h: Int) = when (h) {
-    BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
-    BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Hot"
-    BatteryManager.BATTERY_HEALTH_DEAD -> "Worn out"
-    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
-    BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-    else -> "Unknown"
+    BatteryManager.BATTERY_HEALTH_GOOD -> tr("Good")
+    BatteryManager.BATTERY_HEALTH_OVERHEAT -> tr("Hot")
+    BatteryManager.BATTERY_HEALTH_DEAD -> tr("Worn out")
+    BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> tr("Over voltage")
+    BatteryManager.BATTERY_HEALTH_COLD -> tr("Cold")
+    else -> tr("Unknown")
 }
 
 // ---------------------------------------------------------------- steps
@@ -407,34 +408,34 @@ private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActi
     val p = LocalPalette.current
     val goal = state.stepGoal
     MetroPage(
-        app = "steps",
-        pivots = listOf("today", "history"),
+        app = tr("steps"),
+        pivots = listOf(tr("today"), tr("history")),
         onBack = onClose,
         turnstile = state.animations,
         actions = listOf(
-            BarAction(Glyphs.goal, "goal") { state.stepGoal = GOALS[(GOALS.indexOf(goal) + 1) % GOALS.size] }
+            BarAction(Glyphs.goal, tr("goal")) { state.stepGoal = GOALS[(GOALS.indexOf(goal) + 1) % GOALS.size] }
         )
     ) { page ->
         if (!live.hasStepPermission()) {
-            Hint("Win Launcher needs activity access to read the phone's step counter.")
-            MetroButton("allow", state.rounded) { actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION) }
+            Hint(tr("Win Launcher needs activity access to read the phone's step counter."))
+            MetroButton(tr("allow"), state.rounded) { actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION) }
             return@MetroPage
         }
         val steps = live.stepsToday
         if (page == 0) {
             if (steps == null) {
-                Hint("No step counter found on this phone, or it has not reported yet. Walk a little and come back.")
+                Hint(tr("No step counter found on this phone, or it has not reported yet. Walk a little and come back."))
                 return@MetroPage
             }
-            BigValue(num(steps), "steps", 96)
+            BigValue(num(steps), tr("steps"), 96)
             MetroBar(steps.toFloat() / goal, 14.dp)
-            PageLine(if (steps >= goal) "Goal reached. Well done." else "${num(goal - steps)} to go to ${num(goal)}", 16, p.muted)
+            PageLine(if (steps >= goal) tr("Goal reached. Well done.") else tr("{0} to go to {1}", num(goal - steps), num(goal)), 16, p.muted)
             StatSquares(
                 listOf(
-                    "Distance" to String.format(Locale.getDefault(), "%.1f km", steps * 0.00075f),
-                    "Calories" to "${num((steps * 0.04f).roundToInt())} kcal",
-                    "Goal" to num(goal),
-                    "Done" to "${(steps * 100L / goal.coerceAtLeast(1)).toInt()}%"
+                    tr("Distance") to String.format(Locale.getDefault(), "%.1f km", steps * 0.00075f),
+                    tr("Calories") to "${num((steps * 0.04f).roundToInt())} kcal",
+                    tr("Goal") to num(goal),
+                    tr("Done") to "${(steps * 100L / goal.coerceAtLeast(1)).toInt()}%"
                 ),
                 state.rounded
             )
@@ -442,7 +443,7 @@ private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActi
             val hours = remember(live.hoursVersion, steps) { live.stepsByHour() }
             if (hours.any { it > 0 }) {
                 val top = hours.indices.maxByOrNull { hours[it] } ?: 0
-                GroupLabel("today by hour")
+                GroupLabel(tr("today by hour"))
                 val most = hours.max().coerceAtLeast(1).toFloat()
                 Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
                     hours.forEachIndexed { h, n ->
@@ -457,15 +458,15 @@ private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActi
                 Row(Modifier.fillMaxWidth()) {
                     listOf("12a", "6a", "12p", "6p").forEach { BasicText(it, style = textStyle(12, color = p.muted), modifier = Modifier.weight(1f)) }
                 }
-                PageLine("Most steps ${hourLabel(top)} to ${hourLabel(top + 1)}: ${num(hours[top])}", 16, p.muted)
+                PageLine(tr("Most steps {0} to {1}: {2}", hourLabel(top), hourLabel(top + 1), num(hours[top])), 16, p.muted)
             }
-            Hint("Tap goal below to change it. Distance and calories are estimates. Hours are filled in while Win Launcher is open; steps from while it was closed are shared over those hours.")
+            Hint(tr("Tap goal below to change it. Distance and calories are estimates. Hours are filled in while Win Launcher is open; steps from while it was closed are shared over those hours."))
         } else {
             val days = remember(steps) { live.stepDays() }
             val today = LocalDate.now()
             val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
             val max = (week.maxOf { days[it.toString()] ?: 0 }).coerceAtLeast(goal).toFloat()
-            GroupLabel("last 7 days")
+            GroupLabel(tr("last 7 days"))
             Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                 week.forEach { d ->
                     val n = days[d.toString()] ?: 0
@@ -485,20 +486,20 @@ private fun StepsApp(state: LauncherState, live: LiveInfo, actions: LauncherActi
             }
             val known = days.filterValues { it > 0 }
             if (known.isNotEmpty()) {
-                PageLine("Average ${num(known.values.sum() / known.size)} a day over ${known.size} days", 16, p.muted)
+                PageLine(tr("Average {0} a day over {1} days", num(known.values.sum() / known.size), known.size), 16, p.muted)
             }
             days.entries.sortedByDescending { it.key }.forEach { (day, n) ->
                 val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return@forEach
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
-                        if (date == today) "today" else date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).lowercase(),
+                        if (date == today) tr("today") else date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).lowercase(),
                         style = textStyle(20, FontWeight.Light, p.fg),
                         modifier = Modifier.weight(1f)
                     )
                     BasicText(num(n), style = textStyle(20, if (n >= goal) FontWeight.SemiBold else FontWeight.Light, if (n >= goal) p.accentText else p.fg))
                 }
             }
-            Hint("Days fill in while Win Launcher is your home app.")
+            Hint(tr("Days fill in while Win Launcher is your home app."))
         }
     }
 }
@@ -547,28 +548,28 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
         )
     }
     fun dayName(d: LocalDate): String = when (d) {
-        today -> "today"
-        today.plusDays(1) -> "tomorrow"
+        today -> tr("today")
+        today.plusDays(1) -> tr("tomorrow")
         else -> d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())).lowercase()
     }
 
     MetroPage(
-        app = "calendar",
-        pivots = listOf("agenda", "month"),
+        app = tr("calendar"),
+        pivots = listOf(tr("agenda"), tr("month")),
         onBack = onClose,
         turnstile = state.animations,
         actions = listOf(
-            BarAction(Glyphs.plus, "new") { actions.startIntent(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)) },
-            BarAction(Glyphs.open, "calendar app") { actions.openCalendarApp() }
+            BarAction(Glyphs.plus, tr("new")) { actions.startIntent(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)) },
+            BarAction(Glyphs.open, tr("calendar app")) { actions.openCalendarApp() }
         )
     ) { page ->
         if (!allowed) {
-            Hint("Win Launcher needs calendar access to show your events here. They stay on your phone.")
-            MetroButton("allow", state.rounded) { actions.requestPermission(Manifest.permission.READ_CALENDAR) }
+            Hint(tr("Win Launcher needs calendar access to show your events here. They stay on your phone."))
+            MetroButton(tr("allow"), state.rounded) { actions.requestPermission(Manifest.permission.READ_CALENDAR) }
             return@MetroPage
         }
         if (page == 0) {
-            if (agenda.isEmpty()) Hint("Nothing in the next 30 days.")
+            if (agenda.isEmpty()) Hint(tr("Nothing in the next 30 days."))
             // The next timed event on an accent tile, with how long until it starts (or ends)
             agenda.firstOrNull { !it.allDay && it.endMs > nowMs }?.let { e -> NextEventTile(e, nowMs, is24, state.rounded, state.animations) { openEvent(e) } }
             agenda.groupBy { dayOf(it.startMs).let { d -> if (d < today) today else d } }.forEach { (day, events) ->
@@ -578,8 +579,8 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                         BasicText(day.dayOfMonth.toString(), style = textStyle(34, FontWeight.Light, p.fg))
                         BasicText(
                             when (day) {
-                                today -> "today"
-                                today.plusDays(1) -> "tomorrow"
+                                today -> tr("today")
+                                today.plusDays(1) -> tr("tomorrow")
                                 else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).lowercase()
                             },
                             style = textStyle(12, FontWeight.SemiBold, p.accentText), maxLines = 1
@@ -600,10 +601,10 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                     style = textStyle(26, FontWeight.Light, p.fg),
                     modifier = Modifier.weight(1f)
                 )
-                Box(Modifier.size(44.dp).plainClick("Previous month") { slideDir = -1; month = month.minusMonths(1) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).plainClick(tr("Previous month")) { slideDir = -1; month = month.minusMonths(1) }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.left, p.fg, 22.dp)
                 }
-                Box(Modifier.size(44.dp).plainClick("Next month") { slideDir = 1; month = month.plusMonths(1) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).plainClick(tr("Next month")) { slideDir = 1; month = month.plusMonths(1) }, contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.right, p.fg, 22.dp)
                 }
             }
@@ -680,7 +681,7 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
                 val b = dayOf((e.endMs - 1).coerceAtLeast(e.startMs))
                 !selected.isBefore(a) && !selected.isAfter(b)
             }
-            if (dayEvents.isEmpty()) Hint("Nothing on this day.")
+            if (dayEvents.isEmpty()) Hint(tr("Nothing on this day."))
             dayEvents.forEach { e -> EventRow(e, is24) { openEvent(e) } }
         }
     }
@@ -695,9 +696,9 @@ private fun NextEventTile(e: NextEvent, now: Long, is24: Boolean, rounded: Boole
     fun span(ms: Long): String {
         val min = ((ms + 59_999) / 60_000).coerceAtLeast(1)
         return when {
-            min < 60 -> "$min min"
-            min < 24 * 60 -> if (min % 60 == 0L) "${min / 60} h" else "${min / 60} h ${min % 60} min"
-            else -> "${(min + 1439) / 1440} days"
+            min < 60 -> tr("{0} min", min)
+            min < 24 * 60 -> if (min % 60 == 0L) "${min / 60} h" else tr("{0} h {1} min", min / 60, min % 60)
+            else -> tr("{0} days", (min + 1439) / 1440)
         }
     }
     val started = e.startMs <= now
@@ -717,7 +718,7 @@ private fun NextEventTile(e: NextEvent, now: Long, is24: Boolean, rounded: Boole
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         BasicText(
-            (if (started) "NOW · ends in ${span(e.endMs - now)}" else "NEXT · in ${span(e.startMs - now)}"),
+            (if (started) tr("NOW · ends in {0}", span(e.endMs - now)) else tr("NEXT · in {0}", span(e.startMs - now))),
             style = textStyle(12, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f)).copy(letterSpacing = 1.sp)
         )
         BasicText(e.title, style = textStyle(24, FontWeight.Light, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -737,7 +738,7 @@ private fun EventRow(e: NextEvent, is24: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column {
             BasicText(e.title, style = textStyle(20, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val time = if (e.allDay) "All day" else "${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}"
+            val time = if (e.allDay) tr("All day") else "${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}"
             BasicText(listOf(time, e.location).filter { it.isNotBlank() }.joinToString(" · "), style = textStyle(14, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -746,9 +747,9 @@ private fun EventRow(e: NextEvent, is24: Boolean, onClick: () -> Unit) {
 private fun hourLabel(h: Int): String {
     val x = ((h % 24) + 24) % 24
     return when {
-        x == 0 -> "12 am"
-        x < 12 -> "$x am"
-        x == 12 -> "12 pm"
-        else -> "${x - 12} pm"
+        x == 0 -> tr("12 am")
+        x < 12 -> tr("{0} am", x)
+        x == 12 -> tr("12 pm")
+        else -> tr("{0} pm", x - 12)
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_listener_label">Живые плитки Win Launcher</string>
+    <string name="lock_service_label">Блокировка экрана Win Launcher</string>
+    <string name="lock_service_description">Блокирует телефон при двойном нажатии на пустое место начального экрана. Только вызывает блокировку экрана Android: ничего не читает на экране и не видит, что вы вводите.</string>
+</resources>

@@ -74,8 +74,8 @@ class UpdateJob : JobService() {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             if (nm.getNotificationChannel(CHANNEL) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "A new version of Win Launcher is out"
+                    NotificationChannel(CHANNEL, tr("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = tr("A new version of Win Launcher is out")
                     }
                 )
             }
@@ -86,8 +86,8 @@ class UpdateJob : JobService() {
             )
             val note = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("Win Launcher $version is out")
-                .setContentText("Tap to see what's new and update.")
+                .setContentTitle(tr("Win Launcher {0} is out", version))
+                .setContentText(tr("Tap to see what's new and update."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()

@@ -211,7 +211,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
                 // The same event in two calendars (a holiday in Google's and the phone maker's): shown once
                 val seen = HashSet<String>()
                 while (c.moveToNext()) {
-                    val title = c.getString(0)?.trim().orEmpty().ifEmpty { "(no title)" }
+                    val title = c.getString(0)?.trim().orEmpty().ifEmpty { tr("(no title)") }
                     val allDay = c.getInt(3) == 1
                     var begin = c.getLong(1)
                     var end = c.getLong(2)

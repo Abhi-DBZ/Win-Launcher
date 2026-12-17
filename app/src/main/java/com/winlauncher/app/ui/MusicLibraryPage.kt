@@ -47,8 +47,8 @@ import com.winlauncher.app.data.LauncherState
 private const val SECTION_SHOWN = 6
 
 /**
- * The music page's library: what a music app that shares its library offers (Prism's home, mixes, recents and
- * library), section by section, a search box, and a folder page when one is opened ([stack], Back closes it).
+ * The music page's library: what a music app that shares its library offers (its home, mixes, recents and
+ * playlists), section by section, a search box, and a folder page when one is opened ([stack], Back closes it).
  * Tapping a song asks that app to play it.
  */
 @Composable
@@ -56,18 +56,16 @@ fun ColumnScope.MusicLibraryPage(
     state: LauncherState,
     lib: MusicLibrary,
     stack: SnapshotStateList<MusicLibrary.Entry>,
-    actions: LauncherActions,
+    lastPlayer: String?,
     onPlayed: () -> Unit
 ) {
     val p = LocalPalette.current
-    LaunchedEffect(state.musicLibrary) { lib.connect(state.musicLibrary) }
+    LaunchedEffect(state.musicLibrary) { lib.connect(state.musicLibrary, lastPlayer) }
     val src = lib.source
     when {
         src == null -> {
-            Hint(tr("No music app here shares its library yet. Install one that does, such as Prism, sign in there once, and your playlists show here."))
+            Hint(tr("No music app here shares its library yet. Install one that does, sign in there once, and your playlists show here."))
             Spacer(Modifier.height(12.dp))
-            MetroButton(tr("get Prism"), state.rounded) { actions.openUrl(MusicLibrary.PRISM_URL) }
-            Spacer(Modifier.height(18.dp))
             Hint(tr("Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip."))
             return
         }
@@ -113,7 +111,7 @@ fun ColumnScope.MusicLibraryPage(
         }
     )
     Spacer(Modifier.height(10.dp))
-    // The app's own sections (Prism: home, made for you, recents, library), each with its first few items
+    // The app's own sections (home, made for you, recents...), each with its first few items
     val sections by produceState<List<MusicLibrary.Entry>?>(null, lib.root) {
         value = lib.root?.let { lib.children(it) } ?: emptyList()
     }

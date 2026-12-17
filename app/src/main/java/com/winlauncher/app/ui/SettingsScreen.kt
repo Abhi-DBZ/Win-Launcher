@@ -367,7 +367,7 @@ internal fun SettingsPageContent(
             val libContext = androidx.compose.ui.platform.LocalContext.current
             val libs = remember { com.winlauncher.app.core.MusicLibrary(libContext).sources() }
             ListPicker(
-                listOf(tr("Automatic (Prism when it is installed)") to "") + libs.map { it.label to it.pkg },
+                listOf(tr("Automatic (the player used last)") to "") + libs.map { it.label to it.pkg },
                 state.musicLibrary.takeIf { pkg -> libs.any { it.pkg == pkg } } ?: "",
                 state.rounded
             ) { state.musicLibrary = it }

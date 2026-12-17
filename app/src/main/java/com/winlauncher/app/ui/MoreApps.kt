@@ -477,31 +477,61 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
     }
     val queue = remember(version, np?.title) { live.mediaQueue() }
     val active = remember(version, np?.title) { live.activeQueueId() }
-    val musicBackdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(np?.art, state.animations, pos, drift = np?.playing == true) }
-    // The library of a music app that shares it (Prism...): connected while this page is open
+    // Nothing playing: the last song, ready to go on
+    val shown = np ?: live.lastSong
+    val musicBackdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(shown?.art, state.animations, pos, drift = np?.playing == true) }
+    // The library of a music app that shares it: connected while this page is open
     val context = androidx.compose.ui.platform.LocalContext.current
     val library = remember { com.winlauncher.app.core.MusicLibrary(context) }
-    DisposableEffect(library) { onDispose { library.disconnect() } }
+    DisposableEffect(library) { onDispose { live.offerPlayer(null); library.disconnect() } }
+    // Nothing playing when the page opens: connect to the player in the background, so its song and queue show
+    // here without opening it first
+    LaunchedEffect(state.musicLibrary) {
+        live.loadLastSong()
+        if (live.nowPlaying == null) library.connect(state.musicLibrary, live.lastPlayer)
+    }
+    val offered = library.player
+    LaunchedEffect(offered) {
+        // With another player used last, that one's song stays (unless this one was picked in Win Settings)
+        val last = live.lastPlayer
+        val pkg = library.source?.pkg
+        live.offerPlayer(offered.takeIf { last == null || last == pkg || state.musicLibrary == pkg })
+    }
+    fun openLastPlayer() {
+        val launch = live.lastSong?.let { context.packageManager.getLaunchIntentForPackage(it.packageName) }
+        if (launch == null || !actions.startIntent(launch)) actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+    }
+    // Play on the last song: the player goes on in the background; one that does not answer is opened
+    var starting by remember { mutableStateOf(false) }
+    LaunchedEffect(starting, np?.playing) {
+        if (!starting) return@LaunchedEffect
+        if (np?.playing == true) { starting = false; return@LaunchedEffect }
+        delay(5000L)
+        starting = false
+        openLastPlayer()
+    }
+    fun goOn() {
+        if (starting) return
+        com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Music)
+        starting = true
+        if (library.source?.pkg != live.lastSong?.packageName || !library.resume()) live.pressPlay()
+    }
     val folders = remember { androidx.compose.runtime.mutableStateListOf<com.winlauncher.app.core.MusicLibrary.Entry>() }
 
     MetroPage(
         app = tr("music"),
         pivots = listOf(tr("now playing"), tr("queue"), tr("library")),
         onBack = onClose,
-        // Nothing playing: the library first
-        startPivot = if (np == null) 2 else 0,
         turnstile = state.animations,
-        fillPage = { it == 0 && state.notificationAccess && np != null },
+        fillPage = { it == 0 && state.notificationAccess && shown != null },
         // The song's picture fills the page behind the player, zooming slowly while it plays
-        backdrop = musicBackdrop.takeIf { state.photosBackdrop && state.notificationAccess && np?.art != null },
+        backdrop = musicBackdrop.takeIf { state.photosBackdrop && state.notificationAccess && shown?.art != null },
         actions = listOf(
-            BarAction(Glyphs.open, tr("player")) {
-                if (!live.openPlayer()) actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
-            }
+            BarAction(Glyphs.open, tr("player")) { if (!live.openPlayer()) openLastPlayer() }
         )
     ) { page ->
         if (page == 2) {
-            MusicLibraryPage(state, library, folders, actions) { }
+            MusicLibraryPage(state, library, folders, live.lastPlayer) { }
             return@MetroPage
         }
         if (!state.notificationAccess) {
@@ -509,7 +539,7 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
             MetroButton(tr("allow"), state.rounded) { actions.openNotificationAccess() }
             return@MetroPage
         }
-        if (np == null) {
+        if (shown == null || (np == null && page != 0)) {
             Hint(tr("Nothing playing. Start a song in any music app (YouTube Music, Spotify...) and it shows here."))
             MetroButton(tr("open a music app"), state.rounded) {
                 actions.startIntent(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
@@ -523,8 +553,9 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
             // (time left as -m:ss) and the next song under it
             val next = queue.indexOfFirst { it.id == active }.let { if (it >= 0) queue.getOrNull(it + 1) else null }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
-                BasicText(np.title, style = textStyle(if (state.playerArt) 22 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (np.artist.isNotBlank()) BasicText(tr("by {0}", np.artist), style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (np == null) BasicText(if (starting) tr("starting...") else tr("last played"), style = textStyle(14, color = p.accentText))
+                BasicText(shown.title, style = textStyle(if (state.playerArt) 22 else 30, FontWeight.Light, p.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (shown.artist.isNotBlank()) BasicText(tr("by {0}", shown.artist), style = textStyle(16, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // The art (80% of the width at most), then the seek bar and "up next" right under it. The
@@ -534,7 +565,7 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                     Column(Modifier.fillMaxSize()) {
                         if (state.playerArt && side >= 64.dp) {
                             Box(Modifier.size(side).background(p.accent, shapeOf(state.rounded)), contentAlignment = Alignment.Center) {
-                                val art: ImageBitmap? = np.art
+                                val art: ImageBitmap? = shown.art
                                 if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 else Glyph(Glyphs.music, Color.White, side * 0.35f)
                             }
@@ -561,11 +592,14 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
                         }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                RoundButton(Glyphs.prev, tr("Previous"), 60) { live.skip(next = false) }
-                                Spacer(Modifier.width(24.dp))
-                                RoundButton(if (np.playing) Glyphs.pause else Glyphs.play, if (np.playing) tr("Pause") else tr("Play"), 76) { live.playPause() }
-                                Spacer(Modifier.width(24.dp))
-                                RoundButton(Glyphs.next, tr("Next"), 60) { live.skip(next = true) }
+                                if (np == null) RoundButton(Glyphs.play, tr("Play"), 76) { goOn() }
+                                else {
+                                    RoundButton(Glyphs.prev, tr("Previous"), 60) { live.skip(next = false) }
+                                    Spacer(Modifier.width(24.dp))
+                                    RoundButton(if (np.playing) Glyphs.pause else Glyphs.play, if (np.playing) tr("Pause") else tr("Play"), 76) { live.playPause() }
+                                    Spacer(Modifier.width(24.dp))
+                                    RoundButton(Glyphs.next, tr("Next"), 60) { live.skip(next = true) }
+                                }
                             }
                         }
                     }

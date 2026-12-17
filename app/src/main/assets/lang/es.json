@@ -1415,10 +1415,7 @@
 "Choosing SIM 1 or SIM 2 when you send a message, and the network type (4G, 5G) in the status bar.": "Elegir SIM 1 o SIM 2 al enviar un mensaje, y el tipo de red (4G, 5G) en la barra de estado.",
 "library": "biblioteca",
 "Library from": "Biblioteca de",
-"Automatic (Prism when it is installed)": "Automático (Prism si está instalado)",
 "The library section of the music page shows this app's playlists and plays them. Apps that let only Android Auto in (Spotify, YouTube Music) cannot be used.": "La sección biblioteca de la página de música muestra las listas de esta app y las reproduce. Las apps que solo admiten Android Auto (Spotify, YouTube Music) no se pueden usar.",
-"No music app here shares its library yet. Install one that does, such as Prism, sign in there once, and your playlists show here.": "Ninguna app de música de este teléfono comparte su biblioteca todavía. Instala una que lo haga, como Prism, inicia sesión allí una vez y tus listas aparecerán aquí.",
-"get Prism": "obtener Prism",
 "Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip.": "Spotify y YouTube Music siguen funcionando como ahora: lo que suena aparece en «en reproducción», con reproducir, pausar y saltar.",
 "{0} lets only Android Auto see its library. Pick another app in Win Settings > music.": "{0} solo deja ver su biblioteca a Android Auto. Elige otra app en Win Ajustes > música.",
 "Opening {0}...": "Abriendo {0}...",
@@ -1428,6 +1425,10 @@
 "play all": "reproducir todo",
 "from {0}##music library": "de {0}",
 "play a song, artist or album": "reproduce una canción, artista o álbum",
+"last played": "última reproducción",
+"starting...": "iniciando...",
+"Automatic (the player used last)": "Automático (el último reproductor usado)",
+"No music app here shares its library yet. Install one that does, sign in there once, and your playlists show here.": "Ninguna app de música comparte aquí su biblioteca todavía. Instala una que lo haga, inicia sesión en ella una vez y tus listas aparecerán aquí.",
 "add to folder:": "agregar a carpeta:",
 "shortcuts:": "accesos directos:"
 }

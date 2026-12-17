@@ -1415,10 +1415,7 @@
 "Choosing SIM 1 or SIM 2 when you send a message, and the network type (4G, 5G) in the status bar.": "मैसेज भेजते समय SIM 1 या SIM 2 चुनना, और स्टेटस बार में नेटवर्क का प्रकार (4G, 5G)।",
 "library": "लाइब्रेरी",
 "Library from": "लाइब्रेरी कहाँ से",
-"Automatic (Prism when it is installed)": "अपने आप (Prism इंस्टॉल हो तो)",
 "The library section of the music page shows this app's playlists and plays them. Apps that let only Android Auto in (Spotify, YouTube Music) cannot be used.": "म्यूज़िक पेज का लाइब्रेरी भाग इस ऐप की प्लेलिस्ट दिखाता और चलाता है। जो ऐप सिर्फ़ Android Auto को अनुमति देते हैं (Spotify, YouTube Music), वे काम नहीं करते।",
-"No music app here shares its library yet. Install one that does, such as Prism, sign in there once, and your playlists show here.": "इस फ़ोन का कोई म्यूज़िक ऐप अभी अपनी लाइब्रेरी साझा नहीं करता। ऐसा ऐप इंस्टॉल करें, जैसे Prism, उसमें एक बार साइन इन करें, और आपकी प्लेलिस्ट यहाँ दिखेंगी।",
-"get Prism": "Prism पाएँ",
 "Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip.": "Spotify और YouTube Music पहले जैसे ही चलते रहेंगे: जो चल रहा है वह \"अभी चल रहा है\" में दिखता है, चलाने, रोकने और आगे बढ़ाने के साथ।",
 "{0} lets only Android Auto see its library. Pick another app in Win Settings > music.": "{0} अपनी लाइब्रेरी सिर्फ़ Android Auto को दिखाता है। Win सेटिंग > म्यूज़िक में कोई दूसरा ऐप चुनें।",
 "Opening {0}...": "{0} खुल रहा है...",
@@ -1428,6 +1425,10 @@
 "play all": "सब चलाएँ",
 "from {0}##music library": "{0} से",
 "play a song, artist or album": "कोई गाना, कलाकार या एल्बम चलाएँ",
+"last played": "पिछली बार चलाया",
+"starting...": "शुरू हो रहा है...",
+"Automatic (the player used last)": "अपने आप (पिछली बार इस्तेमाल किया प्लेयर)",
+"No music app here shares its library yet. Install one that does, sign in there once, and your playlists show here.": "अभी यहाँ कोई म्यूज़िक ऐप अपनी लाइब्रेरी साझा नहीं करता। ऐसा कोई ऐप इंस्टॉल करें, उसमें एक बार साइन इन करें, और आपकी प्लेलिस्ट यहाँ दिखेंगी।",
 "add to folder:": "फ़ोल्डर में जोड़ें:",
 "shortcuts:": "शॉर्टकट:"
 }

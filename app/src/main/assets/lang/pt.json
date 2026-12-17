@@ -1415,10 +1415,7 @@
 "Choosing SIM 1 or SIM 2 when you send a message, and the network type (4G, 5G) in the status bar.": "Escolher o SIM 1 ou o SIM 2 ao enviar uma mensagem, e o tipo de rede (4G, 5G) na barra de status.",
 "library": "biblioteca",
 "Library from": "Biblioteca de",
-"Automatic (Prism when it is installed)": "Automático (Prism se estiver instalado)",
 "The library section of the music page shows this app's playlists and plays them. Apps that let only Android Auto in (Spotify, YouTube Music) cannot be used.": "A seção biblioteca da página de música mostra as playlists deste app e as reproduz. Apps que só aceitam o Android Auto (Spotify, YouTube Music) não podem ser usados.",
-"No music app here shares its library yet. Install one that does, such as Prism, sign in there once, and your playlists show here.": "Nenhum app de música deste telefone compartilha a biblioteca ainda. Instale um que compartilhe, como o Prism, entre nele uma vez e suas playlists aparecem aqui.",
-"get Prism": "baixar o Prism",
 "Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip.": "Spotify e YouTube Music continuam funcionando como agora: o que toca aparece em “tocando agora”, com tocar, pausar e pular.",
 "{0} lets only Android Auto see its library. Pick another app in Win Settings > music.": "{0} só deixa o Android Auto ver a biblioteca. Escolha outro app em Win Configurações > música.",
 "Opening {0}...": "Abrindo {0}...",
@@ -1428,6 +1425,10 @@
 "play all": "tocar tudo",
 "from {0}##music library": "do {0}",
 "play a song, artist or album": "toque uma música, artista ou álbum",
+"last played": "última reprodução",
+"starting...": "iniciando...",
+"Automatic (the player used last)": "Automático (o último player usado)",
+"No music app here shares its library yet. Install one that does, sign in there once, and your playlists show here.": "Nenhum app de música aqui compartilha sua biblioteca ainda. Instale um que faça isso, entre na conta uma vez e suas playlists aparecem aqui.",
 "add to folder:": "adicionar à pasta:",
 "shortcuts:": "atalhos:"
 }

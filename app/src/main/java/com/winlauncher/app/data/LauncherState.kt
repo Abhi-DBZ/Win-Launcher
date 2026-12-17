@@ -340,7 +340,7 @@ class LauncherState(private val prefs: Prefs) {
     }
 
     private val _musicLibrary = mutableStateOf(prefs.musicLibrary)
-    /** The app whose library the music page shows (a package); "" = Prism when installed, else the first that offers one. */
+    /** The app whose library the music page shows (a package); "" = the player used last, else the first that lets Win Launcher in. */
     var musicLibrary: String
         get() = _musicLibrary.value
         set(v) { _musicLibrary.value = v; prefs.musicLibrary = v }

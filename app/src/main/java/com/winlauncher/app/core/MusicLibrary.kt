@@ -24,7 +24,7 @@ import java.net.URL
 import kotlin.coroutines.resume
 
 /**
- * The library of a music app that shares it with other apps, as apps made for Android Auto do (Prism, for one):
+ * The library of a music app that shares it with other apps, as apps made for Android Auto do:
  * its playlists, mixes and search, shown on Win Launcher's music page. The app does the signing in and the
  * streaming; Win Launcher only lists what it offers and asks it to play. Connected only while the music page
  * is open. Apps that let only Android Auto in refuse, and [status] says so.
@@ -37,7 +37,13 @@ class MusicLibrary(context: Context) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var browser: MediaBrowser? = null
-    private var controller: MediaController? = null
+    /** The apps of the last [connect], in the order they are asked. */
+    private var tried: List<Source> = emptyList()
+    private var attempt = 0
+
+    /** The connected app's player: its song and queue, also while it is not playing. */
+    var player by mutableStateOf<MediaController?>(null)
+        private set
 
     var source by mutableStateOf<Source?>(null)
         private set
@@ -46,46 +52,81 @@ class MusicLibrary(context: Context) {
     var root by mutableStateOf<String?>(null)
         private set
 
-    /** Every installed app that offers its library, by name. */
+    /** Every installed app that offers its library, by name. Parts of Android that do (Bluetooth) have no app to open and are left out. */
     fun sources(): List<Source> {
         val pm = app.packageManager
         return runCatching { pm.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE), 0) }.getOrDefault(emptyList())
             .mapNotNull { it.serviceInfo }
-            .filter { it.packageName != app.packageName }
+            .filter { it.packageName != app.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
             .distinctBy { it.packageName }
             .map { s -> Source(s.packageName, s.name, runCatching { pm.getApplicationLabel(s.applicationInfo).toString() }.getOrDefault(s.packageName)) }
             .sortedBy { it.label.lowercase() }
     }
 
-    /** Connects to [pick] (a package), or with "" to Prism when it is installed, else the first app that offers a library. */
-    fun connect(pick: String) {
+    /**
+     * Connects to [pick] (a package). With "" it starts with [last], the player used last, and goes on to the next
+     * app when one lets no one in. Connecting starts the player quietly in the background, so one that keeps its
+     * last song and queue has them ready in [player] without being opened.
+     */
+    fun connect(pick: String, last: String? = null) {
         val all = sources()
-        val s = all.firstOrNull { it.pkg == pick } ?: all.firstOrNull { it.pkg == PRISM } ?: all.firstOrNull()
-        if (s != null && s == source && (status == Status.Ready || status == Status.Connecting)) return
+        val order = all.firstOrNull { it.pkg == pick }?.let { listOf(it) } ?: all.sortedByDescending { it.pkg == last }
+        val open = source
+        if (open != null && (status == Status.Ready || status == Status.Connecting) && order == tried) return
         disconnect()
+        tried = order
+        if (order.isEmpty()) { source = null; return }
+        tryAt(0)
+    }
+
+    private fun tryAt(i: Int) {
+        val s = tried.getOrNull(i) ?: run {
+            // No one lets Win Launcher in: the message names the first one
+            source = tried.firstOrNull()
+            status = Status.Refused
+            return
+        }
         source = s
-        if (s == null) { status = Status.None; return }
         status = Status.Connecting
+        val turn = ++attempt
+        fun next() {
+            if (turn != attempt) return
+            browser?.let { runCatching { it.disconnect() } }
+            browser = null
+            tryAt(i + 1)
+        }
         val b = MediaBrowser(app, ComponentName(s.pkg, s.cls), object : MediaBrowser.ConnectionCallback() {
             override fun onConnected() {
-                val br = browser ?: return
-                controller = runCatching { MediaController(app, br.sessionToken) }.getOrNull()
+                val br = browser
+                if (turn != attempt || br == null) return
+                player = runCatching { MediaController(app, br.sessionToken) }.getOrNull()
                 root = br.root
                 status = Status.Ready
             }
-            override fun onConnectionFailed() { status = Status.Refused }
-            override fun onConnectionSuspended() { controller = null; status = Status.Refused }
+            override fun onConnectionFailed() = next()
+            override fun onConnectionSuspended() {
+                if (turn == attempt) { player = null; status = Status.Refused }
+            }
         }, null)
         browser = b
-        if (runCatching { b.connect() }.isFailure) status = Status.Refused
+        if (runCatching { b.connect() }.isFailure) { next(); return }
+        // An app that never answers counts as a no
+        main.postDelayed({ if (turn == attempt && status == Status.Connecting) next() }, 6000L)
     }
 
     fun disconnect() {
+        attempt++
         browser?.let { runCatching { it.disconnect() } }
         browser = null
-        controller = null
+        player = null
         root = null
         status = Status.None
+    }
+
+    /** Asks the app to go on with its last song or queue. */
+    fun resume(): Boolean {
+        val c = player ?: return false
+        return runCatching { c.transportControls.play() }.isSuccess
     }
 
     /** What is inside a folder; empty when it cannot be read. */
@@ -108,13 +149,13 @@ class MusicLibrary(context: Context) {
 
     /** Asks the app to find and play [query] (a song, artist or album), as a car's voice search does. */
     fun playSearch(query: String): Boolean {
-        val c = controller ?: return false
+        val c = player ?: return false
         return runCatching { c.transportControls.playFromSearch(query, android.os.Bundle()) }.isSuccess
     }
 
     /** Asks the app to play it; the app keeps playing with the screen off, as it does for a car. */
     fun play(e: Entry): Boolean {
-        val c = controller ?: return false
+        val c = player ?: return false
         return runCatching { c.transportControls.playFromMediaId(e.id, null) }.isSuccess
     }
 
@@ -151,8 +192,6 @@ class MusicLibrary(context: Context) {
     }
 
     companion object {
-        const val PRISM = "com.prism.music"
-        const val PRISM_URL = "https://github.com/Yigder/Prism/releases/latest"
         private val covers = LruCache<String, ImageBitmap>(80)
     }
 }

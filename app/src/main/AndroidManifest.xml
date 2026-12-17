@@ -67,7 +67,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <!-- Music apps that share their library (Prism...), for the music page's library -->
+        <!-- Music apps that share their library, for the music page's library -->
         <intent><action android:name="android.media.browse.MediaBrowserService" /></intent>
         <!-- Weather tile tap opens a web search -->
         <intent>

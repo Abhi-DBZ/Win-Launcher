@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.49
+
+- **Music opens ready to play**: the music page opens on now playing and shows your last song with its cover, so you no longer
+  have to open your music player first. Press play and the player goes on in the background. With a player that shares its
+  library, the queue is there too. A player that does not answer opens by itself.
+- **Music library**: it starts with the player you used last and tries the next one when an app does not let it in. The
+  phone's own Bluetooth service is no longer taken for a music player ("Nothing found").
+
 ## v0.9.48
 
 - **Haptics**: the tap when you swipe between sections is softer still, three quarters of what it was in v0.9.46.

@@ -21,6 +21,7 @@ import android.content.IntentFilter
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
 import android.media.session.MediaController
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import android.media.session.PlaybackState
 import android.os.BatteryManager
@@ -415,6 +416,8 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         fun stateOf(c: MediaController) = c.playbackState?.state
         val chosen = sessions.firstOrNull { stateOf(it) == PlaybackState.STATE_PLAYING || stateOf(it) == PlaybackState.STATE_BUFFERING }
             ?: sessions.firstOrNull { stateOf(it) == PlaybackState.STATE_PAUSED && it.metadata != null }
+            // Nothing playing or paused: the player the music page connected to, with the song it stopped at
+            ?: offered?.takeIf { !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() }
         setController(chosen)
         val meta = chosen?.metadata
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
@@ -429,7 +432,83 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             artist = artist,
             playing = s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING,
             art = artFor(chosen.packageName + "|" + title, meta)
-        )
+        ).also(::keepSong)
+    }
+
+    private var offered: MediaController? = null
+    private val offeredCallback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) = refreshMedia()
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            // Once it is the player shown, controllerCallback follows it
+            if (controller?.sessionToken != offered?.sessionToken) refreshMedia()
+        }
+        override fun onSessionDestroyed() = offerPlayer(null)
+    }
+
+    /** The music page's connected player, shown while no other one plays; null when the page closes. */
+    fun offerPlayer(c: MediaController?) {
+        if (offered?.sessionToken == c?.sessionToken) return
+        offered?.let { runCatching { it.unregisterCallback(offeredCallback) } }
+        offered = c
+        c?.let { runCatching { it.registerCallback(offeredCallback, mainHandler) } }
+        refreshMedia()
+    }
+
+    private val songPrefs = context.getSharedPreferences("win_last_song", Context.MODE_PRIVATE)
+    private val songArt = java.io.File(context.filesDir, "last_song.jpg")
+    private var keptSong: String? = null
+
+    /** The last song seen, kept on the phone so the music page has something to show (and resume) when nothing plays. */
+    var lastSong by mutableStateOf<NowPlaying?>(null)
+        private set
+    /** The package of the player used last, null if none was seen yet. */
+    val lastPlayer: String? get() = songPrefs.getString("pkg", null)
+
+    private fun keepSong(np: NowPlaying) {
+        val key = np.packageName + "|" + np.title + "|" + np.artist + "|" + (np.art != null)
+        if (key == keptSong) return
+        keptSong = key
+        if (!isMusicApp(np.packageName)) return
+        lastSong = np.copy(playing = false)
+        songPrefs.edit().putString("pkg", np.packageName).putString("title", np.title).putString("artist", np.artist).apply()
+        val art = np.art?.asAndroidBitmap()
+        songWriter.execute {
+            runCatching {
+                if (art == null) songArt.delete()
+                else songArt.outputStream().use { art.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+            }
+        }
+    }
+    /** A music app, not a browser or video app whose clip happened to play last. */
+    private fun isMusicApp(pkg: String): Boolean = runCatching {
+        val pm = context.packageManager
+        when (pm.getApplicationInfo(pkg, 0).category) {
+            android.content.pm.ApplicationInfo.CATEGORY_AUDIO -> true
+            android.content.pm.ApplicationInfo.CATEGORY_VIDEO -> false
+            else -> pm.queryIntentServices(Intent(android.service.media.MediaBrowserService.SERVICE_INTERFACE).setPackage(pkg), 0).isNotEmpty()
+        }
+    }.getOrDefault(false)
+    private val songWriter by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+
+    /** Reads the kept song once; nothing when its player was uninstalled. */
+    suspend fun loadLastSong() {
+        if (lastSong != null) return
+        val pkg = lastPlayer ?: return
+        val title = songPrefs.getString("title", null)?.takeIf { it.isNotBlank() } ?: return
+        if (context.packageManager.getLaunchIntentForPackage(pkg) == null) return
+        val art = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { android.graphics.BitmapFactory.decodeFile(songArt.path)?.asImageBitmap() }.getOrNull()
+        }
+        if (lastSong == null) lastSong = NowPlaying(pkg, title, songPrefs.getString("artist", null).orEmpty(), playing = false, art = art)
+    }
+
+    /** The play key, as on a headset: Android hands it to the player used last, also when that one is closed. */
+    fun pressPlay() {
+        val am = context.getSystemService(android.media.AudioManager::class.java) ?: return
+        runCatching {
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+        }
     }
 
     private fun setController(c: MediaController?) {

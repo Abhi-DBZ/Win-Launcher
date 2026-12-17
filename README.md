@@ -68,7 +68,7 @@ The latest additions; every version is in the [changelog](CHANGELOG.md).
 - **Photos**: a photos app of its own, with albums, favourites, an editor and a video player.
 - **Games** and **People**: a hub for each, and a contact card for everyone in your contacts.
 - **Messaging**: your SMS in the Windows Phone style, sorted into personal, transactions, OTPs and offers.
-- **Music library**: playlists and mixes from your music player, when it shares them.
+- **Music**: opens with your last song ready to play, and shows the playlists and mixes of a music player that shares them.
 - **Windows Phone status bar**, **haptics** you can tune place by place, and **six more languages**.
 
 ## Features
@@ -118,7 +118,7 @@ calculator tiles open apps inside Win Launcher, in the Windows Phone style: swip
 | Phone | history, speed dial, contacts (A to Z with search); keypad and search |
 | Messaging (off until turned on) | all, unread, personal, transactions, OTPs, offers; a conversation in speech blocks, "copy code", SIM 1 / SIM 2 |
 | Clock | alarms, world, timer (rings even with Win Launcher closed), stopwatch |
-| Music * | now playing (art, seek bar with time left, up next), queue, and a **library** from a music player that shares one: its playlists and mixes, played by that player |
+| Music * | now playing (art, seek bar with time left, up next; your last song when nothing plays), queue, and a **library** from a music player that shares one: its playlists and mixes, played by that player |
 | Calendar | agenda (next 30 days, with a countdown to the next event), month |
 | Weather | now, hourly (24 h), daily (7 days) |
 | Battery | now (time to full or time left, current in mA), details (health, temperature, cycles), options |
@@ -180,7 +180,7 @@ Every release is signed with the same key, so new versions install over the old 
 | Approximate location (optional, asked only if you choose it) | Weather for where you are, instead of a city you picked. |
 | Calendar (optional, asked only if you choose it) | The next event on the calendar tile. |
 | Physical activity (optional, asked only if you pin the steps tile) | Reading the phone's step counter. |
-| Notification access (optional, off until you allow it) | Unread counts, message previews and the song playing on tiles. |
+| Notification access (optional, off until you allow it) | Unread counts, message previews and the song playing on tiles. The last song (title, artist, cover) is kept on the phone for the music page. |
 | Set an alarm | The clock app's "new alarm" button hands the alarm to your clock app. |
 | Exact alarms | The timer rings on time even when Win Launcher is closed. |
 | Notifications (optional, asked when you start a timer or in the first-run guide) | The timer's "time's up" alert, with your alarm sound, and a notice when a new version of Win Launcher is out. |

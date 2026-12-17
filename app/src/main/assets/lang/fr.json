@@ -1415,10 +1415,7 @@
 "Choosing SIM 1 or SIM 2 when you send a message, and the network type (4G, 5G) in the status bar.": "Choisir la SIM 1 ou la SIM 2 pour envoyer un message, et le type de réseau (4G, 5G) dans la barre d'état.",
 "library": "bibliothèque",
 "Library from": "Bibliothèque de",
-"Automatic (Prism when it is installed)": "Automatique (Prism s'il est installé)",
 "The library section of the music page shows this app's playlists and plays them. Apps that let only Android Auto in (Spotify, YouTube Music) cannot be used.": "La section bibliothèque de la page musique affiche les playlists de cette appli et les lit. Les applis qui n'acceptent qu'Android Auto (Spotify, YouTube Music) ne peuvent pas être utilisées.",
-"No music app here shares its library yet. Install one that does, such as Prism, sign in there once, and your playlists show here.": "Aucune appli de musique de ce téléphone ne partage encore sa bibliothèque. Installez-en une, comme Prism, connectez-vous-y une fois et vos playlists s'afficheront ici.",
-"get Prism": "obtenir Prism",
 "Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip.": "Spotify et YouTube Music fonctionnent comme avant : ce qui est lu s'affiche dans « lecture en cours », avec lecture, pause et piste suivante.",
 "{0} lets only Android Auto see its library. Pick another app in Win Settings > music.": "{0} ne laisse qu'Android Auto voir sa bibliothèque. Choisissez une autre appli dans Win Paramètres > musique.",
 "Opening {0}...": "Ouverture de {0}...",
@@ -1428,6 +1425,10 @@
 "play all": "tout lire",
 "from {0}##music library": "de {0}",
 "play a song, artist or album": "lire un titre, un artiste ou un album",
+"last played": "dernière écoute",
+"starting...": "démarrage...",
+"Automatic (the player used last)": "Automatique (le dernier lecteur utilisé)",
+"No music app here shares its library yet. Install one that does, sign in there once, and your playlists show here.": "Aucune app de musique ne partage encore sa bibliothèque ici. Installez-en une qui le fait, connectez-vous-y une fois et vos playlists s'affichent ici.",
 "add to folder:": "ajouter à un dossier :",
 "shortcuts:": "raccourcis :"
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.47
+
+- **Haptics**: the tap when you swipe between sections in Win Settings and the built-in apps is softer again.
+
 ## v0.9.46
 
 - **Windows Phone status bar**: an optional status bar drawn by Win Launcher on Start and its own pages, with signal,

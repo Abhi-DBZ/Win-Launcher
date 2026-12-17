@@ -59,10 +59,17 @@ def prefs(name, values):
     adb('push', '/tmp/p.xml', '/data/local/tmp/p.xml')
     sh(f'mkdir -p {d}; cp /data/local/tmp/p.xml {d}/{name}.xml; U=$(stat -c %u /data/data/{PKG}); chown -R $U:$U {d}; chmod 771 {d}; chmod 660 {d}/{name}.xml; restorecon -R {d}')
 
+def calm():
+    """Closes "app isn't responding" boxes; a slow test phone shows them for its own apps"""
+    for _ in range(3):
+        p = find('Wait') or find('Close app')
+        if not p: return
+        print('closed a system box'); sh(f'input tap {p[0]} {p[1]}'); time.sleep(2)
+
 def rgb(h): v = 0xFF000000 | int(h, 16); return v - 2**32
 def start(values, settle=5):
     sh(f'am force-stop {PKG}'); prefs('win_launcher', values); sh(f'am force-stop {PKG}')
-    sh(f'am start -n {PKG}/.MainActivity'); time.sleep(settle)
+    sh(f'am start -n {PKG}/.MainActivity'); time.sleep(settle); calm()
 
 def keys():
     """package -> app key, as Win Launcher names them"""
@@ -74,7 +81,8 @@ def keys():
 
 def setup():
     adb('root'); time.sleep(4); adb('wait-for-device')
-    sh(f'wm size {W}x{H}; wm density 440')
+    sh('settings put global hide_error_dialogs 1; settings put secure anr_show_background 0')
+    sh(f'wm size {W}x{H}; wm density 440'); time.sleep(20)
     sh('settings put global auto_time 0; settings put global auto_time_zone 0; cmd alarm set-timezone Europe/Lisbon; setprop persist.sys.timezone Europe/Lisbon')
     sh('settings put system time_12_24 24; settings put system screen_off_timeout 1800000; svc power stayon true; cmd uimode night yes')
     sh("date $(date +%m%d)1024$(date +%Y)")
@@ -98,7 +106,7 @@ def setup():
     # A few pictures for the photos tile, from the seeded ones
     d = f'/data/data/{PKG}/files/tile_photos'
     sh(f'mkdir -p {d}; n=0; for f in "/sdcard/Pictures/Summer trip/"*.jpg /sdcard/DCIM/Camera/IMG_2*.jpg; do cp "$f" {d}/p$n.jpg; n=$((n+1)); [ $n -ge 8 ] && break; done; U=$(stat -c %u /data/data/{PKG}); chown -R $U:$U /data/data/{PKG}/files; restorecon -R /data/data/{PKG}/files; ls {d}')
-    prefs('win_weather', {'city': 'Lisbon', 'lat': '38.7223', 'lon': '-9.1393', 'use_location': False, 'fetched_at': 0})
+    prefs('win_weather', {'city': 'Lisbon', 'lat': '38.7223', 'lon': '-9.1393', 'use_location': False})
     prefs('photos', {'favourites': set(re.findall(r'_id=(\d+)', sh('content query --uri content://media/external/images/media --projection _id'))[::4])})
 
 def main():
@@ -181,6 +189,7 @@ def main():
         shot('debug/edit'); return tap('Resize', exact=False)
     scene('tile-sizes', sizes, colourful)
     scene('hold-menu', lambda: (swipe(540, 1900, 540, 400), sh('input swipe 300 2050 300 2050 900'), time.sleep(2))[0], colourful)
-    open(OUT + '/debug/logcat.txt', 'w', encoding='utf-8').write(sh('logcat -d *:E')[-200000:])
+    open(OUT + '/debug/logcat.txt', 'w', encoding='utf-8').write(sh('logcat -d *:E')[-300000:])
+    open(OUT + '/debug/crash.txt', 'w', encoding='utf-8').write(sh('logcat -b crash -d'))
 
 main()

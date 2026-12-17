@@ -1661,7 +1661,7 @@ private fun FaceView(
                 val hasPreview = !small && face.from != null
                 val wide = wDp > hDp * 1.5f
                 // A small tile with a count makes room for the number beside the icon, as on Windows Phone
-                val iconDp = ((if (small) wDp * (if (face.count > 0) 0.38f else 0.46f) else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
+                val iconDp = ((if (small) wDp * (if (face.count > 0) 0.36f else 0.46f) else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
                     .coerceAtMost(min(wDp, hDp) * 0.86f)
                     // With a message preview the icon keeps clear of the text (big icon sizes made them overlap)
                     .let { d -> if (!hasPreview) d else d.coerceAtMost(if (wide) hDp * 0.45f else hDp * 0.84f - 64f).coerceAtLeast(16f) }
@@ -1700,10 +1700,12 @@ private fun FaceView(
                         icon != null -> Image(icon, contentDescription = null, modifier = Modifier.size(iconDp.dp))
                     }
                     if (face.count > 0) {
-                        Spacer(Modifier.width(6.dp))
+                        // On a small tile the number is about two thirds of the icon's height, right beside it
+                        Spacer(Modifier.width(if (small) 3.dp else 6.dp))
                         BasicText(
                             if (face.count > 99) "99+" else face.count.toString(),
-                            style = textStyle((iconDp * (if (small) 0.8f else 0.62f)).roundToInt().coerceAtLeast(11), if (small) FontWeight.Normal else FontWeight.Light, ink)
+                            style = textStyle((iconDp * (if (small) 0.58f else 0.62f)).roundToInt().coerceAtLeast(11), if (small) FontWeight.Normal else FontWeight.Light, ink),
+                            maxLines = 1, softWrap = false
                         )
                     }
                 }

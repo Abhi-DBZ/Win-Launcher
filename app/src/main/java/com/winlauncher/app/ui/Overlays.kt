@@ -98,7 +98,8 @@ internal fun StartMenu(state: LauncherState, actions: LauncherActions, go: (() -
         listOf(
             MenuEntry(Glyphs.widget, tr("add a widget"), tr("any app's widget, with a preview")) { close(); go { actions.pickWidget() } },
             MenuEntry(Glyphs.plus, tr("add a tile"), tr("clock, weather, folder, contact")) { close(); go { state.settingsPage = "add a tile"; state.settingsOpen = true } },
-            MenuEntry(Glyphs.gear, tr("win settings"), tr("colours, tiles, apps"), line = true) { close(); go { state.settingsOpen = true } }
+            MenuEntry(Glyphs.gear, tr("win settings"), tr("colours, tiles, apps"), line = true) { close(); go { state.settingsOpen = true } },
+            MenuEntry(Glyphs.toggles, tr("phone settings"), tr("Android's own settings")) { close(); actions.startIntent(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
         ),
         animate = state.animations,
         onDismiss = close

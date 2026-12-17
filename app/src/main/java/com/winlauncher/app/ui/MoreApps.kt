@@ -91,6 +91,8 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.winlauncher.app.core.tr
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
 
 private fun fmtTime(pattern: String, ms: Long) = SimpleDateFormat(pattern, Locale.getDefault()).format(Date(ms))
 
@@ -810,6 +812,19 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                 )
             }
             if (torchFailed) Box(Modifier.padding(horizontal = 16.dp)) { Hint(tr("The flashlight could not be switched. Another app may be using the camera.")) }
+            // A dismissed notification first slides out, then folds away while the ones below it slide up into its place
+            val leaving = remember { androidx.compose.runtime.mutableStateMapOf<String, Float>() }
+            val foldScope = androidx.compose.runtime.rememberCoroutineScope()
+            fun leave(key: String) {
+                if (key in leaving) return
+                leaving[key] = 1f
+                foldScope.launch {
+                    androidx.compose.animation.core.animate(1f, 0f, animationSpec = androidx.compose.animation.core.tween(if (state.animations) 260 else 0, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { x, _ -> leaving[key] = x }
+                    NotificationHub.dismiss(key)
+                }
+            }
+            // Kept folded until the notification is really gone, so it cannot spring back for a frame
+            LaunchedEffect(items) { val keys = items.map { it.key }.toSet(); leaving.keys.retainAll(keys) }
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 when {
                     !state.notificationAccess -> {
@@ -817,14 +832,19 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                         MetroButton(tr("allow"), state.rounded) { actions.openNotificationAccess() }
                     }
                     items.isEmpty() -> BasicText(tr("No new notifications"), style = textStyle(16, color = p.muted))
-                    else -> items.groupBy { it.packageName }.toList().forEachIndexed { g, (pkg, list) ->
+                    else -> Column { items.groupBy { it.packageName }.toList().forEachIndexed { g, (pkg, list) ->
+                        // The last of an app's notifications leaving: its name folds away with it
+                        val whole = list.all { it.key in leaving }
                         // The app's icon and name in bold, then its notifications, as on Windows Phone
                         Column(
-                            Modifier.graphicsLayer {
-                                val t = part(260 + g.coerceAtMost(6) * 70, 340)
-                                translationX = 48.dp.toPx() * (1f - t)
-                                alpha = t
-                            },
+                            Modifier
+                                .foldAway { if (whole) list.minOf { leaving[it.key] ?: 1f } else 1f }
+                                .graphicsLayer {
+                                    val t = part(260 + g.coerceAtMost(6) * 70, 340)
+                                    translationX = 48.dp.toPx() * (1f - t)
+                                    alpha = t
+                                }
+                                .padding(bottom = 18.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -833,11 +853,17 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
                                 BasicText(label(pkg), style = textStyle(15, FontWeight.SemiBold, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (list.size > 1) BasicText("${list.size}", style = textStyle(13, color = p.muted))
                             }
-                            Column(Modifier.padding(start = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                list.forEach { n -> androidx.compose.runtime.key(n.key) { NotifRow(n, null, now, actions) } }
+                            Column(Modifier.padding(start = 28.dp)) {
+                                list.forEachIndexed { i, n ->
+                                    androidx.compose.runtime.key(n.key) {
+                                        Box(Modifier.foldAway { if (whole) 1f else leaving[n.key] ?: 1f }.padding(top = if (i == 0) 0.dp else 10.dp)) {
+                                            NotifRow(n, null, now, actions) { leave(n.key) }
+                                        }
+                                    }
+                                }
                             }
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -899,7 +925,7 @@ private fun AppIcon(app: AppItem, state: LauncherState, repo: AppRepository, siz
 }
 
 @Composable
-private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: LauncherActions) {
+private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: LauncherActions, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     // Swiped sideways past a third of the width (or flicked) it slides out and is dismissed, as on Windows Phone
     var dx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -911,14 +937,14 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
             if (abs(dx) > width / 3f || abs(v) > 1500f) {
                 val out = if (dx + v * 0.05f >= 0f) width.toFloat() else -width.toFloat()
                 androidx.compose.animation.core.animate(dx, out, animationSpec = androidx.compose.animation.core.tween(160)) { x, _ -> dx = x }
-                NotificationHub.dismiss(n.key)
+                onDismiss()
             } else androidx.compose.animation.core.animate(dx, 0f) { x, _ -> dx = x }
         }
     )
     Row(
         Modifier
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
-            .graphicsLayer { translationX = dx; alpha = 1f - (abs(dx) / width).coerceIn(0f, 1f) * 0.8f }
+            .graphicsLayer { translationX = dx; alpha = 1f - (abs(dx) / width).coerceIn(0f, 1f) }
             .then(swipe),
         verticalAlignment = Alignment.Top
     ) {
@@ -933,12 +959,21 @@ private fun NotifRow(n: NotifItem, appName: String?, now: Long, actions: Launche
             if (n.canReply) NotifReply(n)
         }
         if (n.clearable) {
-            Box(Modifier.size(40.dp).plainClick(tr("Dismiss")) { NotificationHub.dismiss(n.key) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).plainClick(tr("Dismiss"), onDismiss), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.close, p.muted, 14.dp)
             }
         }
     }
 }
+
+/** Shows only [fraction] (1 = all, 0 = none) of the height, from the top: things below move up as it shrinks. */
+private fun Modifier.foldAway(fraction: () -> Float): Modifier = this
+    .clipToBounds()
+    .layout { m, c ->
+        val placed = m.measure(c)
+        val f = fraction().coerceIn(0f, 1f)
+        layout(placed.width, (placed.height * f).roundToInt()) { placed.place(0, 0) }
+    }
 
 /** "copy code 482913" under a notification that carries a one-time code. */
 @Composable

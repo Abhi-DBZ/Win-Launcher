@@ -55,13 +55,13 @@ object Haptics {
         }.getOrNull()
     }
 
-    /** Plays [feel] for [area] (null: always, as long as haptics are on, e.g. a sample in the settings). */
-    fun play(feel: Feel, area: HapticArea?) {
+    /** Plays [feel] for [area] (null: always, as long as haptics are on, e.g. a sample in the settings), [scale] times as strong. */
+    fun play(feel: Feel, area: HapticArea?, scale: Float = 1f) {
         if (level <= 0) return
         if (area != null && area.key in off) return
         val v = vibrator ?: return
         if (!v.hasVibrator()) return
-        val strength = when (level) { 1 -> 0.45f; 2 -> 0.75f; else -> 1f }
+        val strength = when (level) { 1 -> 0.45f; 2 -> 0.75f; else -> 1f } * scale
         runCatching { v.vibrate(effect(v, feel, strength)) }
     }
 

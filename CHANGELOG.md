@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.45
+
+- **Phone settings**: hold an empty spot on Start for a fourth option that opens Android's own settings.
+- **Action center**: when you swipe a notification away, the ones below now slide up smoothly instead of jumping.
+- **Small tiles**: the unread count is smaller and sits closer to the icon.
+- **Haptics**: the tap when you swipe between sections is a little softer.
+
 ## v0.9.44
 
 - **Your phone's language**: Win Launcher now speaks Spanish, Portuguese (Brazil), French, German, Hindi and Russian,

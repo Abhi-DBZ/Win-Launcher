@@ -162,7 +162,11 @@ def main():
     def pulled():
         for n, (y1, y2, ms) in enumerate(((900, 2000, 900), (1300, 2200, 1500), (600, 2200, 500))):
             swipe(540, y1, 540, y2, ms); shot(f'debug/pull{n}')
-            if any(find(w, exact=False) for w in ('brightness', 'torch', 'all settings', 'clear all')): return True
+            if any(find(w, exact=False) for w in ('brightness', 'torch', 'all settings', 'clear all')):
+                for _ in range(2):  # the test phone's own notices
+                    q = find('Configure', exact=False)
+                    if q: sh(f'input tap 980 {q[1] + 20}'); time.sleep(2)
+                return True
             print('no action center', [x.get('text') or x.get('content-desc') for x in nodes() if x.get('text') or x.get('content-desc')][:50])
         return False
     scene('action-center', pulled, colourful)

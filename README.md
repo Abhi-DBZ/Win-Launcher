@@ -12,6 +12,7 @@
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-0050EF?style=flat-square&labelColor=1f1f1f">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-FA6800?style=flat-square&labelColor=1f1f1f">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Abhi-DBZ/Win-Launcher?style=flat-square&labelColor=1f1f1f&color=00ABA9&label=version"></a>
+  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Abhi-DBZ/Win-Launcher/total?style=flat-square&labelColor=1f1f1f&color=E51400&label=downloads"></a>
 </p>
 
 <p align="center">

@@ -31,11 +31,14 @@ public class TunesService extends MediaBrowserService {
         super.onCreate();
         session = new MediaSession(this, "Tunes");
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
-        session.setCallback(new MediaSession.Callback() { });
+        session.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { startForegroundService(new Intent(TunesService.this, TunesService.class)); }
+        });
         setSessionToken(session.getSessionToken());
+        load(PlaybackState.STATE_NONE);  // the last song and queue, ready but not playing
     }
 
-    @Override public int onStartCommand(Intent intent, int flags, int id) {
+    private void load(int state) {
         List<MediaSession.QueueItem> queue = new ArrayList<>();
         for (int i = 0; i < SONGS.length; i++)
             queue.add(new MediaSession.QueueItem(new MediaDescription.Builder().setMediaId("s" + i).setTitle(SONGS[i][0]).setSubtitle(SONGS[i][1]).build(), i));
@@ -47,8 +50,12 @@ public class TunesService extends MediaBrowserService {
         session.setPlaybackState(new PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
                 | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM)
-            .setActiveQueueItemId(0).setState(PlaybackState.STATE_PLAYING, 84000, 1f).build());
+            .setActiveQueueItemId(0).setState(state, 84000, 1f).build());
         session.setActive(true);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int id) {
+        load(PlaybackState.STATE_PLAYING);
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("p", "Playing", NotificationManager.IMPORTANCE_LOW));
         startForeground(7, new Notification.Builder(this, "p").setSmallIcon(getResources().getIdentifier("fg", "drawable", getPackageName()))

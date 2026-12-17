@@ -67,9 +67,10 @@ def calm():
         print('closed a system box'); sh(f'input tap {p[0]} {p[1]}'); time.sleep(2)
 
 def rgb(h): v = 0xFF000000 | int(h, 16); return v - 2**32
-def start(values, settle=5):
+def start(values, settle=5, music=True):
     sh(f'am force-stop {PKG}'); prefs('win_launcher', values); sh(f'am force-stop {PKG}')
-    sh('am start-foreground-service demo.tunes/demo.TunesService')  # the song starts over
+    if music: sh('am start-foreground-service demo.tunes/demo.TunesService')  # the song starts over
+    else: sh('am force-stop demo.tunes')
     sh(f'am start -n {PKG}/.MainActivity'); time.sleep(settle); calm()
 
 def keys():
@@ -141,10 +142,12 @@ def main():
                                               '6A00FF', '107C10', '00ABA9', 'F0A30A', '2B6CB0', 'E51400', '76608A', 'F0A30A', '825A2C', '1BA1E2', '555555']))
     colourful = dict(base, customs=json.dumps({k: {'tileColor': rgb(v)} for k, v in colours.items() if k}))
 
-    def scene(name, go, values=base):
+    only = [x for x in os.environ.get('ONLY', '').replace(',', ' ').split() if x]
+    def scene(name, go, values=base, music=True):
+        if only and name not in only: return
         print('==', name)
         try:
-            start(values)
+            start(values, music=music)
             ok = go()
             if ok is False: shot('debug/' + name)
             else: shot(name)
@@ -192,6 +195,16 @@ def main():
     scene('games', opened('Games'), colourful)
     scene('music', opened('Music'), colourful)
     scene('music-library', opened('Music', next_page, next_page, lambda: time.sleep(2)), colourful)
+    # The player is closed: its last song and queue should still show, and play should start it
+    auto = {k: v for k, v in colourful.items() if k != 'music_library'}
+    def texts(): return [x.get('text') or x.get('content-desc') for x in nodes() if x.get('text') or x.get('content-desc')]
+    def closed():
+        if opened('Music')() is False: return False
+        shot('debug/music-closed-1'); print(texts())
+        if not tap('Play'): return False
+        time.sleep(3); shot('debug/music-closed-2'); print(texts())
+        next_page(); print(texts()); next_page(); time.sleep(2); print(texts())
+    scene('music-closed', closed, auto, music=False)
     name = 'Messages' if sms and 'google' in sms else 'Messaging'
     scene('messaging', opened(name), colourful)
     scene('conversation', opened(name, lambda: tap('Maya Chen')), colourful)

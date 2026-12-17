@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.48
+
+- **Haptics**: the tap when you swipe between sections is softer still, three quarters of what it was in v0.9.46.
+
 ## v0.9.47
 
 - **Haptics**: the tap when you swipe between sections in Win Settings and the built-in apps is softer again.

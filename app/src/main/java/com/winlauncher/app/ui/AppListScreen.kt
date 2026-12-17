@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -236,7 +235,7 @@ fun AppListScreen(
     // Over the phone's wallpaper the list gets its own solid page
     Box(Modifier.fillMaxSize().then(if (state.background == Background.Wallpaper) Modifier.background(p.bg) else Modifier)) {
         Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = (state.topSpace / 2).dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -793,7 +792,7 @@ internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, 
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
         Spacer(Modifier.height(36.dp))
         JUMP_LETTERS.map { it.toString() }.chunked(4).forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

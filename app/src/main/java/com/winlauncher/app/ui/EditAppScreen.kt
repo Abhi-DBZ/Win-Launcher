@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -139,7 +138,7 @@ fun EditAppScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.offset(x = (-10).dp).size(44.dp).plainClick(tr("Done"), onClose), contentAlignment = Alignment.Center) {
                     Glyph(Glyphs.back, p.fg, 24.dp)
@@ -373,7 +372,7 @@ private fun IconPicker(
     }
 
     Column(Modifier.fillMaxSize().background(p.bg).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
         Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.offset(x = (-8).dp).size(44.dp).plainClick(tr("Close"), onClose), contentAlignment = Alignment.Center) {
                 Glyph(Glyphs.back, p.fg, 24.dp)

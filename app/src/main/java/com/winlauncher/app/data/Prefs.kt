@@ -198,6 +198,9 @@ class Prefs(context: Context) {
     var mediaControls: Boolean
         get() = sp.getBoolean("media_controls", true)
         set(v) = sp.edit().putBoolean("media_controls", v).apply()
+    var winStatusBar: Boolean
+        get() = sp.getBoolean("win_status_bar", false)
+        set(v) = sp.edit().putBoolean("win_status_bar", v).apply()
     var brightnessSlider: Boolean
         get() = sp.getBoolean("brightness_slider", true)
         set(v) = sp.edit().putBoolean("brightness_slider", v).apply()
@@ -281,6 +284,9 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("lock_hidden", v).apply()
 
     /** Album art on the music player page and on the music tile. */
+    var musicLibrary: String
+        get() = sp.getString("music_library", null) ?: ""
+        set(v) = sp.edit().putString("music_library", v).apply()
     var playerArt: Boolean
         get() = sp.getBoolean("player_art", true)
         set(v) = sp.edit().putBoolean("player_art", v).apply()

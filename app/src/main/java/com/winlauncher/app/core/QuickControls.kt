@@ -179,11 +179,12 @@ class QuickControls(context: Context) {
 
     companion object {
         /** Every quick tile, by id, in the default order: the first eight show, the rest are under expand. */
-        val ALL = listOf("torch", "wifi", "bluetooth", "rotation", "data", "plane", "location", "settings", "dnd", "saver", "brightness", "volume")
+        val ALL = listOf("torch", "wifi", "bluetooth", "rotation", "data", "plane", "location", "settings", "dnd", "saver", "brightness", "volume", "statusbar")
         val NAMES = mapOf(
             "torch" to "flashlight", "wifi" to "wi-fi", "bluetooth" to "bluetooth", "rotation" to "rotation",
             "data" to "mobile data", "plane" to "flight mode", "location" to "location", "settings" to "all settings",
-            "dnd" to "quiet hours", "saver" to "battery saver", "brightness" to "brightness", "volume" to "volume##sound"
+            "dnd" to "quiet hours", "saver" to "battery saver", "brightness" to "brightness", "volume" to "volume##sound",
+            "statusbar" to "status bar"
         )
         const val SHOWN = 8
 

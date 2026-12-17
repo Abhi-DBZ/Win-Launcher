@@ -59,6 +59,8 @@ walks through the colours, the gestures and the optional live-tile permissions.
 - **Reply from a tile** *: answer the newest message (WhatsApp, Messages, Telegram...) in a box that swings down
   under the tile, without opening the app.
 - **Double-tap to lock** (optional) and **portrait only** (no rotate button on Start).
+- **Windows Phone status bar** (optional, also a quick tile): signal, network type, wi-fi, battery and the time, drawn by
+  Win Launcher on Start and its own pages. Other apps keep Android's bar.
 
 ### Live tiles
 | Tile | Shows |
@@ -87,7 +89,7 @@ inside Win Launcher, in the Windows Phone style: swipe between pivots, with roun
 | Phone | history, speed dial, contacts (A to Z with search); keypad and search |
 | Messaging (off until turned on) | all, unread, personal, transactions, OTPs, offers; a conversation in speech blocks, "copy code", SIM 1 / SIM 2 |
 | Clock | alarms, world, timer (rings even with Win Launcher closed), stopwatch |
-| Music * | now playing (art, seek bar with time left, up next), queue |
+| Music * | now playing (art, seek bar with time left, up next), queue, and a **library** from a music app that shares one, such as [Prism](https://github.com/Yigder/Prism) (YouTube Music): its playlists, mixes and search, played by that app |
 | Calendar | agenda (next 30 days), month |
 | Weather | now, hourly (24 h), daily (7 days) |
 | Battery | now (time to full or time left, current in mA), details (health, temperature, cycles), options |
@@ -123,7 +125,7 @@ Laid out like Windows Phone settings, and the first row of the app list:
 
 Android lets a launcher draw its own screens, not change the system. Without Shizuku or root, no launcher can:
 - replace the lock screen,
-- hide the system navigation bar in other apps,
+- hide the system navigation bar in other apps, or change the status bar there,
 - switch Wi-Fi, Bluetooth or mobile data on and off by itself (Android only opens their panels),
 - animate another app shrinking back into its tile when it closes.
 
@@ -162,7 +164,7 @@ Every release is signed with the same key, so new versions install over the old 
 | Photos and videos (optional, asked when you open the built-in photos app) | Showing your photos and videos in the photos hub. Read on the phone only; delete always goes through Android's own confirmation. |
 | Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system. |
 | Vibration (granted with the app, no pop-up) | Haptics: short taps on Start, in the app list, Win Settings, the keypads, messaging, clock, music, photos and video. Strength and each place in Win Settings > haptics. |
-| Phone state (optional, phones with two SIMs) | Listing the SIMs, so a message can go from SIM 1 or SIM 2. |
+| Phone state (optional) | Listing the SIMs, so a message can go from SIM 1 or SIM 2, and the network type (4G, 5G) in Win Launcher's status bar. |
 | Change system settings (optional, double-tap to lock the "screen off" way, the default) | Sets the screen timeout to its shortest for a moment so Android turns the screen off and locks it, then puts yours back. Fingerprint and banking apps keep working. |
 | Accessibility: Win Launcher screen lock (optional, double-tap to lock the "accessibility" way) | Presses Android's lock-screen action, instantly. It reads nothing on screen. Some banking and UPI apps refuse to open while it is on. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, double-tap to lock the "device admin" way) | Turning the screen off, instantly. After such a lock Android asks for your PIN once instead of your fingerprint, and many banking apps refuse to open. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |

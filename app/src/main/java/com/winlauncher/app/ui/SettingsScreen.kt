@@ -363,6 +363,15 @@ internal fun SettingsPageContent(
                 tr("The music tile shows the song playing with its controls; tapping it opens a player page with big art, a seek bar and the queue."),
                 tr("The music tile still shows the song and its controls; tapping it opens the app that is playing.")
             )
+            SectionTitle(tr("Library from"))
+            val libContext = androidx.compose.ui.platform.LocalContext.current
+            val libs = remember { com.winlauncher.app.core.MusicLibrary(libContext).sources() }
+            ListPicker(
+                listOf(tr("Automatic (Prism when it is installed)") to "") + libs.map { it.label to it.pkg },
+                state.musicLibrary.takeIf { pkg -> libs.any { it.pkg == pkg } } ?: "",
+                state.rounded
+            ) { state.musicLibrary = it }
+            Hint(tr("The library section of the music page shows this app's playlists and plays them. Apps that let only Android Auto in (Spotify, YouTube Music) cannot be used."))
             SwitchRow(tr("Album art in the player"), tr("The song's picture on the now playing page. Off leaves more room for the song and buttons."), state.playerArt, state.rounded) { state.playerArt = it }
             SwitchRow(tr("Album art on the tile"), tr("The song's picture fills the music tile, darkened so the song and buttons stay readable."), state.tileArt, state.rounded) { state.tileArt = it }
             if (!state.notificationAccess) ActionRow(tr("Allow notification access"), tr("Needed to see and control the music playing."), actions::openNotificationAccess)
@@ -622,6 +631,11 @@ private fun ActionCenterPage(state: LauncherState, actions: LauncherActions) {
         tr("The song playing or paused, with previous, play or pause, and next. Needs notification access."),
         state.mediaControls, state.rounded
     ) { state.mediaControls = it }
+    SwitchRow(
+        tr("Windows Phone status bar"),
+        tr("Win Launcher draws its own status bar on Start and its own pages: signal, wi-fi, battery and the time. Other apps keep Android's. Swipe down from the top edge to see Android's for a moment. Also a quick tile."),
+        state.winStatusBar, state.rounded
+    ) { state.winStatusBar = it }
     SwitchRow(
         tr("Brightness bar"),
         tr("A brightness slider under the quick tiles, with auto at its end, as on Windows 10 Mobile."),

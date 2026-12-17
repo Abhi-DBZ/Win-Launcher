@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -139,7 +138,7 @@ fun FolderPicker(
 
     Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }) {
         Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
                 BasicText(
                     if (isNew) tr("WIN SETTINGS") else tr("ADD APPS TO {0}", folderName.uppercase(Locale.getDefault())),
@@ -357,7 +356,7 @@ fun UpdateBanner(state: LauncherState, actions: LauncherActions) {
                     state.settingsOpen = true
                 }
         ) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(36.dp).background(p.accent, CircleShape), contentAlignment = Alignment.Center) {
                     Glyph(if (ready) Glyphs.check else Glyphs.download, androidx.compose.ui.graphics.Color.White, 18.dp)

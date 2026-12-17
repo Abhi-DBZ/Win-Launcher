@@ -814,6 +814,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         state.blackout = false
         window.attributes = window.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        if (state.winStatusBar) setWinStatusBar(true)
     }
 
     /** Puts the phone's own screen timeout back after the "screen off" lock. */
@@ -994,6 +995,14 @@ class MainActivity : ComponentActivity(), LauncherActions {
 
     override fun openUrl(url: String) {
         repo.openIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    override fun setWinStatusBar(on: Boolean) {
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let {
+            it.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (on) it.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            else it.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        }
     }
 
     override fun setDarkBars(dark: Boolean) {

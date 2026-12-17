@@ -16,7 +16,6 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
@@ -479,11 +478,18 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
     val queue = remember(version, np?.title) { live.mediaQueue() }
     val active = remember(version, np?.title) { live.activeQueueId() }
     val musicBackdrop: @Composable (() -> Float) -> Unit = { pos -> PageBackdrop(np?.art, state.animations, pos, drift = np?.playing == true) }
+    // The library of a music app that shares it (Prism...): connected while this page is open
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val library = remember { com.winlauncher.app.core.MusicLibrary(context) }
+    DisposableEffect(library) { onDispose { library.disconnect() } }
+    val folders = remember { androidx.compose.runtime.mutableStateListOf<com.winlauncher.app.core.MusicLibrary.Entry>() }
 
     MetroPage(
         app = tr("music"),
-        pivots = listOf(tr("now playing"), tr("queue")),
+        pivots = listOf(tr("now playing"), tr("queue"), tr("library")),
         onBack = onClose,
+        // Nothing playing: the library first
+        startPivot = if (np == null) 2 else 0,
         turnstile = state.animations,
         fillPage = { it == 0 && state.notificationAccess && np != null },
         // The song's picture fills the page behind the player, zooming slowly while it plays
@@ -494,6 +500,10 @@ fun MusicApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onC
             }
         )
     ) { page ->
+        if (page == 2) {
+            MusicLibraryPage(state, library, folders, actions) { }
+            return@MetroPage
+        }
         if (!state.notificationAccess) {
             Hint(tr("Win Launcher needs notification access to see and control the music playing. Nothing leaves your phone."))
             MetroButton(tr("allow"), state.rounded) { actions.openNotificationAccess() }
@@ -707,7 +717,10 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
         QuickSquareInfo("volume", Glyphs.volume, "", false, page(Settings.ACTION_SOUND_SETTINGS)) {
             panel(Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS)
         },
-        QuickSquareInfo("settings", Glyphs.gear, "", false, null) { open(Intent(Settings.ACTION_SETTINGS)) }
+        QuickSquareInfo("settings", Glyphs.gear, "", false, null) { open(Intent(Settings.ACTION_SETTINGS)) },
+        QuickSquareInfo("statusbar", Glyphs.statusBar, onOff(state.winStatusBar), state.winStatusBar, null) {
+            state.winStatusBar = !state.winStatusBar
+        }
     )
     // A swipe up anywhere puts it away, the panel following the finger (the list scrolls first when it is long)
     var drag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -759,7 +772,7 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             // Taps on empty parts must not reach Start underneath
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
         Column(
             Modifier.weight(1f).fillMaxWidth().nestedScroll(swipeUp).verticalScroll(rememberScrollState())
         ) {

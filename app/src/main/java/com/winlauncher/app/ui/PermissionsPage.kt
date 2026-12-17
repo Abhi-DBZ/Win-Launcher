@@ -74,7 +74,7 @@ fun permissionsOf(
         add(Perm(tr("Read SMS"), tr("Your conversations in the messaging app. Your messages app stays the default."), sms.canRead(), Manifest.permission.READ_SMS, askSms(Manifest.permission.READ_SMS)))
         add(Perm(tr("Send SMS"), tr("Replies from the messaging app."), sms.canSend(), Manifest.permission.SEND_SMS, askSms(Manifest.permission.SEND_SMS)))
         if (simSlots(context) > 1) {
-            add(Perm(tr("Phone state"), tr("Choosing SIM 1 or SIM 2 when you send a message."), sms.canSeeSims(), Manifest.permission.READ_PHONE_STATE, ask(Manifest.permission.READ_PHONE_STATE)))
+            add(Perm(tr("Phone state"), tr("Choosing SIM 1 or SIM 2 when you send a message, and the network type (4G, 5G) in the status bar."), sms.canSeeSims(), Manifest.permission.READ_PHONE_STATE, ask(Manifest.permission.READ_PHONE_STATE)))
         }
         if (Build.VERSION.SDK_INT >= 33) {
             add(Perm(tr("Notifications"), tr("The \"time's up\" alert of the timer."), TimerAlarm.canNotify(context), Manifest.permission.POST_NOTIFICATIONS, ask(Manifest.permission.POST_NOTIFICATIONS)))

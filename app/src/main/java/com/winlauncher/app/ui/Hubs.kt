@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -345,7 +344,7 @@ private fun AddGamePicker(state: LauncherState, repo: AppRepository, apps: List<
         apps.filter { !state.isGame(it) && it.key !in state.hidden }
     }
     Column(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { } }) {
-        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
         HubHeader(tr("add a game"), onClose)
         Box(Modifier.padding(horizontal = 20.dp)) { Hint(tr("Tap an app to put it in games.")) }
         Spacer(Modifier.height(8.dp))

@@ -153,6 +153,11 @@ class LauncherState(private val prefs: Prefs) {
     var mediaControls: Boolean
         get() = _mediaControls.value
         set(v) { _mediaControls.value = v; prefs.mediaControls = v }
+    private val _winStatusBar = mutableStateOf(prefs.winStatusBar)
+    /** Win Launcher's own Windows Phone status bar on its own screens, in place of Android's. */
+    var winStatusBar: Boolean
+        get() = _winStatusBar.value
+        set(v) { _winStatusBar.value = v; prefs.winStatusBar = v }
     private val _brightnessSlider = mutableStateOf(prefs.brightnessSlider)
     var brightnessSlider: Boolean
         get() = _brightnessSlider.value
@@ -334,6 +339,11 @@ class LauncherState(private val prefs: Prefs) {
         prefs.recents = next
     }
 
+    private val _musicLibrary = mutableStateOf(prefs.musicLibrary)
+    /** The app whose library the music page shows (a package); "" = Prism when installed, else the first that offers one. */
+    var musicLibrary: String
+        get() = _musicLibrary.value
+        set(v) { _musicLibrary.value = v; prefs.musicLibrary = v }
     private val _playerArt = mutableStateOf(prefs.playerArt)
     var playerArt: Boolean
         get() = _playerArt.value

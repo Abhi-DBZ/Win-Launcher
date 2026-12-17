@@ -76,7 +76,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -483,7 +482,7 @@ fun StartScreen(
             Packed(back.map { it!! }, lay.rows)
         } else null
         val layout = if (boxOpen) reflow!!.second else preview ?: packed
-        val statusTop = WindowInsets.statusBars.getTop(density)
+        val statusTop = WindowInsets.topBar.getTop(density)
         val navBottom = navBars.getBottom(density)
         LaunchedEffect(dragId) {
             if (dragId == null) return@LaunchedEffect
@@ -568,7 +567,7 @@ fun StartScreen(
                 .nestedScroll(pullDown)
                 .verticalScroll(scroll, enabled = state.phase == Phase.Idle)
         ) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
             Spacer(Modifier.height(state.topSpace.dp))
             if (!state.isDefaultHome) {
                 DefaultHomeCard(state.rounded, onOpenHomeSettings)

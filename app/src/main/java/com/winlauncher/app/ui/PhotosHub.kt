@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -631,7 +630,7 @@ private fun PhotoViewer(
             LaunchedEffect(show) { bar.animateTo(if (show) 1f else 0f, tween(220)) }
             // The date and album at the top
             Column(Modifier.fillMaxWidth().graphicsLayer { alpha = bar.value }) {
-                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
                 BasicText(
                     SimpleDateFormat("d MMMM yyyy · HH:mm", Locale.getDefault()).format(Date(current.takenMs)) + " · " + current.album,
                     style = textStyle(13, color = Color(0xFFCCCCCC)).copy(shadow = Shadow(Color.Black, blurRadius = 4f)),

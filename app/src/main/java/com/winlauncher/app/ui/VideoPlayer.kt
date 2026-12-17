@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -168,7 +167,7 @@ fun VideoPlayer(item: MediaItem, poster: ImageBitmap?, actions: LauncherActions,
                 // (Hidden controls are not there at all, so a tap on their place only brings them back)
                 // The title at the top, as on the launcher's pages
                 Column(Modifier.fillMaxWidth().graphicsLayer { alpha = fade.value }) {
-                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
                     Row(Modifier.padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(40.dp).plainClick(tr("Back")) { if (controls) onClose() else { controls = true; touch++ } }, contentAlignment = Alignment.Center) {
                             Glyph(Glyphs.back, Color.White, 20.dp)

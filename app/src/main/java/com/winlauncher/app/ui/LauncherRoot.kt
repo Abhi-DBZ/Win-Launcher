@@ -67,6 +67,8 @@ interface LauncherActions {
     fun openHomeSettings()
     fun openUrl(url: String)
     fun setDarkBars(dark: Boolean)
+    /** Hides Android's status bar on Win Launcher's screens while its own one is on (a swipe from the top shows it for a moment). */
+    fun setWinStatusBar(on: Boolean)
     /** Adds a favourite contact to the people tile (contact picker). */
     fun pickPerson()
     fun openPerson(person: Person)
@@ -188,6 +190,7 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
     }
 
     LaunchedEffect(palette.dark) { actions.setDarkBars(palette.dark) }
+    LaunchedEffect(state.winStatusBar) { actions.setWinStatusBar(state.winStatusBar) }
     val wallpaper = state.background == Background.Wallpaper
     LaunchedEffect(wallpaper) { actions.setShowWallpaper(wallpaper) }
     LaunchedEffect(state.portraitOnly) { actions.setPortraitOnly(state.portraitOnly) }
@@ -493,6 +496,8 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                         }
                     )
                 }
+                // Win Launcher's own status bar, over every page of its own
+                if (state.winStatusBar && !state.blackout) WinStatusBar(state, live)
                 // The "screen off" lock: black over everything until Android turns the screen off; a touch takes it away
                 if (state.blackout) {
                     BackHandler { actions.endBlackout() }

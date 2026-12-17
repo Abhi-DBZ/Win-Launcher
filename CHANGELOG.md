@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.9.46
+
+- **Windows Phone status bar**: an optional status bar drawn by Win Launcher on Start and its own pages, with signal,
+  network type, wi-fi, battery and the time. Turn it on with the new "status bar" quick tile in the action center, or in
+  Win Settings > action center. Other apps keep Android's bar; a swipe down from the top edge shows Android's for a moment.
+- **Music library**: the music page has a third section, library. It shows the playlists, mixes and recent songs of a
+  music app that shares its library, such as Prism for YouTube Music, with a search box. Tap a song and that app plays
+  it, even with the screen off. Pick the app in Win Settings > music. Now playing and queue work as before with any player.
+
 ## v0.9.45
 
 - **Phone settings**: hold an empty spot on Start for a fourth option that opens Android's own settings.

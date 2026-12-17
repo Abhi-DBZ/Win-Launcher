@@ -47,6 +47,16 @@ walks through the colours, the gestures and the optional live-tile permissions.
   </tr>
 </table>
 
+## What's new
+
+The latest additions; every version is in the [changelog](CHANGELOG.md).
+
+- **Photos**: a photos app of its own, with albums, favourites, an editor and a video player.
+- **Games** and **People**: a hub for each, and a contact card for everyone in your contacts.
+- **Messaging**: your SMS in the Windows Phone style, sorted into personal, transactions, OTPs and offers.
+- **Music library**: playlists and mixes from a music app that shares them, such as Prism.
+- **Windows Phone status bar**, **haptics** you can tune place by place, and **six more languages**.
+
 ## Features
 
 ### Start screen
@@ -54,12 +64,13 @@ walks through the colours, the gestures and the optional live-tile permissions.
   **resize** (a picker shows every shape that fits) or **unpin** it, with undo.
 - **Edit any tile or app**: name, icon (from any Nova/ADW/Lawnchair **icon pack**, or a **picture from your gallery** cut to a
   square), icon size, tile and name colour, and live or still.
-- **Hold an empty spot** on Start to add a widget or a tile, or to open Win Settings.
+- **Hold an empty spot** on Start to add a widget or a tile, or to open Win Settings or the phone's settings.
 - **In your language**: follows the phone, in English, Spanish, Portuguese (Brazil), French, German, Hindi and Russian.
-- **Folders** that open right on Start under their row, **widgets as tiles**, **contact tiles** and a **people tile**.
+- **Folders** that open right on Start under their row, **widgets as tiles** (picked from a list with previews),
+  **contact tiles** and a **people tile** whose faces turn over.
 - **Reply from a tile** *: answer the newest message (WhatsApp, Messages, Telegram...) in a box that swings down
   under the tile, without opening the app.
-- **Double-tap to lock** (optional) and **portrait only** (no rotate button on Start).
+- **Double-tap to lock** (optional, three ways to choose from) and **portrait only** (no rotate button on Start).
 - **Windows Phone status bar** (optional, also a quick tile): signal, network type, wi-fi, battery and the time, drawn by
   Win Launcher on Start and its own pages. Other apps keep Android's bar.
 
@@ -82,34 +93,39 @@ Live tiles move only while Start is on screen. Behind an app or with the screen 
 runs. **Weather** comes from [Open-Meteo](https://open-meteo.com) (free, no account), at most every 30 minutes.
 
 ### Built-in apps
-The weather, battery, steps, calendar, clock, storage, music, notes, calculator and phone tiles open small apps
-inside Win Launcher, in the Windows Phone style: swipe between pivots, with round buttons at the bottom.
+The photos, people, games, phone, messaging, music, calendar, clock, weather, battery, steps, storage, notes and
+calculator tiles open apps inside Win Launcher, in the Windows Phone style: swipe between pivots, with round buttons at the bottom.
 
 | App | Pivots |
 |---|---|
+| Photos | collection (by day), albums, favorites; pinch to zoom, select several to share or delete; an **editor** (crop, turn, light, colour, looks) that keeps the original; a **video player** |
+| People | all (A to Z with search), favorites, groups, recent, tile; a **contact card** with call, text, WhatsApp, email and your call history |
+| Games | played (with "continue playing"), collection, new; games are found by themselves |
 | Phone | history, speed dial, contacts (A to Z with search); keypad and search |
 | Messaging (off until turned on) | all, unread, personal, transactions, OTPs, offers; a conversation in speech blocks, "copy code", SIM 1 / SIM 2 |
 | Clock | alarms, world, timer (rings even with Win Launcher closed), stopwatch |
 | Music * | now playing (art, seek bar with time left, up next), queue, and a **library** from a music app that shares one, such as [Prism](https://github.com/Yigder/Prism) (YouTube Music): its playlists, mixes and search, played by that app |
-| Calendar | agenda (next 30 days), month |
+| Calendar | agenda (next 30 days, with a countdown to the next event), month |
 | Weather | now, hourly (24 h), daily (7 days) |
 | Battery | now (time to full or time left, current in mA), details (health, temperature, cycles), options |
 | Steps | today (by hour), history |
-| Storage, Notes | free and used space, apps by size; your notes |
+| Storage, Notes | space by kind (apps, photos, audio...), apps by size; your notes |
 | Calculator | standard, scientific, converter |
 
 **Action center** *: pull Start down for the time, battery, quick settings you choose and order, a brightness bar,
 the song playing with previous, play and next, and notifications by app (swipe one away or clear all). Each built-in app can be turned off, so its tile opens the
-phone's own app instead.
+phone's own app instead, and the photos tile can open any gallery you like.
 
 ### App list and motion
 - **A to Z list** with letter boxes that stay pinned while you scroll, a **letter square** on the right to drag
   through the list, and a **letter grid** to jump.
-- **Search** by name, any word or **initials** (`gm` finds Google Maps), **voice search** and web search.
+- **Search** by name, any word or **initials** (`gm` finds Google Maps), **voice search** and web search. It also finds contacts,
+  messages (with the messaging app on) and every Win Settings option.
 - Hold an app to **pin**, **edit**, add to a **folder**, **hide** (lock hidden apps with your fingerprint), see its
   **shortcuts**, or **uninstall**. Pin several at once with the select icon.
 - **Turnstile**: tiles swing away row by row when an app opens, and swing back when you return.
 - **Tilt**: a tile leans toward the spot you press. **Flip**: live tiles turn over.
+- **Haptics**: short taps on tiles, letters, keys, sliders and more; light, normal or strong, and each place on or off.
 - The whole launcher uses **Selawik**, Microsoft's open-licensed font made to match Segoe UI.
 
 ### Win Settings
@@ -119,7 +135,7 @@ Laid out like Windows Phone settings, and the first row of the app list:
 - **tiles**: tiles per row, spacing, square or rounded corners, icon packs.
 - **applications**: one page per built-in app with its options and its tile on Start, plus folders, widgets and contact
   tiles.
-- **gestures+animations**, **permissions** (all in one place, with allow all), **hidden apps**, **backup** (save and
+- **gestures+animations**, **haptics**, **permissions** (all in one place, with allow all), **hidden apps**, **backup** (save and
   restore to a file), **updates** (in-app updates from GitHub, with a notice when a new version is out).
 
 ## What it does not do
@@ -146,7 +162,7 @@ Every release is signed with the same key, so new versions install over the old 
 |---|---|
 | See all installed apps | A launcher lists every app. |
 | Ask to uninstall apps | The "uninstall" item in the app list. Android still asks you first. |
-| Internet | Only for the weather tile's forecast from Open-Meteo. |
+| Internet | The weather forecast from Open-Meteo, checking GitHub for a new version of Win Launcher, and a playlist's cover when the music app gives only a web link to it. |
 | Approximate location (optional, asked only if you choose it) | Weather for where you are, instead of a city you picked. |
 | Calendar (optional, asked only if you choose it) | The next event on the calendar tile. |
 | Physical activity (optional, asked only if you pin the steps tile) | Reading the phone's step counter. |
@@ -170,9 +186,8 @@ Every release is signed with the same key, so new versions install over the old 
 | Accessibility: Win Launcher screen lock (optional, double-tap to lock the "accessibility" way) | Presses Android's lock-screen action, instantly. It reads nothing on screen. Some banking and UPI apps refuse to open while it is on. |
 | Screen lock, a device admin with only the "lock the screen" policy (optional, double-tap to lock the "device admin" way) | Turning the screen off, instantly. After such a lock Android asks for your PIN once instead of your fingerprint, and many banking apps refuse to open. Turn the switch off before uninstalling: Android does not uninstall an active device admin. |
 
-Win Launcher collects nothing and has no analytics. The only thing that ever leaves the phone is the place for
-the weather forecast (a city's coordinates, or your approximate location), and only while a weather tile is on
-Start. Your layout, settings, messages and photos stay on the phone; pictures you pick are copied into the app's
+Win Launcher collects nothing and has no analytics. The only thing about you that it sends is the place for the
+weather forecast (a city's coordinates, or your approximate location), and only while a weather tile is on Start. Your layout, settings, messages and photos stay on the phone; pictures you pick are copied into the app's
 own storage.
 
 ## Build from source

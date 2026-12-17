@@ -25,6 +25,7 @@ import java.util.TimeZone;
 /** Fills the test phone with made-up people, calls, messages, events and photos. Numbers are from the 555-01xx range kept for fiction. */
 public class SeedActivity extends Activity {
     static final String TAG = "DemoSeed";
+    private static boolean started;
     static final String[] NAMES = {"Maya Chen", "Nora Lind", "Oliver Grant", "Priya Desai", "Theo Martin", "Ana Costa", "Ben Walker", "Clara Novak",
         "Daniel Reyes", "Elif Kaya", "Felix Braun", "Grace Okoro", "Hugo Silva", "Isla Moore", "Jonas Berg", "Kira Sato", "Leo Rossi", "Zoe Adams"};
 
@@ -41,6 +42,8 @@ public class SeedActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (started) return;  // the screen can be made twice; the data only once
+        started = true;
         new Thread(() -> {
             step("contacts", this::contacts);
             step("calls", this::calls);

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.jpg" width="100%" alt="Win Launcher: a Windows Phone style Start screen on Android, shown on three phones">
+  <img src="docs/banner.jpg" width="100%" alt="Win Launcher: a Windows Phone style Start screen on Android, with the music and photos pages">
 </p>
 
 <p align="center">
@@ -40,12 +40,26 @@ walks through the colours, the gestures and the optional live-tile permissions.
     <td align="center"><img src="docs/screens/letters.jpg" width="200" alt="Letter grid"><br><sub>Tap a letter to jump</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screens/action-center.jpg" width="200" alt="Action center"><br><sub>Action center: pull Start down</sub></td>
+    <td align="center"><img src="docs/screens/action-center.jpg" width="200" alt="Action center with quick settings, music and notifications"><br><sub>Action center: pull Start down</sub></td>
     <td align="center"><img src="docs/screens/tile-sizes.jpg" width="200" alt="Tile size picker"><br><sub>Pick any tile size</sub></td>
-    <td align="center"><img src="docs/screens/app-menu.jpg" width="200" alt="App menu with shortcuts"><br><sub>Hold an app: shortcuts, pin, folders</sub></td>
-    <td></td>
+    <td align="center"><img src="docs/screens/app-menu.jpg" width="200" alt="Menu of an app in the app list"><br><sub>Hold an app: pin, edit, hide</sub></td>
+    <td align="center"><img src="docs/screens/calendar.jpg" width="200" alt="Calendar agenda"><br><sub>Calendar: what is next</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screens/photos.jpg" width="200" alt="Photos grouped by day"><br><sub>Photos, by day</sub></td>
+    <td align="center"><img src="docs/screens/photo-editor.jpg" width="200" alt="Photo editor with crop tools"><br><sub>Crop, adjust and looks</sub></td>
+    <td align="center"><img src="docs/screens/people.jpg" width="200" alt="People list"><br><sub>People</sub></td>
+    <td align="center"><img src="docs/screens/contact-card.jpg" width="200" alt="Contact card with call, text and email"><br><sub>Contact card</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screens/games.jpg" width="200" alt="Games list with the last played game on top"><br><sub>Games</sub></td>
+    <td align="center"><img src="docs/screens/music.jpg" width="200" alt="Music page with cover and controls"><br><sub>Music: now playing</sub></td>
+    <td align="center"><img src="docs/screens/music-library.jpg" width="200" alt="Playlists and mixes from a music player"><br><sub>Your music player's library</sub></td>
+    <td align="center"><img src="docs/screens/messaging.jpg" width="200" alt="List of text conversations"><br><sub>Messaging</sub></td>
   </tr>
 </table>
+
+<sub>Taken on a test phone; the people, messages and songs are made up.</sub>
 
 ## What's new
 

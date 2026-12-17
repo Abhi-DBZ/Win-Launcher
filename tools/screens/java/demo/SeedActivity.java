@@ -64,6 +64,10 @@ public class SeedActivity extends Activity {
                 .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, number(i)).withValue(ContactsContract.CommonDataKinds.Phone.TYPE, 2).build());
             ops.add(ContentProviderOperation.newInsert(data).withValueBackReference(raw, 0).withValue(mime, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
                 .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, NAMES[i].toLowerCase().replace(' ', '.') + "@example.com").withValue(ContactsContract.CommonDataKinds.Email.TYPE, 1).build());
+            byte[] face = null;
+            try { face = read(getAssets().open("faces/" + i + ".jpg")); } catch (Exception none) { }
+            if (face != null) ops.add(ContentProviderOperation.newInsert(data).withValueBackReference(raw, 0).withValue(mime, ContactsContract.CommonDataKinds.Photo.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.Photo.PHOTO, face).build());
             getContentResolver().applyBatch(ContactsContract.AUTHORITY, ops);
         }
         StringBuilder s = new StringBuilder();

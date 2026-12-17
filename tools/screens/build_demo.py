@@ -35,6 +35,9 @@ PHOTOS = [  # Lorem Picsum ids, album, days ago, hour
     (102, 'Food', 20, 13), (292, 'Food', 20, 12), (312, 'Food', 21, 11), (429, 'Food', 22, 11), (1025, 'Camera', 23, 10), (1074, 'Camera', 24, 10), (1084, 'Camera', 25, 10),
 ]
 
+# Contact number -> Lorem Picsum id
+FACES = {0: 1025, 1: 1039, 2: 237, 3: 152, 5: 1062, 6: 433, 8: 582, 9: 106, 11: 1074, 12: 1015, 14: 593, 16: 429}
+
 def icon_xml(path, color, tint):
     # 24x24 glyph in the middle of the 108dp adaptive icon layer
     return f'''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
@@ -86,9 +89,16 @@ def build(pkg, name, color, path, kind, dex):
             except Exception as e:
                 print('photo', pid, e); continue
             ex = Image.Exif(); t = (today - datetime.timedelta(days=ago)).replace(hour=hour, minute=n % 60)
-            ex[0x0132] = t.strftime('%Y:%m:%d %H:%M:%S'); ex.get_ifd(0x8769)[0x9003] = ex[0x0132]
+            ex[0x0132] = t.strftime('%Y:%m:%d %H:%M:%S'); ex.get_ifd(0x8769).update({0x9003: ex[0x0132], 0x9011: '+00:00'})
             im.save(f'{d}/assets/photos/{n:02d}_{album}.jpg', quality=90, exif=ex); n += 1
         print(n, 'photos')
+        # Contact pictures: animals and places, never real people
+        os.makedirs(f'{d}/assets/faces')
+        for i, pid in FACES.items():
+            try:
+                req = urllib.request.Request(f'https://picsum.photos/id/{pid}/600/600.jpg', headers={'User-Agent': 'demo-screenshots'})
+                open(f'{d}/assets/faces/{i}.jpg', 'wb').write(urllib.request.urlopen(req, timeout=40).read())
+            except Exception as e: print('face', pid, e)
     launcher = '' if kind == 'seed' else '<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>'
     act = 'demo.SeedActivity' if kind == 'seed' else 'demo.DemoActivity'
     w('AndroidManifest.xml', f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionCode="1" android:versionName="1">

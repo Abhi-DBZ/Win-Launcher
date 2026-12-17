@@ -69,6 +69,7 @@ def calm():
 def rgb(h): v = 0xFF000000 | int(h, 16); return v - 2**32
 def start(values, settle=5):
     sh(f'am force-stop {PKG}'); prefs('win_launcher', values); sh(f'am force-stop {PKG}')
+    sh('am start-foreground-service demo.tunes/demo.TunesService')  # the song starts over
     sh(f'am start -n {PKG}/.MainActivity'); time.sleep(settle); calm()
 
 def keys():
@@ -87,7 +88,8 @@ def setup():
     sh('settings put system time_12_24 24; settings put system screen_off_timeout 1800000; svc power stayon true; cmd uimode night yes')
     sh("date $(date +%m%d)1024$(date +%Y)")
     sh('cmd overlay enable com.android.internal.systemui.navbar.gestural; settings put secure show_ime_with_hard_keyboard 0')
-    sh('dumpsys battery unplug; dumpsys battery set level 78')
+    sh('dumpsys battery unplug; dumpsys battery set status 3; dumpsys battery set level 78')
+    print('network', adb('emu', 'network', 'speed', 'lte'), adb('emu', 'gsm', 'data', 'home'))
     for a in sorted(glob.glob(APKS + '/*.apk')): print(os.path.basename(a), adb('install', '-r', '-g', a, timeout=240).strip()[-60:])
     sh('appops set demo.seed WRITE_SMS allow')
     for op in ('WRITE_SETTINGS', 'GET_USAGE_STATS'): sh(f'appops set {PKG} {op} allow')
@@ -129,11 +131,11 @@ def main():
     played = {'demo.stardrift': 1, 'demo.tinygolf': 20, 'demo.blockcity': 50, 'demo.wordgarden': 120}
     base = {
         'accent': rgb('0050EF'), 'columns': 6, 'tile_gap': 6, 'top_space': 8, 'onboarded': True, 'settings_tile_added': True, 'auto_update': False, 'win_status_bar': True,
-        'messages_on': True, 'tile_art': True, 'haptics': 0, 'show_recents': False, 'tile_motion': 'flip', 'idle_tiles': False,
+        'messages_on': True, 'tile_art': True, 'haptics': 0, 'show_recents': False, 'tile_motion': 'flip', 'idle_tiles': False, 'music_library': 'demo.tunes',
         'tiles': json.dumps([{'id': i + 1, 'key': k, 'size': s} for i, (k, s) in enumerate(tiles) if k]),
         'people': json.dumps([{'lookup': a, 'name': b} for a, b in people[:12]]),
         'last_opened': '\n'.join(f'{K[p]}\t{now - h * 3600000}' for p, h in played.items() if p in K),
-        'notes': json.dumps([{'id': 1, 'text': 'Lake: blanket, sandwiches, coffee', 'updated': now - 900000}]),
+        'notes': json.dumps([{'id': 1, 'text': 'Picnic at the lake\nblanket, sandwiches, coffee, the blue frisbee', 'updated': now - 900000}]),
     }
     colours = dict(zip([k for k, _ in tiles], ['0050EF', '00A37A', 'E3008C', '0050EF', '008A00', '647687', 'D80073', '1BA1E2', 'FA6800', '60A917',
                                               '6A00FF', '107C10', '00ABA9', 'F0A30A', '2B6CB0', 'E51400', '76608A', 'F0A30A', '825A2C', '1BA1E2', '555555']))
@@ -157,7 +159,13 @@ def main():
     scene('letters', letters)
     def menu(): apps(); return tap('Chatter', hold=True)
     scene('app-menu', menu)
-    scene('action-center', lambda: swipe(540, 700, 540, 1900, 300), colourful)
+    def pulled():
+        for n, (y1, y2, ms) in enumerate(((900, 2000, 900), (1300, 2200, 1500), (600, 2200, 500))):
+            swipe(540, y1, 540, y2, ms); shot(f'debug/pull{n}')
+            if any(find(w, exact=False) for w in ('brightness', 'torch', 'all settings', 'clear all')): return True
+            print('no action center', [x.get('text') or x.get('content-desc') for x in nodes() if x.get('text') or x.get('content-desc')][:50])
+        return False
+    scene('action-center', pulled, colourful)
     def opened(tile, *then):
         def go():
             if not tap(tile): return False
@@ -186,9 +194,9 @@ def main():
     scene('calendar', opened('Calendar'), colourful)
     def sizes():
         if not tap('Notes', hold=True): return False
-        shot('debug/edit'); return tap('Resize', exact=False)
+        shot('debug/edit'); return tap('Change the size of', exact=False)
     scene('tile-sizes', sizes, colourful)
-    scene('hold-menu', lambda: (swipe(540, 1900, 540, 400), sh('input swipe 300 2050 300 2050 900'), time.sleep(2))[0], colourful)
+    scene('hold-menu', lambda: (swipe(540, 1500, 540, 1250, 600), sh('input swipe 300 2240 300 2240 900'), time.sleep(2))[0], colourful)
     open(OUT + '/debug/logcat.txt', 'w', encoding='utf-8').write(sh('logcat -d *:E')[-300000:])
     open(OUT + '/debug/crash.txt', 'w', encoding='utf-8').write(sh('logcat -b crash -d'))
 

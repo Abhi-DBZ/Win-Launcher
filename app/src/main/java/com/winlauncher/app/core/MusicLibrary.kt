@@ -106,18 +106,10 @@ class MusicLibrary(context: Context) {
         cont.invokeOnCancellation { main.post { runCatching { b.unsubscribe(id, cb) } } }
     }
 
-    suspend fun search(query: String): List<Entry> = suspendCancellableCoroutine { cont ->
-        val b = browser?.takeIf { it.isConnected }
-        if (b == null) { cont.resume(emptyList()); return@suspendCancellableCoroutine }
-        val cb = object : MediaBrowser.SearchCallback() {
-            override fun onSearchResult(q: String, extras: android.os.Bundle?, items: MutableList<MediaBrowser.MediaItem>) {
-                if (cont.isActive) cont.resume(items.map(::entry))
-            }
-            override fun onError(q: String, extras: android.os.Bundle?) {
-                if (cont.isActive) cont.resume(emptyList())
-            }
-        }
-        if (runCatching { b.search(query, null, cb) }.isFailure && cont.isActive) cont.resume(emptyList())
+    /** Asks the app to find and play [query] (a song, artist or album), as a car's voice search does. */
+    fun playSearch(query: String): Boolean {
+        val c = controller ?: return false
+        return runCatching { c.transportControls.playFromSearch(query, android.os.Bundle()) }.isSuccess
     }
 
     /** Asks the app to play it; the app keeps playing with the screen off, as it does for a car. */

@@ -1422,13 +1422,12 @@
 "Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip.": "Spotify और YouTube Music पहले जैसे ही चलते रहेंगे: जो चल रहा है वह \"अभी चल रहा है\" में दिखता है, चलाने, रोकने और आगे बढ़ाने के साथ।",
 "{0} lets only Android Auto see its library. Pick another app in Win Settings > music.": "{0} अपनी लाइब्रेरी सिर्फ़ Android Auto को दिखाता है। Win सेटिंग > म्यूज़िक में कोई दूसरा ऐप चुनें।",
 "Opening {0}...": "{0} खुल रहा है...",
-"search songs, artists, albums": "गाने, कलाकार, एल्बम खोजें",
 "loading...": "लोड हो रहा है...",
-"results": "नतीजे",
 "Nothing found.": "कुछ नहीं मिला।",
 "Nothing here yet.": "यहाँ अभी कुछ नहीं है।",
 "play all": "सब चलाएँ",
 "from {0}##music library": "{0} से",
+"play a song, artist or album": "कोई गाना, कलाकार या एल्बम चलाएँ",
 "add to folder:": "फ़ोल्डर में जोड़ें:",
 "shortcuts:": "शॉर्टकट:"
 }

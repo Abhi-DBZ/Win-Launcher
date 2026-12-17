@@ -1422,13 +1422,12 @@
 "Spotify and YouTube Music keep working as now: what plays shows under now playing, with play, pause and skip.": "Spotify und YouTube Music funktionieren weiter wie bisher: Was läuft, steht unter „Wiedergabe“, mit Abspielen, Pause und Überspringen.",
 "{0} lets only Android Auto see its library. Pick another app in Win Settings > music.": "{0} lässt nur Android Auto seine Mediathek sehen. Wähle eine andere App unter Win-Einstellungen > Musik.",
 "Opening {0}...": "{0} wird geöffnet...",
-"search songs, artists, albums": "Titel, Künstler, Alben suchen",
 "loading...": "wird geladen...",
-"results": "Ergebnisse",
 "Nothing found.": "Nichts gefunden.",
 "Nothing here yet.": "Hier ist noch nichts.",
 "play all": "alle abspielen",
 "from {0}##music library": "von {0}",
+"play a song, artist or album": "Titel, Künstler oder Album abspielen",
 "add to folder:": "zu ordner hinzufügen:",
 "shortcuts:": "verknüpfungen:"
 }

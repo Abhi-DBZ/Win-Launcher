@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -43,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.winlauncher.app.core.MusicLibrary
 import com.winlauncher.app.core.tr
 import com.winlauncher.app.data.LauncherState
-import kotlinx.coroutines.launch
 
 /** How many items each section shows on the library's first page before "more". */
 private const val SECTION_SHOWN = 6
@@ -91,43 +89,30 @@ fun ColumnScope.MusicLibraryPage(
         style = textStyle(13, color = p.muted),
         modifier = Modifier.padding(bottom = 10.dp)
     )
-    // Search: results show above the sections until the box is cleared
+    // Type a song, artist or album: the app finds it and plays it (Android lets other apps search a library only
+    // this way, as a car's voice search does)
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<MusicLibrary.Entry>?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     BasicTextField(
         value = query,
-        onValueChange = { query = it; if (it.isBlank()) results = null },
+        onValueChange = { query = it },
         singleLine = true,
         textStyle = textStyle(15, color = p.fg),
         cursorBrush = SolidColor(p.accent),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = {
             val q = query.trim()
-            if (q.isNotEmpty()) {
-                focus.clearFocus()
-                searching = true
-                scope.launch { results = lib.search(q); searching = false }
-            }
+            if (q.isNotEmpty() && lib.playSearch(q)) { focus.clearFocus(); query = ""; onPlayed() }
         }),
         modifier = Modifier.fillMaxWidth(),
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().border(2.dp, p.muted, shapeOf(state.rounded)).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                if (query.isEmpty()) BasicText(tr("search songs, artists, albums"), style = textStyle(15, color = p.muted))
+                if (query.isEmpty()) BasicText(tr("play a song, artist or album"), style = textStyle(15, color = p.muted))
                 inner()
             }
         }
     )
     Spacer(Modifier.height(10.dp))
-    if (searching) Hint(tr("loading..."))
-    results?.let { list ->
-        LibraryHeader(tr("results"))
-        if (list.isEmpty()) Hint(tr("Nothing found."))
-        list.take(40).forEach { e -> LibraryRow(e, lib, state.rounded) { if (e.folder) stack.add(e) else play(e) } }
-        Spacer(Modifier.height(8.dp))
-    }
     // The app's own sections (Prism: home, made for you, recents, library), each with its first few items
     val sections by produceState<List<MusicLibrary.Entry>?>(null, lib.root) {
         value = lib.root?.let { lib.children(it) } ?: emptyList()

@@ -54,7 +54,7 @@ The latest additions; every version is in the [changelog](CHANGELOG.md).
 - **Photos**: a photos app of its own, with albums, favourites, an editor and a video player.
 - **Games** and **People**: a hub for each, and a contact card for everyone in your contacts.
 - **Messaging**: your SMS in the Windows Phone style, sorted into personal, transactions, OTPs and offers.
-- **Music library**: playlists and mixes from a music app that shares them, such as Prism.
+- **Music library**: playlists and mixes from your music player, when it shares them.
 - **Windows Phone status bar**, **haptics** you can tune place by place, and **six more languages**.
 
 ## Features
@@ -104,7 +104,7 @@ calculator tiles open apps inside Win Launcher, in the Windows Phone style: swip
 | Phone | history, speed dial, contacts (A to Z with search); keypad and search |
 | Messaging (off until turned on) | all, unread, personal, transactions, OTPs, offers; a conversation in speech blocks, "copy code", SIM 1 / SIM 2 |
 | Clock | alarms, world, timer (rings even with Win Launcher closed), stopwatch |
-| Music * | now playing (art, seek bar with time left, up next), queue, and a **library** from a music app that shares one, such as [Prism](https://github.com/Yigder/Prism) (YouTube Music): its playlists, mixes and search, played by that app |
+| Music * | now playing (art, seek bar with time left, up next), queue, and a **library** from a music player that shares one: its playlists and mixes, played by that player |
 | Calendar | agenda (next 30 days, with a countdown to the next event), month |
 | Weather | now, hourly (24 h), daily (7 days) |
 | Battery | now (time to full or time left, current in mA), details (health, temperature, cycles), options |

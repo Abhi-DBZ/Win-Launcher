@@ -869,6 +869,8 @@ private fun LockScreenPage(state: LauncherState, actions: LauncherActions) {
     if (state.lockPicture == "start") Hint(tr("Uses the photo of the Photo look in start+theme; without one, your accent colour."))
     SectionTitle(tr("Shows"))
     SwitchRow(tr("Music"), tr("While a song plays, a strip with the song and buttons slides down from the top."), state.lockMusic, state.rounded) { state.lockMusic = it }
+    SwitchRow(tr("Weather"), tr("The temperature and sky, from the weather tile, in one short row with the steps."), state.lockWeather, state.rounded) { state.lockWeather = it }
+    SwitchRow(tr("Steps"), tr("Today's steps, from the steps tile's step counter."), state.lockSteps, state.rounded) { state.lockSteps = it }
     SwitchRow(tr("Next event"), tr("Your next event from the calendar, today or tomorrow."), state.lockEvent, state.rounded) { state.lockEvent = it }
     SwitchRow(tr("Unread counts"), tr("The apps with new notifications, each with its count (needs notification access)."), state.lockCounts, state.rounded) { state.lockCounts = it }
     if (state.lockCounts) {

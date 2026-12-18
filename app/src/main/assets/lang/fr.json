@@ -1490,6 +1490,9 @@
 "app icons": "icônes des applis",
 "White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one.": "Icônes blanches, comme sur Windows Phone : messages, e-mail, agenda et appels ont la leur ; les autres applis, leur icône monochrome si elles en ont une.",
 "Over a light picture, the time, date and icons turn black so they stay easy to read.": "Sur une image claire, l'heure, la date et les icônes passent en noir pour rester lisibles.",
+"{0} steps": "{0} pas",
+"The temperature and sky, from the weather tile, in one short row with the steps.": "La température et le ciel, depuis la vignette météo, sur une courte ligne avec les pas.",
+"Today's steps, from the steps tile's step counter.": "Les pas du jour, depuis le podomètre de la vignette pas.",
 "add to folder:": "ajouter à un dossier :",
 "shortcuts:": "raccourcis :"
 }

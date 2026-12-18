@@ -1490,6 +1490,9 @@
 "app icons": "значки приложений",
 "White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one.": "Белые значки, как в Windows Phone: у сообщений, почты, календаря и звонков свои; у других приложений — одноцветный значок, если он есть.",
 "Over a light picture, the time, date and icons turn black so they stay easy to read.": "На светлой картинке время, дата и значки становятся чёрными, чтобы их было легко читать.",
+"{0} steps": "{0} шагов",
+"The temperature and sky, from the weather tile, in one short row with the steps.": "Температура и небо с плитки погоды, в одной короткой строке с шагами.",
+"Today's steps, from the steps tile's step counter.": "Шаги за сегодня, со счётчика плитки шагов.",
 "add to folder:": "добавить в папку:",
 "shortcuts:": "ярлыки:"
 }

@@ -139,6 +139,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("lock_counts", true)
         set(v) = sp.edit().putBoolean("lock_counts", v).apply()
 
+    /** The weather and today's steps, in one short row under the date (each only when its tile has data). */
+    var lockWeather: Boolean
+        get() = sp.getBoolean("lock_weather", true)
+        set(v) = sp.edit().putBoolean("lock_weather", v).apply()
+    var lockSteps: Boolean
+        get() = sp.getBoolean("lock_steps", true)
+        set(v) = sp.edit().putBoolean("lock_steps", v).apply()
+
     /** The unread counts' icons: "white" (line icons, as on Windows Phone) or "apps" (the apps' own icons). */
     var lockIcons: String
         get() = sp.getString("lock_icons", null) ?: "white"

@@ -176,10 +176,25 @@ class LiveInfo(private val context: Context) : SensorEventListener {
 
     private fun startSteps() {
         if (sensorOn || !hasStepPermission()) return
+        // The lock screen counts with its own LiveInfo: pick up what it (or an earlier run) saved
+        reloadSteps()
         val sm = context.getSystemService(SensorManager::class.java) ?: return
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
         // Batched: the sensor hub reports every 30 s at most instead of waking the phone for each step
         sensorOn = sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, 30_000_000)
+    }
+
+    private fun reloadSteps() {
+        stepDay = stepPrefs.getString("day", "") ?: ""
+        stepBase = stepPrefs.getLong("base", 0L)
+        stepLast = stepPrefs.getLong("last", -1L)
+        stepHistory.clear()
+        stepHistory.putAll(parseHistory(stepPrefs.getString("history", null)))
+        hourDay = stepPrefs.getString("hour_day", "") ?: ""
+        hourSteps = stepPrefs.getString("hours", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 24 }?.toIntArray() ?: IntArray(24)
+        hourLastSteps = stepPrefs.getInt("hour_last_steps", -1)
+        hourLastMs = stepPrefs.getLong("hour_last_ms", 0L)
     }
 
     private fun stopSteps() {

@@ -84,6 +84,7 @@ import com.winlauncher.app.service.NotificationHub
 import com.winlauncher.app.ui.Glyph
 import com.winlauncher.app.ui.Glyphs
 import com.winlauncher.app.ui.textStyle
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -101,6 +102,7 @@ import kotlin.math.abs
  */
 class LockActivity : ComponentActivity() {
     private lateinit var live: LiveInfo
+    private lateinit var weather: com.winlauncher.app.core.WeatherRepository
     private val curtain = Animatable(0f)
     /** Bumped to make the curtain fly away (an unlock happened behind it) or come back down (a new lock). */
     private var liftSignal by mutableIntStateOf(0)
@@ -120,6 +122,7 @@ class LockActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         showOverLock()
         live = LiveInfo(applicationContext)
+        weather = com.winlauncher.app.core.WeatherRepository(applicationContext)
         // Back does nothing here, as on a lock screen
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() {} })
         androidx.core.content.ContextCompat.registerReceiver(this, presentReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -136,6 +139,7 @@ class LockActivity : ComponentActivity() {
                 live = live, picture = look.picture, accent = Color(prefs.accent),
                 bottomLight = look.bottomLight, topLight = look.topLight, appIcons = prefs.lockIcons == "apps",
                 showMusic = prefs.lockMusic, showEvent = prefs.lockEvent, showCounts = prefs.lockCounts,
+                weather = if (prefs.lockWeather) weather else null, showSteps = prefs.lockSteps,
                 curtain = curtain, liftSignal = liftSignal, resetSignal = resetSignal, dropSignal = dropSignal,
                 onGone = ::afterLift
             )
@@ -151,6 +155,8 @@ class LockActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         live.start()
+        // The weather tile's forecast, fetched again only if it is old (as the tile does)
+        if (Prefs(this).lockWeather && weather.hasPlace) lifecycleScope.launch { runCatching { weather.refresh() } }
     }
 
     override fun onResume() {
@@ -269,6 +275,8 @@ private fun LockContent(
     showMusic: Boolean,
     showEvent: Boolean,
     showCounts: Boolean,
+    weather: com.winlauncher.app.core.WeatherRepository?,
+    showSteps: Boolean,
     curtain: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     liftSignal: Int,
     resetSignal: Int,
@@ -379,13 +387,16 @@ private fun LockContent(
             // A shade at the bottom, where the time and date sit: dark under white text, light under black text
             val shade = if (bottomLight) Color.White else Color.Black
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 0.8f to shade.copy(alpha = 0.35f), 1f to shade.copy(alpha = 0.5f))))
-            LockFace(live, showMusic, showEvent, showCounts, if (bottomLight) Color.Black else Color.White, topLight, appIcons)
+            LockFace(live, showMusic, showEvent, showCounts, if (bottomLight) Color.Black else Color.White, topLight, appIcons, weather, showSteps)
         }
     }
 }
 
 @Composable
-private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, showCounts: Boolean, ink: Color, topLight: Boolean, appIcons: Boolean) {
+private fun LockFace(
+    live: LiveInfo, showMusic: Boolean, showEvent: Boolean, showCounts: Boolean, ink: Color, topLight: Boolean, appIcons: Boolean,
+    weather: com.winlauncher.app.core.WeatherRepository?, showSteps: Boolean
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -420,6 +431,7 @@ private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, sho
             BasicText(time, style = textStyle(92, FontWeight.ExtraLight, ink))
             BasicText(weekday, style = textStyle(21, FontWeight.Light, ink))
             BasicText(day, style = textStyle(21, FontWeight.Light, ink))
+            WeatherSteps(weather, if (showSteps) live.stepsToday else null, ink)
             val event = live.nextEvent
             if (showEvent && event != null && event.startMs - now < 24 * 3600_000L && (event.endMs > now || event.allDay)) {
                 Spacer(Modifier.height(14.dp))
@@ -429,6 +441,38 @@ private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, sho
             if (showCounts) Counts(ink, appIcons)
         }
     }
+}
+
+/** One short row under the date: "13° Cloudy" and "6,240 steps", each only when there is something to show. */
+@Composable
+private fun WeatherSteps(weather: com.winlauncher.app.core.WeatherRepository?, steps: Int?, ink: Color) {
+    // Only a recent forecast (the weather tile refreshes it; an old one would be wrong)
+    val fresh = weather != null && System.currentTimeMillis() - weather.fetchedAt < 6 * 3600_000L
+    val now = if (fresh) weather?.weather else null
+    val fahrenheit = weather?.fahrenheit == true
+    if (now == null && steps == null) return
+    Spacer(Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (now != null) {
+            val parser = com.winlauncher.app.core.WeatherParser
+            Glyph(skyIcon(now.code), ink, 20.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText("${parser.temp(now.tempC, fahrenheit)} ${parser.describe(now.code)}", style = textStyle(15, color = ink), maxLines = 1)
+        }
+        if (now != null && steps != null) Spacer(Modifier.width(20.dp))
+        if (steps != null) {
+            Glyph(Glyphs.steps, ink, 20.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText(tr("{0} steps", java.text.NumberFormat.getIntegerInstance().format(steps)), style = textStyle(15, color = ink), maxLines = 1)
+        }
+    }
+}
+
+/** The launcher's line icon for a weather code (Open-Meteo / WMO). */
+private fun skyIcon(code: Int) = when (code) {
+    0, 1 -> Glyphs.sun
+    in 51..67, in 80..82, in 95..99 -> Glyphs.rain
+    else -> Glyphs.cloud
 }
 
 /** "12:00 - 14:00, Boathouse", with "tomorrow" in front when it is not today. */

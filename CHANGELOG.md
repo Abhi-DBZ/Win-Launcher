@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.52
+
+- **Lock screen weather and steps**: one short row under the date with the temperature and sky from the weather tile and
+  today's steps, each with its own switch in Win Settings > lock screen. Each shows only when its tile has data.
+
 ## v0.9.51
 
 - **Lock screen icons**: the unread counts use white icons, as on Windows Phone: messages, mail, calendar and calls get

@@ -1490,6 +1490,9 @@
 "app icons": "ऐप आइकन",
 "White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one.": "सफ़ेद आइकन, Windows Phone की तरह: मैसेज, मेल, कैलेंडर और कॉल के अपने आइकन; बाकी ऐप्स का एक-रंग वाला आइकन, अगर हो।",
 "Over a light picture, the time, date and icons turn black so they stay easy to read.": "हल्की तस्वीर पर समय, तारीख और आइकन काले हो जाते हैं ताकि आसानी से पढ़े जा सकें।",
+"{0} steps": "{0} कदम",
+"The temperature and sky, from the weather tile, in one short row with the steps.": "तापमान और आसमान, मौसम टाइल से, कदमों के साथ एक छोटी पंक्ति में।",
+"Today's steps, from the steps tile's step counter.": "आज के कदम, स्टेप्स टाइल के स्टेप काउंटर से।",
 "add to folder:": "फ़ोल्डर में जोड़ें:",
 "shortcuts:": "शॉर्टकट:"
 }

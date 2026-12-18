@@ -128,6 +128,14 @@ class LauncherState(private val prefs: Prefs) {
     var lockCounts: Boolean
         get() = _lockCounts.value
         set(v) { _lockCounts.value = v; prefs.lockCounts = v }
+    private val _lockWeather = mutableStateOf(prefs.lockWeather)
+    var lockWeather: Boolean
+        get() = _lockWeather.value
+        set(v) { _lockWeather.value = v; prefs.lockWeather = v }
+    private val _lockSteps = mutableStateOf(prefs.lockSteps)
+    var lockSteps: Boolean
+        get() = _lockSteps.value
+        set(v) { _lockSteps.value = v; prefs.lockSteps = v }
     private val _lockIcons = mutableStateOf(prefs.lockIcons)
     var lockIcons: String
         get() = _lockIcons.value

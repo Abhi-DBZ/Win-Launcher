@@ -1490,6 +1490,9 @@
 "app icons": "App-Symbole",
 "White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one.": "Weiße Symbole wie bei Windows Phone: Nachrichten, Mail, Kalender und Anrufe haben eigene; andere Apps ihr einfarbiges Symbol, falls vorhanden.",
 "Over a light picture, the time, date and icons turn black so they stay easy to read.": "Auf einem hellen Bild werden Uhrzeit, Datum und Symbole schwarz, damit sie gut lesbar bleiben.",
+"{0} steps": "{0} Schritte",
+"The temperature and sky, from the weather tile, in one short row with the steps.": "Temperatur und Himmel aus der Wetter-Kachel, in einer kurzen Zeile mit den Schritten.",
+"Today's steps, from the steps tile's step counter.": "Die heutigen Schritte, vom Schrittzähler der Schritte-Kachel.",
 "add to folder:": "zu ordner hinzufügen:",
 "shortcuts:": "verknüpfungen:"
 }

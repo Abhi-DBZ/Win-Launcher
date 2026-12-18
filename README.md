@@ -154,8 +154,8 @@ Laid out like Windows Phone settings, and the first row of the app list:
 - **tiles**: tiles per row, spacing, square or rounded corners, icon packs.
 - **applications**: one page per built-in app with its options and its tile on Start, plus folders, widgets and contact
   tiles.
-- **lock screen** (off until you turn it on): the Windows Phone 8.1 lock screen with the time, date, next event, unread
-  counts (white icons or app icons) and the song playing, over your Start photo, a photo of your own or your accent
+- **lock screen** (off until you turn it on): the Windows Phone 8.1 lock screen with the time, date, weather and steps, next
+  event, unread counts (white icons or app icons) and the song playing, over your Start photo, a photo of your own or your accent
   colour; over a light picture the text turns black. Drag it up like a curtain:
   past a third it flies away, earlier it drops back with a bounce, and a tap makes it jump. Then the phone's own
   fingerprint, face or PIN takes over, and Start's tiles swing in. A fingerprint on the sensor unlocks straight away.

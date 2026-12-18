@@ -331,6 +331,15 @@ class LauncherState(private val prefs: Prefs) {
     var hidden by mutableStateOf(prefs.hidden)
         private set
 
+    /** Win Launcher's own apps that also show in the app list (Win Settings > app list). */
+    var listedBuiltIns by mutableStateOf(prefs.listedBuiltIns)
+        private set
+
+    fun setListed(key: String, on: Boolean) {
+        listedBuiltIns = if (on) listedBuiltIns + key else listedBuiltIns - key
+        prefs.listedBuiltIns = listedBuiltIns
+    }
+
     private val _lockHidden = mutableStateOf(prefs.lockHidden)
     var lockHidden: Boolean
         get() = _lockHidden.value

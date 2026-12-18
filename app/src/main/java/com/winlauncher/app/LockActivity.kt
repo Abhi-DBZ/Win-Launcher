@@ -60,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -353,6 +354,8 @@ private fun LockContent(
                 }
                 .pointerInput(h) {
                     val slop = viewConfiguration.touchSlop
+                    // A fifth of the screen, or a quick flick (in dp per second, the same feel on every screen)
+                    val flick = 450.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         if (gone) return@awaitEachGesture
@@ -360,6 +363,7 @@ private fun LockContent(
                         val tracker = VelocityTracker()
                         tracker.addPosition(down.uptimeMillis, down.position)
                         var travelled = 0f
+                        var pos = curtain.value
                         var dragging = false
                         var tapTaken = false
                         while (true) {
@@ -372,14 +376,15 @@ private fun LockContent(
                             if (!dragging && abs(travelled) > slop) dragging = true
                             if (dragging) {
                                 change.consume()
-                                val next = (curtain.value + dy).coerceIn(-h, 0f)
+                                pos = (pos + dy).coerceIn(-h, 0f)
+                                val next = pos
                                 scope.launch { curtain.snapTo(next) }
                             }
                         }
                         val speed = tracker.calculateVelocity().y
                         when {
                             !dragging -> if (!tapTaken) tapBounce()
-                            -curtain.value > h / 3f || speed < -1500f -> flyAway(speed)
+                            -pos > h / 5f || speed < -flick -> flyAway(speed)
                             else -> dropBack()
                         }
                     }
@@ -428,7 +433,7 @@ private fun LockFace(
             exit = slideOutVertically(tween(220)) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            if (song != null) MusicStrip(live, song.title, song.artist, song.art, song.playing, topLight) {
+            if (song != null) MusicStrip(live, song.title, song.artist, song.playing, topLight) {
                 // Closed: gone from the lock screen until another song plays (the music keeps playing)
                 LockScreen.dismissedSong = songKey
                 dismissed = songKey
@@ -460,11 +465,22 @@ private fun LockFace(
             if (showCounts) Counts(ink, appIcons)
         }
 
-        // While charging: a thin bar along the bottom edge, filled to the charge in the accent colour
+        // While charging: a thin bar near the bottom, filled to the charge in the accent colour. Kept above the gesture
+        // bar and in from the sides (as far as the text), so rounded corners and curved edges do not hide its ends.
         val battery = live.battery
         if (showCharging && battery != null && battery.charging) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(ink.copy(alpha = 0.2f))) {
-                Box(Modifier.fillMaxWidth(battery.level.coerceIn(0, 100) / 100f).height(4.dp).background(if (accent == ink) ink else accent))
+            val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 22.dp, end = 22.dp, bottom = 14.dp)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(pill)
+                    .background(ink.copy(alpha = 0.25f))
+            ) {
+                Box(Modifier.fillMaxWidth(battery.level.coerceIn(0, 100) / 100f).height(4.dp).clip(pill).background(if (accent == ink) ink else accent))
             }
         }
     }
@@ -524,7 +540,7 @@ private fun WeatherSteps(weather: com.winlauncher.app.core.WeatherRepository?, s
 /** The lock screen's text: white text gets a soft shadow so it stays clear on busy or mid-tone pictures. */
 private fun lockText(size: Int, weight: FontWeight = FontWeight.Normal, color: Color) =
     textStyle(size, weight, color).let {
-        if (color == Color.White) it.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 8f)) else it
+        if (color.red > 0.9f && color.green > 0.9f && color.blue > 0.9f) it.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 8f)) else it
     }
 
 /** The launcher's line icon for a weather code (Open-Meteo / WMO). */
@@ -572,7 +588,7 @@ private fun quickIcon(context: Context, pkg: String, appIcons: Boolean): QuickIc
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             d.setBounds(0, 0, size, size)
             d.draw(android.graphics.Canvas(bitmap))
-            bitmap.asImageBitmap()
+            bitmap.takeIf { isMask(it) }?.asImageBitmap()
         }
     }.getOrNull()
     if (small != null) return QuickIcon(mono = small)
@@ -586,13 +602,28 @@ private fun quickIcon(context: Context, pkg: String, appIcons: Boolean): QuickIc
                 val pad = size / 4
                 layer.setBounds(-pad, -pad, size + pad, size + pad)
                 layer.draw(android.graphics.Canvas(bitmap))
-                bitmap.asImageBitmap()
+                bitmap.takeIf { isMask(it) }?.asImageBitmap()
             }
         }.getOrNull()
         if (mono != null) return QuickIcon(mono = mono)
     }
+    // No one-colour icon that works in white: the app's own icon tells you more than a bell would
+    val full = runCatching { pm.getApplicationIcon(pkg).toBitmap(64, 64).asImageBitmap() }.getOrNull()
+    if (full != null) return QuickIcon(full = full)
     val social = runCatching { pm.getApplicationInfo(pkg, 0).category == android.content.pm.ApplicationInfo.CATEGORY_SOCIAL }.getOrDefault(false)
     return QuickIcon(if (social) Glyphs.chat else Glyphs.bell)
+}
+
+/**
+ * True when [b] is a real one-colour icon: a shape on a see-through background. Some apps give a full-colour picture
+ * as their status bar icon, which turns into a plain white box once it is tinted white; those are left out.
+ */
+private fun isMask(b: Bitmap): Boolean {
+    var solid = 0
+    val total = b.width * b.height
+    for (y in 0 until b.height) for (x in 0 until b.width) if (android.graphics.Color.alpha(b.getPixel(x, y)) > 128) solid++
+    val share = solid.toFloat() / total
+    return share in 0.03f..0.6f
 }
 
 /** Quick status, as on Windows Phone: the apps with unread notifications, each with its count. */
@@ -619,42 +650,41 @@ private fun Counts(ink: Color, appIcons: Boolean) {
     }
 }
 
-/** The song playing: dark strip with white text, or a light one with black text over a light picture. */
+/**
+ * The song playing, as on Windows Phone 8.1: no strip and no album art, just three ring buttons with the artist and
+ * the song under them, straight on the picture (black over a light picture). An X at the side closes it.
+ */
 @Composable
-private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: ImageBitmap?, playing: Boolean, light: Boolean, onClose: () -> Unit) {
+private fun MusicStrip(live: LiveInfo, title: String, artist: String, playing: Boolean, light: Boolean, onClose: () -> Unit) {
     val ink = if (light) Color.Black else Color.White
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
-            .background(if (light) Color(0xB3FFFFFF) else Color(0x99000000))
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 22.dp, end = 12.dp, top = 18.dp)
     ) {
-        Box(Modifier.size(44.dp).background(Color(0xFF333333))) {
-            if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RingButton(Glyphs.prev, tr("Previous"), ink) { live.skip(false) }
+            Spacer(Modifier.width(22.dp))
+            RingButton(if (playing) Glyphs.pause else Glyphs.play, if (playing) tr("Pause") else tr("Play"), ink) { live.playPause() }
+            Spacer(Modifier.width(22.dp))
+            RingButton(Glyphs.next, tr("Next"), ink) { live.skip(true) }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .semantics { contentDescription = tr("Close") }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Music)
+                        onClose()
+                    },
+                contentAlignment = Alignment.Center
+            ) { Glyph(Glyphs.close, ink.copy(alpha = 0.7f), 14.dp) }
         }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            BasicText(title, style = textStyle(14, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (artist.isNotBlank()) BasicText(artist, style = textStyle(12, color = ink.copy(alpha = 0.75f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        RingButton(Glyphs.prev, tr("Previous"), ink) { live.skip(false) }
-        Spacer(Modifier.width(10.dp))
-        RingButton(if (playing) Glyphs.pause else Glyphs.play, if (playing) tr("Pause") else tr("Play"), ink) { live.playPause() }
-        Spacer(Modifier.width(10.dp))
-        RingButton(Glyphs.next, tr("Next"), ink) { live.skip(true) }
-        // Close: a plain X, set apart from the music buttons
-        Box(
-            Modifier
-                .padding(start = 8.dp)
-                .size(36.dp)
-                .semantics { contentDescription = tr("Close") }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Music)
-                    onClose()
-                },
-            contentAlignment = Alignment.Center
-        ) { Glyph(Glyphs.close, ink.copy(alpha = 0.8f), 14.dp) }
+        Spacer(Modifier.height(12.dp))
+        val top = artist.ifBlank { title }
+        BasicText(top, style = lockText(17, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (artist.isNotBlank()) BasicText(title, style = lockText(16, color = ink.copy(alpha = 0.85f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -662,10 +692,10 @@ private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: Image
 private fun RingButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, ink: Color, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(36.dp)
+            .size(44.dp)
             .border(2.dp, ink, CircleShape)
             .semantics { contentDescription = description }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Glyph(icon, ink, 15.dp) }
+    ) { Glyph(icon, ink, 17.dp) }
 }

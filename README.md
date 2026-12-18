@@ -138,6 +138,8 @@ phone's own app instead, and the photos tile can open any gallery you like.
 - **A to Z list** with letter boxes that stay pinned while you scroll, a **letter square** on the right to drag
   through the list, and a **letter grid** to jump. Names in other alphabets (Cyrillic, Devanagari, Greek, Arabic...)
   get their own letters.
+- **Win Launcher's own apps** (weather, clock, calculator, music, photos and more) can be listed with your apps too,
+  each switched on in Win Settings > app list.
 - **Search** by name, any word or **initials** (`gm` finds Google Maps), **voice search** and web search. It also finds contacts,
   messages (with the messaging app on) and every Win Settings option.
 - Hold an app to **pin**, **edit**, add to a **folder**, **hide** (lock hidden apps with your fingerprint), see its

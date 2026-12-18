@@ -1498,6 +1498,12 @@
 "While plugged in: the charge and the time to full under the time, and a thin bar along the bottom.": "Pendant la charge : le niveau et le temps restant sous l'heure, et une fine barre en bas.",
 "Unlock": "Déverrouiller",
 "The time of your next alarm, when it rings within a day, in the row with the weather and steps.": "L'heure de votre prochaine alarme, si elle sonne dans la journée, sur la ligne de la météo et des pas.",
+"While a song plays, the music buttons with the artist and song show at the top, as on Windows Phone 8.1.": "Pendant la lecture, les boutons de musique avec l'artiste et le morceau s'affichent en haut, comme sur Windows Phone 8.1.",
+"remove from app list": "retirer de la liste des applis",
+"Win Launcher apps in the list": "Applis Win Launcher dans la liste",
+"On puts the app in the app list under its letter, so you can open it from there or find it with search. Hold it there to pin, edit or take it out.": "Activé place l'appli dans la liste des applis sous sa lettre, pour l'ouvrir de là ou la trouver par la recherche. Maintenez-la pour l'épingler, la modifier ou la retirer.",
+"In the app list": "Dans la liste des applis",
+"Listed with your other apps under its letter, and found by search.": "Dans la liste avec vos autres applis sous sa lettre, et trouvée par la recherche.",
 "add to folder:": "ajouter à un dossier :",
 "shortcuts:": "raccourcis :"
 }

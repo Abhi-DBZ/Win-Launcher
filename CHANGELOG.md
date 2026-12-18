@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.9.54
+
+- **Win Launcher apps in the app list**: weather, clock, calculator, music, photos, people, notes, battery, steps,
+  storage and Data Sense can each be listed with your other apps, under their letter and in search. Turn them on in
+  Win Settings > app list, or on each app's own page. Hold one in the list to pin it, edit it or take it out.
+- **Lock screen music**: minimal, as on Windows Phone 8.1: three ring buttons with the artist and song under them,
+  straight on the picture, with no strip and no album art. The X still closes it.
+- **Easier unlock**: a shorter swipe up unlocks (a fifth of the screen, or a quick flick), and the curtain follows the
+  finger exactly.
+- **Lock screen icons**: an app whose status bar icon is a full-colour picture no longer shows as a white box; it gets
+  its own icon instead.
+- **Charging bar**: now sits just above the gesture bar and in from the sides, with rounded ends, so rounded corners and
+  curved edges no longer hide it.
+
 ## v0.9.53
 
 - **Lock screen music**: the music strip has an X to close it. The music keeps playing, and the strip comes back when

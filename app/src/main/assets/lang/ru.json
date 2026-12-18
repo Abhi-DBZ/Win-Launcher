@@ -1498,6 +1498,12 @@
 "While plugged in: the charge and the time to full under the time, and a thin bar along the bottom.": "Во время зарядки: заряд и время до полной под часами и тонкая полоса внизу.",
 "Unlock": "Разблокировать",
 "The time of your next alarm, when it rings within a day, in the row with the weather and steps.": "Время следующего будильника, если он зазвонит в течение суток, в строке с погодой и шагами.",
+"While a song plays, the music buttons with the artist and song show at the top, as on Windows Phone 8.1.": "Пока играет песня, вверху видны кнопки музыки, исполнитель и песня, как в Windows Phone 8.1.",
+"remove from app list": "убрать из списка приложений",
+"Win Launcher apps in the list": "Приложения Win Launcher в списке",
+"On puts the app in the app list under its letter, so you can open it from there or find it with search. Hold it there to pin, edit or take it out.": "Включено — приложение появляется в списке приложений под своей буквой, его можно открыть оттуда или найти поиском. Удерживайте его там, чтобы закрепить, изменить или убрать.",
+"In the app list": "В списке приложений",
+"Listed with your other apps under its letter, and found by search.": "В списке с другими приложениями под своей буквой, находится поиском.",
 "add to folder:": "добавить в папку:",
 "shortcuts:": "ярлыки:"
 }

@@ -370,10 +370,21 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                             }
                         )
                     } else {
+                        // The launcher's own apps the user listed (Win Settings > app list) join the phone's apps
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val listed = listableBuiltIns(state).filter { it in state.listedBuiltIns }
+                        val withBuiltIns = remember(apps, listed) {
+                            apps + listed.map { key ->
+                                com.winlauncher.app.core.AppItem(
+                                    key = key, packageName = context.packageName, className = BUILT_IN_CLASS,
+                                    label = builtInName(key).orEmpty(), user = android.os.Process.myUserHandle(), isMainUser = true
+                                )
+                            }
+                        }
                         AppListScreen(
                             state = state,
                             repo = repo,
-                            apps = apps,
+                            apps = withBuiltIns,
                             listState = listState,
                             active = pager.currentPage == 1,
                             onBackToStart = { scope.launch { pager.animateScrollToPage(0) } },
@@ -401,7 +412,16 @@ fun LauncherRoot(state: LauncherState, repo: AppRepository, live: LiveInfo, weat
                                     }
                                 }
                             },
-                            onOpenMessage = { address -> state.openMessages(address) }
+                            onOpenMessage = { address -> state.openMessages(address) },
+                            onOpenBuiltIn = { key ->
+                                // As its tile would open it, without Start's tiles swinging (Start is not on screen)
+                                val m = TileModel(com.winlauncher.app.data.Tile(-1L, key, builtInTileSize(key)), null, builtInName(key).orEmpty(), Face.Iconic(0), null, builtInGlyph(key))
+                                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Apps)
+                                if (!actions.tapInPlace(m)) {
+                                    val inner = actions.innerAppFor(m)
+                                    if (inner != null) state.innerApp = inner else actions.openTile(m)
+                                }
+                            }
                         )
                     }
                 }

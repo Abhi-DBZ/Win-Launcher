@@ -233,6 +233,7 @@ internal val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Screen rotation: portrait only", "gestures+animations", "rotate rotation portrait landscape orientation"),
     Triple("Refresh rate", "gestures+animations", "hz 90 120 smooth ltpo display"),
     Triple("Win Launcher lock screen", "lock screen", "lock screen glance curtain swipe up unlock time date music windows phone"),
+    Triple("Win Launcher apps in the list", "app list", "add to app list drawer all apps built-in calculator weather clock music photos notes"),
     Triple("Double-tap to lock", "gestures+animations", "double tap lock screen off sleep accessibility device admin fingerprint bank"),
     Triple("Add a tile, folder, widget or contact", "add a tile", "new folder tile pin widget contact start"),
     Triple("Games tile", "games", "games hub tile pin"),
@@ -490,6 +491,13 @@ private fun AppListPage(state: LauncherState, onOpen: (String) -> Unit) {
     ActionRow(tr("Hidden apps"), if (state.hidden.isEmpty()) tr("None hidden. Tap to hide apps from the app list.") else tr("{0} hidden. Tap to see or change them.", state.hidden.size)) {
         onOpen("hidden apps")
     }
+    // Win Launcher's own apps can be listed with the phone's apps, to open them from the list or a search
+    val own = listableBuiltIns(state)
+    SectionTitle(tr("Win Launcher apps in the list"), tr("{0} of {1} on", own.count { it in state.listedBuiltIns }, own.size))
+    own.forEach { key ->
+        SwitchRow(builtInName(key).orEmpty(), tileBlurb(key), key in state.listedBuiltIns, state.rounded) { state.setListed(key, it) }
+    }
+    Hint(tr("On puts the app in the app list under its letter, so you can open it from there or find it with search. Hold it there to pin, edit or take it out."))
 }
 
 /** Updates, then backup: keeping the launcher current and your layout safe. */
@@ -742,6 +750,12 @@ private fun TileOnStart(key: String, state: LauncherState, live: LiveInfo, actio
         tileBlurb(key) + if (pinned) tr(" Hold it on Start to move or resize it.") else tr(" On puts it at the end of Start."),
         pinned, state.rounded
     ) { pinBuiltIn(key, it, state, live, actions) }
+    // The same app in the app list, beside the phone's apps
+    if (key in listableBuiltIns(state)) {
+        SwitchRow(tr("In the app list"), tr("Listed with your other apps under its letter, and found by search."), key in state.listedBuiltIns, state.rounded) {
+            state.setListed(key, it)
+        }
+    }
 }
 
 /** The quick list behind "add a tile" (hold an empty spot on Start): every built-in tile with a switch, folders, widgets. */
@@ -868,7 +882,7 @@ private fun LockScreenPage(state: LauncherState, actions: LauncherActions) {
     }
     if (state.lockPicture == "start") Hint(tr("Uses the photo of the Photo look in start+theme; without one, your accent colour."))
     SectionTitle(tr("Shows"))
-    SwitchRow(tr("Music"), tr("While a song plays, a strip with the song and buttons slides down from the top."), state.lockMusic, state.rounded) { state.lockMusic = it }
+    SwitchRow(tr("Music"), tr("While a song plays, the music buttons with the artist and song show at the top, as on Windows Phone 8.1."), state.lockMusic, state.rounded) { state.lockMusic = it }
     SwitchRow(tr("Weather"), tr("The temperature and sky, from the weather tile, in one short row with the steps."), state.lockWeather, state.rounded) { state.lockWeather = it }
     SwitchRow(tr("Steps"), tr("Today's steps, from the steps tile's step counter."), state.lockSteps, state.rounded) { state.lockSteps = it }
     SwitchRow(tr("Next event"), tr("Your next event from the calendar, today or tomorrow."), state.lockEvent, state.rounded) { state.lockEvent = it }

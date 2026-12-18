@@ -294,6 +294,11 @@ class Prefs(context: Context) {
         get() = parseTiles(sp.getString("tiles", null))
         set(v) = sp.edit().putString("tiles", tilesJson(v)).apply()
 
+    /** Win Launcher's own apps (by tile key, e.g. "w:calc") listed in the app list too. */
+    var listedBuiltIns: Set<String>
+        get() = sp.getStringSet("listed_builtins", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("listed_builtins", v.toSet()).apply()
+
     /** Apps (by key) left out of the app list. */
     var hidden: Set<String>
         get() = sp.getStringSet("hidden", null)?.toSet() ?: emptySet()

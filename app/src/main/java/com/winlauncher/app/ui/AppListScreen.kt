@@ -167,7 +167,9 @@ fun AppListScreen(
     onOpenWinSettings: (String) -> Unit = {},
     onCallContact: (Person) -> Unit = {},
     onTextContact: (Person) -> Unit = {},
-    onOpenMessage: (String) -> Unit = {}
+    onOpenMessage: (String) -> Unit = {},
+    /** One of Win Launcher's own apps listed here (Win Settings > app list), by its tile key. */
+    onOpenBuiltIn: (String) -> Unit = {}
 ) {
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
@@ -275,7 +277,7 @@ fun AppListScreen(
                     textStyle = textStyle(16, color = p.fg),
                     cursorBrush = SolidColor(p.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { filtered.firstOrNull()?.let(onLaunch) }),
+                    keyboardActions = KeyboardActions(onGo = { filtered.firstOrNull()?.let { if (it.isBuiltIn) onOpenBuiltIn(it.key) else onLaunch(it) } }),
                     modifier = Modifier.weight(1f).semantics { contentDescription = tr("Search apps") },
                     decorationBox = { inner ->
                         Row(
@@ -358,6 +360,7 @@ fun AppListScreen(
                                 when {
                                     selecting -> picked = if (app.key in picked) picked - app.key else picked + app.key
                                     menuFor != null -> menuFor = null
+                                    app.isBuiltIn -> onOpenBuiltIn(app.key)
                                     else -> onLaunch(app)
                                 }
                             },
@@ -367,7 +370,8 @@ fun AppListScreen(
                                 else menuFor = app.key
                             },
                             onPin = {
-                                if (state.isOnStart(app.key)) state.unpinTile(app.key) else state.pin(app.key)
+                                if (state.isOnStart(app.key)) state.unpinTile(app.key)
+                                else state.pin(app.key, if (app.isBuiltIn) builtInTileSize(app.key) else TileSize.Medium)
                                 menuFor = null
                             },
                             onEdit = { menuFor = null; state.editKey = app.key },
@@ -375,7 +379,11 @@ fun AppListScreen(
                                 val now = state.folders[folder].orEmpty()
                                 state.setFolderApps(folder, if (app.key in now) now - app.key else now + app.key)
                             },
-                            onHide = { state.setHidden(app.key, app.key !in hidden); menuFor = null },
+                            onHide = {
+                                // One of the launcher's own apps leaves the list (it is added again in Win Settings > app list)
+                                if (app.isBuiltIn) state.setListed(app.key, false) else state.setHidden(app.key, app.key !in hidden)
+                                menuFor = null
+                            },
                             onInfo = { menuFor = null; repo.openAppInfo(app) },
                             onUninstall = { menuFor = null; repo.uninstall(app) },
                             onShortcut = { sc -> menuFor = null; repo.startShortcut(sc.app, sc.id) },
@@ -668,7 +676,10 @@ private fun AppRow(
     val pack = state.iconPack
     val custom = state.customs[app.key]
     val spec = custom?.icon
-    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, spec) { value = repo.icon(app, white, 128, pack, spec) }
+    // The launcher's own apps draw their line icon, unless the user gave them a picture
+    val icon by produceState<ImageBitmap?>(null, app.key, white, pack, spec) {
+        value = if (app.isBuiltIn && spec == null) null else repo.icon(app, white, 128, pack, spec)
+    }
     val boxColor = custom?.tileColor?.let { Color(it) } ?: p.accent
     Column {
         Row(
@@ -696,6 +707,7 @@ private fun AppRow(
                 contentAlignment = Alignment.Center
             ) {
                 icon?.let { SquareIcon(it, custom?.fillsTile == true, 32.dp, state.rounded) }
+                    ?: builtInGlyph(app.key)?.let { if (app.isBuiltIn) Glyph(it, Color.White, 28.dp) }
             }
             Spacer(Modifier.width(14.dp))
             BasicText(
@@ -725,6 +737,12 @@ private fun AppRow(
         AnimatedVisibility(menuOpen, enter = menuEnter(state.animations), exit = menuExit(state.animations)) {
             val anim = state.animations
             HoldBox(state.rounded) {
+                // One of Win Launcher's own apps: pin, edit, or take it out of the list (no shortcuts, info or uninstall)
+                if (app.isBuiltIn) {
+                    OptionLine(if (state.isOnStart(app.key)) tr("unpin from Start") else tr("pin to Start"), 0, anim, onPin)
+                    OptionLine(tr("edit name, icon and colours"), 1, anim, onEdit)
+                    OptionLine(tr("remove from app list"), 2, anim, onHide)
+                } else {
                 OptionLine(if (state.isOnStart(app.key)) tr("unpin from Start") else tr("pin to Start"), 0, anim, onPin)
                 // The app's own shortcuts, folded under one item so the menu stays short: tap one to open it, or pin
                 // it to Start as its own tile
@@ -767,6 +785,7 @@ private fun AppRow(
                 OptionLine(if (isHidden) tr("show in app list") else tr("hide from app list"), 4, anim, onHide)
                 OptionLine(tr("app info"), 5, anim, onInfo)
                 if (app.isMainUser) OptionLine(tr("uninstall"), 6, anim, onUninstall)
+                }
             }
         }
     }
@@ -982,4 +1001,49 @@ private fun Modifier.listSwing(state: LauncherState): Modifier = composed {
             // Still waiting to swing: hidden, so no sliver shows at the edge
             if (prog >= 0.999f) alpha = 0f
         }
+}
+
+/** Marks an app list row that is one of Win Launcher's own apps; its key is the tile key ("w:calc"). */
+internal const val BUILT_IN_CLASS = "winlauncher.builtin"
+
+internal val AppItem.isBuiltIn: Boolean get() = className == BUILT_IN_CLASS
+
+/**
+ * Win Launcher's own apps that can also be listed in the app list, in this order. The photos hub only when it is the
+ * photos app picked, notes only when turned on (the others open something either way).
+ */
+internal fun listableBuiltIns(state: LauncherState): List<String> = listOf(
+    com.winlauncher.app.data.WEATHER_TILE, com.winlauncher.app.data.CLOCK_TILE, com.winlauncher.app.data.CALC_TILE,
+    com.winlauncher.app.data.MUSIC_TILE, com.winlauncher.app.data.PHOTOS_TILE, com.winlauncher.app.data.PEOPLE_TILE,
+    com.winlauncher.app.data.NOTES_TILE, com.winlauncher.app.data.BATTERY_TILE, com.winlauncher.app.data.STEPS_TILE,
+    com.winlauncher.app.data.STORAGE_TILE, com.winlauncher.app.data.DATA_TILE
+).filter { key ->
+    when (key) {
+        com.winlauncher.app.data.PHOTOS_TILE -> state.photosApp == com.winlauncher.app.data.PHOTOS_BUILTIN
+        com.winlauncher.app.data.NOTES_TILE -> state.isOn(com.winlauncher.app.data.InnerApp.Notes)
+        else -> true
+    }
+}
+
+/** The line icon of one of the launcher's own apps, as on its tile. */
+internal fun builtInGlyph(key: String): androidx.compose.ui.graphics.vector.ImageVector? = when (key) {
+    com.winlauncher.app.data.WEATHER_TILE -> Glyphs.cloud
+    com.winlauncher.app.data.CLOCK_TILE -> Glyphs.clock
+    com.winlauncher.app.data.CALC_TILE -> Glyphs.calculator
+    com.winlauncher.app.data.MUSIC_TILE -> Glyphs.music
+    com.winlauncher.app.data.PHOTOS_TILE -> Glyphs.photo
+    com.winlauncher.app.data.PEOPLE_TILE -> Glyphs.people
+    com.winlauncher.app.data.NOTES_TILE -> Glyphs.note
+    com.winlauncher.app.data.BATTERY_TILE -> Glyphs.battery
+    com.winlauncher.app.data.STEPS_TILE -> Glyphs.steps
+    com.winlauncher.app.data.STORAGE_TILE -> Glyphs.storage
+    com.winlauncher.app.data.DATA_TILE -> Glyphs.signal
+    else -> null
+}
+
+/** The size a built-in tile gets when pinned: wide for clock, weather and music, small for the calculator. */
+internal fun builtInTileSize(key: String): TileSize = when (key) {
+    com.winlauncher.app.data.CLOCK_TILE, com.winlauncher.app.data.WEATHER_TILE, com.winlauncher.app.data.MUSIC_TILE -> TileSize.Wide
+    com.winlauncher.app.data.SETTINGS_TILE, com.winlauncher.app.data.CALC_TILE -> TileSize.Small
+    else -> TileSize.Medium
 }

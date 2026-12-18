@@ -872,6 +872,8 @@ private fun LockScreenPage(state: LauncherState, actions: LauncherActions) {
     SwitchRow(tr("Weather"), tr("The temperature and sky, from the weather tile, in one short row with the steps."), state.lockWeather, state.rounded) { state.lockWeather = it }
     SwitchRow(tr("Steps"), tr("Today's steps, from the steps tile's step counter."), state.lockSteps, state.rounded) { state.lockSteps = it }
     SwitchRow(tr("Next event"), tr("Your next event from the calendar, today or tomorrow."), state.lockEvent, state.rounded) { state.lockEvent = it }
+    SwitchRow(tr("Next alarm"), tr("The time of your next alarm, when it rings within a day, in the row with the weather and steps."), state.lockAlarm, state.rounded) { state.lockAlarm = it }
+    SwitchRow(tr("Charging"), tr("While plugged in: the charge and the time to full under the time, and a thin bar along the bottom."), state.lockCharging, state.rounded) { state.lockCharging = it }
     SwitchRow(tr("Unread counts"), tr("The apps with new notifications, each with its count (needs notification access)."), state.lockCounts, state.rounded) { state.lockCounts = it }
     if (state.lockCounts) {
         SectionTitle(tr("Icons for the counts"))

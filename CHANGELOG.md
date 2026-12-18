@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.9.53
+
+- **Lock screen music**: the music strip has an X to close it. The music keeps playing, and the strip comes back when
+  another song starts.
+- **Lock screen icons**: apps without their own white icon show the icon they use in the status bar, instead of a bell,
+  so you can tell which app the count is for.
+- **Lock screen charging**: while plugged in, a line under the time shows the charge and the time to full, and a thin
+  bar along the bottom fills in your accent colour. Its own switch in Win Settings > lock screen.
+- **Lock screen alarm**: your next alarm, when it rings within a day, joins the weather and steps row.
+- **Easier to read**: white text on the lock screen has a soft shadow, so it stays clear on busy or mid-tone pictures.
+- **TalkBack**: with the screen reader on, a double-tap unlocks the lock screen instead of a drag.
+
 ## v0.9.52
 
 - **Lock screen weather and steps**: one short row under the date with the temperature and sky from the weather tile and

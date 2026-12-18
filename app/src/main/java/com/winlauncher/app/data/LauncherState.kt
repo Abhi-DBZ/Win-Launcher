@@ -136,6 +136,14 @@ class LauncherState(private val prefs: Prefs) {
     var lockSteps: Boolean
         get() = _lockSteps.value
         set(v) { _lockSteps.value = v; prefs.lockSteps = v }
+    private val _lockCharging = mutableStateOf(prefs.lockCharging)
+    var lockCharging: Boolean
+        get() = _lockCharging.value
+        set(v) { _lockCharging.value = v; prefs.lockCharging = v }
+    private val _lockAlarm = mutableStateOf(prefs.lockAlarm)
+    var lockAlarm: Boolean
+        get() = _lockAlarm.value
+        set(v) { _lockAlarm.value = v; prefs.lockAlarm = v }
     private val _lockIcons = mutableStateOf(prefs.lockIcons)
     var lockIcons: String
         get() = _lockIcons.value

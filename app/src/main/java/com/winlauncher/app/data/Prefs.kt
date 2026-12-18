@@ -147,6 +147,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("lock_steps", true)
         set(v) = sp.edit().putBoolean("lock_steps", v).apply()
 
+    /** While plugged in: a charging line under the time and a thin bar along the bottom. */
+    var lockCharging: Boolean
+        get() = sp.getBoolean("lock_charging", true)
+        set(v) = sp.edit().putBoolean("lock_charging", v).apply()
+
+    /** The next alarm, when it rings within a day, in the row with the weather and steps. */
+    var lockAlarm: Boolean
+        get() = sp.getBoolean("lock_alarm", true)
+        set(v) = sp.edit().putBoolean("lock_alarm", v).apply()
+
     /** The unread counts' icons: "white" (line icons, as on Windows Phone) or "apps" (the apps' own icons). */
     var lockIcons: String
         get() = sp.getString("lock_icons", null) ?: "white"

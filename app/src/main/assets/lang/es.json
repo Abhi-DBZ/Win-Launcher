@@ -1493,6 +1493,11 @@
 "{0} steps": "{0} pasos",
 "The temperature and sky, from the weather tile, in one short row with the steps.": "La temperatura y el cielo, del mosaico del tiempo, en una fila corta con los pasos.",
 "Today's steps, from the steps tile's step counter.": "Los pasos de hoy, del contador del mosaico de pasos.",
+"Charged": "Cargado",
+"full in {0}": "lleno en {0}",
+"While plugged in: the charge and the time to full under the time, and a thin bar along the bottom.": "Mientras está enchufado: la carga y el tiempo hasta llenarse bajo la hora, y una barra fina abajo.",
+"Unlock": "Desbloquear",
+"The time of your next alarm, when it rings within a day, in the row with the weather and steps.": "La hora de tu próxima alarma, si suena en menos de un día, en la fila del tiempo y los pasos.",
 "add to folder:": "agregar a carpeta:",
 "shortcuts:": "accesos directos:"
 }

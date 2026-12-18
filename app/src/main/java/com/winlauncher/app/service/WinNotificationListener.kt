@@ -66,6 +66,11 @@ object NotificationHub {
     /** Notifications, newest first, for the notifications page. */
     val items: StateFlow<List<NotifItem>> = _items
 
+    /** Each app's status bar icon (from its newest notification): white by design, used on the lock screen. */
+    private val smallIcons = ConcurrentHashMap<String, android.graphics.drawable.Icon>()
+
+    fun smallIcon(pkg: String): android.graphics.drawable.Icon? = smallIcons[pkg]
+
     /** Reply actions by notification key, refreshed with every change. */
     private val replies = ConcurrentHashMap<String, ReplyAction>()
 
@@ -149,6 +154,7 @@ object NotificationHub {
             if (prev == null || sbn.postTime > prev.postedAt) {
                 val full = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty().ifEmpty { text }
                 latest[sbn.packageName] = LatestNote(title, text, sbn.postTime, sbn.key, full, reply != null)
+                n.smallIcon?.let { smallIcons[sbn.packageName] = it }
             }
         }
         summaryTotals.forEach { (pkg, total) -> if (pkg in counts && total > (counts[pkg] ?: 0)) counts[pkg] = total }

@@ -26,6 +26,9 @@ object LockScreen {
     /** Set when the lock screen was swiped away: Start's tiles then swing in, as on Windows Phone. */
     @Volatile private var unlockedAt = 0L
 
+    /** The song whose strip was closed with its X ("package|title"): it stays away until another song plays. */
+    @Volatile var dismissedSong: String? = null
+
     fun markUnlocked() { unlockedAt = SystemClock.elapsedRealtime() }
 
     /** True once, just after an unlock (within 4 s). */

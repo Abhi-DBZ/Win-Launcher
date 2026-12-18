@@ -71,6 +71,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,7 +140,7 @@ class LockActivity : ComponentActivity() {
                 live = live, picture = look.picture, accent = Color(prefs.accent),
                 bottomLight = look.bottomLight, topLight = look.topLight, appIcons = prefs.lockIcons == "apps",
                 showMusic = prefs.lockMusic, showEvent = prefs.lockEvent, showCounts = prefs.lockCounts,
-                weather = if (prefs.lockWeather) weather else null, showSteps = prefs.lockSteps,
+                weather = if (prefs.lockWeather) weather else null, showSteps = prefs.lockSteps, showCharging = prefs.lockCharging, showAlarm = prefs.lockAlarm,
                 curtain = curtain, liftSignal = liftSignal, resetSignal = resetSignal, dropSignal = dropSignal,
                 onGone = ::afterLift
             )
@@ -277,6 +278,8 @@ private fun LockContent(
     showCounts: Boolean,
     weather: com.winlauncher.app.core.WeatherRepository?,
     showSteps: Boolean,
+    showCharging: Boolean,
+    showAlarm: Boolean,
     curtain: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     liftSignal: Int,
     resetSignal: Int,
@@ -343,7 +346,11 @@ private fun LockContent(
                 .fillMaxSize()
                 .graphicsLayer { translationY = curtain.value }
                 .background(Color.Black)
-                .semantics { contentDescription = tr("Lock screen. Swipe up to unlock.") }
+                .semantics {
+                    contentDescription = tr("Lock screen. Swipe up to unlock.")
+                    // With TalkBack a drag is hard: a double-tap unlocks
+                    onClick(label = tr("Unlock")) { flyAway(); true }
+                }
                 .pointerInput(h) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -387,7 +394,7 @@ private fun LockContent(
             // A shade at the bottom, where the time and date sit: dark under white text, light under black text
             val shade = if (bottomLight) Color.White else Color.Black
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 0.8f to shade.copy(alpha = 0.35f), 1f to shade.copy(alpha = 0.5f))))
-            LockFace(live, showMusic, showEvent, showCounts, if (bottomLight) Color.Black else Color.White, topLight, appIcons, weather, showSteps)
+            LockFace(live, showMusic, showEvent, showCounts, if (bottomLight) Color.Black else Color.White, topLight, appIcons, weather, showSteps, showCharging, accent, showAlarm)
         }
     }
 }
@@ -395,7 +402,7 @@ private fun LockContent(
 @Composable
 private fun LockFace(
     live: LiveInfo, showMusic: Boolean, showEvent: Boolean, showCounts: Boolean, ink: Color, topLight: Boolean, appIcons: Boolean,
-    weather: com.winlauncher.app.core.WeatherRepository?, showSteps: Boolean
+    weather: com.winlauncher.app.core.WeatherRepository?, showSteps: Boolean, showCharging: Boolean, accent: Color, showAlarm: Boolean
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -413,13 +420,19 @@ private fun LockFace(
     Box(Modifier.fillMaxSize()) {
         // The song playing slides down from the top
         val song = live.nowPlaying
+        val songKey = song?.let { "${it.packageName}|${it.title}" }
+        var dismissed by remember { mutableStateOf(LockScreen.dismissedSong) }
         AnimatedVisibility(
-            visible = showMusic && song != null,
+            visible = showMusic && song != null && songKey != dismissed,
             enter = slideInVertically(tween(320)) { -it },
             exit = slideOutVertically(tween(220)) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            if (song != null) MusicStrip(live, song.title, song.artist, song.art, song.playing, topLight)
+            if (song != null) MusicStrip(live, song.title, song.artist, song.art, song.playing, topLight) {
+                // Closed: gone from the lock screen until another song plays (the music keeps playing)
+                LockScreen.dismissedSong = songKey
+                dismissed = songKey
+            }
         }
 
         Column(
@@ -428,45 +441,91 @@ private fun LockFace(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(start = 22.dp, end = 22.dp, bottom = 46.dp)
         ) {
-            BasicText(time, style = textStyle(92, FontWeight.ExtraLight, ink))
-            BasicText(weekday, style = textStyle(21, FontWeight.Light, ink))
-            BasicText(day, style = textStyle(21, FontWeight.Light, ink))
-            WeatherSteps(weather, if (showSteps) live.stepsToday else null, ink)
+            BasicText(time, style = lockText(92, FontWeight.ExtraLight, ink))
+            val battery = live.battery
+            if (showCharging && battery != null && battery.charging) ChargingLine(live, battery.level, battery.full, now, ink)
+            BasicText(weekday, style = lockText(21, FontWeight.Light, ink))
+            BasicText(day, style = lockText(21, FontWeight.Light, ink))
+            // The next alarm, when it rings within a day
+            val alarmAt = live.nextAlarmMs
+            val alarm = if (showAlarm && alarmAt != null && alarmAt > now && alarmAt - now < 24 * 3600_000L)
+                SimpleDateFormat(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm a", locale).format(Date(alarmAt)) else null
+            WeatherSteps(weather, if (showSteps) live.stepsToday else null, alarm, ink)
             val event = live.nextEvent
             if (showEvent && event != null && event.startMs - now < 24 * 3600_000L && (event.endMs > now || event.allDay)) {
                 Spacer(Modifier.height(14.dp))
-                BasicText(event.title, style = textStyle(15, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(eventWhen(context, event.startMs, event.endMs, event.allDay, event.location, now), style = textStyle(15, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(event.title, style = lockText(15, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(eventWhen(context, event.startMs, event.endMs, event.allDay, event.location, now), style = lockText(15, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (showCounts) Counts(ink, appIcons)
         }
+
+        // While charging: a thin bar along the bottom edge, filled to the charge in the accent colour
+        val battery = live.battery
+        if (showCharging && battery != null && battery.charging) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(ink.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(battery.level.coerceIn(0, 100) / 100f).height(4.dp).background(if (accent == ink) ink else accent))
+            }
+        }
+    }
+}
+
+/** "Charging · 78% · full in 45 min" under the time, as long as the phone is plugged in. */
+@Composable
+private fun ChargingLine(live: LiveInfo, level: Int, full: Boolean, now: Long, ink: Color) {
+    // Read again each minute, with the clock
+    val left = remember(now, level) { live.chargeTimeLeftMs() }
+    val text = when {
+        full || level >= 100 -> tr("Charged") + " · 100%"
+        left > 0 -> {
+            val mins = ((left + 59_999) / 60_000).toInt()
+            val span = if (mins >= 60) tr("{0} h {1} min", mins / 60, mins % 60) else tr("{0} min", mins)
+            tr("Charging") + " · $level% · " + tr("full in {0}", span)
+        }
+        else -> tr("Charging") + " · $level%"
+    }
+    Row(Modifier.padding(top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Glyph(Glyphs.bolt, ink, 18.dp)
+        Spacer(Modifier.width(6.dp))
+        BasicText(text, style = lockText(15, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** One short row under the date: "13° Cloudy" and "6,240 steps", each only when there is something to show. */
 @Composable
-private fun WeatherSteps(weather: com.winlauncher.app.core.WeatherRepository?, steps: Int?, ink: Color) {
+private fun WeatherSteps(weather: com.winlauncher.app.core.WeatherRepository?, steps: Int?, alarm: String?, ink: Color) {
     // Only a recent forecast (the weather tile refreshes it; an old one would be wrong)
     val fresh = weather != null && System.currentTimeMillis() - weather.fetchedAt < 6 * 3600_000L
     val now = if (fresh) weather?.weather else null
     val fahrenheit = weather?.fahrenheit == true
-    if (now == null && steps == null) return
+    if (now == null && steps == null && alarm == null) return
     Spacer(Modifier.height(12.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val items = buildList<Pair<androidx.compose.ui.graphics.vector.ImageVector, String>> {
         if (now != null) {
             val parser = com.winlauncher.app.core.WeatherParser
-            Glyph(skyIcon(now.code), ink, 20.dp)
-            Spacer(Modifier.width(8.dp))
-            BasicText("${parser.temp(now.tempC, fahrenheit)} ${parser.describe(now.code)}", style = textStyle(15, color = ink), maxLines = 1)
+            val sky = parser.describe(now.code)
+            // With all three in the row, a long word for the sky goes: the icon says it
+            val full = steps == null || alarm == null || sky.length <= 8
+            add(skyIcon(now.code) to parser.temp(now.tempC, fahrenheit) + if (full) " $sky" else "")
         }
-        if (now != null && steps != null) Spacer(Modifier.width(20.dp))
-        if (steps != null) {
-            Glyph(Glyphs.steps, ink, 20.dp)
-            Spacer(Modifier.width(8.dp))
-            BasicText(tr("{0} steps", java.text.NumberFormat.getIntegerInstance().format(steps)), style = textStyle(15, color = ink), maxLines = 1)
+        if (steps != null) add(Glyphs.steps to tr("{0} steps", java.text.NumberFormat.getIntegerInstance().format(steps)))
+        if (alarm != null) add(Glyphs.clock to alarm)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        items.forEachIndexed { i, (icon, text) ->
+            if (i > 0) Spacer(Modifier.width(16.dp))
+            Glyph(icon, ink, 20.dp)
+            Spacer(Modifier.width(6.dp))
+            BasicText(text, style = lockText(15, color = ink), maxLines = 1, softWrap = false)
         }
     }
 }
+
+/** The lock screen's text: white text gets a soft shadow so it stays clear on busy or mid-tone pictures. */
+private fun lockText(size: Int, weight: FontWeight = FontWeight.Normal, color: Color) =
+    textStyle(size, weight, color).let {
+        if (color == Color.White) it.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 2f), 8f)) else it
+    }
 
 /** The launcher's line icon for a weather code (Open-Meteo / WMO). */
 private fun skyIcon(code: Int) = when (code) {
@@ -491,7 +550,8 @@ private class QuickIcon(val glyph: androidx.compose.ui.graphics.vector.ImageVect
 
 /**
  * White icons, as on Windows Phone: messages, mail, calendar and calls get the launcher's own line icons; other apps
- * their one-colour icon (the one Android 13 uses for themed icons), else a chat bubble for chat apps or a bell.
+ * the icon they show in the status bar, else their one-colour icon (the one Android 13 uses for themed icons), else a
+ * chat bubble for chat apps or a bell.
  */
 private fun quickIcon(context: Context, pkg: String, appIcons: Boolean): QuickIcon {
     val pm = context.packageManager
@@ -505,6 +565,17 @@ private fun quickIcon(context: Context, pkg: String, appIcons: Boolean): QuickIc
         name.contains("mail") || name == "com.google.android.gm" || name.contains("outlook") -> return QuickIcon(Glyphs.mail)
         name.contains("calendar") -> return QuickIcon(Glyphs.calendar)
     }
+    // The app's own status bar icon: what Android shows for it at the top of the screen, already one colour
+    val small = runCatching {
+        NotificationHub.smallIcon(pkg)?.loadDrawable(context)?.let { d ->
+            val size = 64
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            d.setBounds(0, 0, size, size)
+            d.draw(android.graphics.Canvas(bitmap))
+            bitmap.asImageBitmap()
+        }
+    }.getOrNull()
+    if (small != null) return QuickIcon(mono = small)
     if (Build.VERSION.SDK_INT >= 33) {
         val mono = runCatching {
             val icon = pm.getApplicationIcon(pkg) as? android.graphics.drawable.AdaptiveIconDrawable
@@ -542,7 +613,7 @@ private fun Counts(ink: Color, appIcons: Boolean) {
                     icon.full != null -> Image(icon.full, null, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                BasicText(if (n > 99) "99+" else n.toString(), style = textStyle(15, color = ink))
+                BasicText(if (n > 99) "99+" else n.toString(), style = lockText(15, color = ink))
             }
         }
     }
@@ -550,7 +621,7 @@ private fun Counts(ink: Color, appIcons: Boolean) {
 
 /** The song playing: dark strip with white text, or a light one with black text over a light picture. */
 @Composable
-private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: ImageBitmap?, playing: Boolean, light: Boolean) {
+private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: ImageBitmap?, playing: Boolean, light: Boolean, onClose: () -> Unit) {
     val ink = if (light) Color.Black else Color.White
     Row(
         Modifier
@@ -572,6 +643,18 @@ private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: Image
         RingButton(if (playing) Glyphs.pause else Glyphs.play, if (playing) tr("Pause") else tr("Play"), ink) { live.playPause() }
         Spacer(Modifier.width(10.dp))
         RingButton(Glyphs.next, tr("Next"), ink) { live.skip(true) }
+        // Close: a plain X, set apart from the music buttons
+        Box(
+            Modifier
+                .padding(start = 8.dp)
+                .size(36.dp)
+                .semantics { contentDescription = tr("Close") }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Music)
+                    onClose()
+                },
+            contentAlignment = Alignment.Center
+        ) { Glyph(Glyphs.close, ink.copy(alpha = 0.8f), 14.dp) }
     }
 }
 

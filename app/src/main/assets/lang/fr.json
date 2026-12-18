@@ -1493,6 +1493,11 @@
 "{0} steps": "{0} pas",
 "The temperature and sky, from the weather tile, in one short row with the steps.": "La température et le ciel, depuis la vignette météo, sur une courte ligne avec les pas.",
 "Today's steps, from the steps tile's step counter.": "Les pas du jour, depuis le podomètre de la vignette pas.",
+"Charged": "Chargé",
+"full in {0}": "plein dans {0}",
+"While plugged in: the charge and the time to full under the time, and a thin bar along the bottom.": "Pendant la charge : le niveau et le temps restant sous l'heure, et une fine barre en bas.",
+"Unlock": "Déverrouiller",
+"The time of your next alarm, when it rings within a day, in the row with the weather and steps.": "L'heure de votre prochaine alarme, si elle sonne dans la journée, sur la ligne de la météo et des pas.",
 "add to folder:": "ajouter à un dossier :",
 "shortcuts:": "raccourcis :"
 }

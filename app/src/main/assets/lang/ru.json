@@ -1493,6 +1493,11 @@
 "{0} steps": "{0} шагов",
 "The temperature and sky, from the weather tile, in one short row with the steps.": "Температура и небо с плитки погоды, в одной короткой строке с шагами.",
 "Today's steps, from the steps tile's step counter.": "Шаги за сегодня, со счётчика плитки шагов.",
+"Charged": "Заряжено",
+"full in {0}": "полный через {0}",
+"While plugged in: the charge and the time to full under the time, and a thin bar along the bottom.": "Во время зарядки: заряд и время до полной под часами и тонкая полоса внизу.",
+"Unlock": "Разблокировать",
+"The time of your next alarm, when it rings within a day, in the row with the weather and steps.": "Время следующего будильника, если он зазвонит в течение суток, в строке с погодой и шагами.",
 "add to folder:": "добавить в папку:",
 "shortcuts:": "ярлыки:"
 }

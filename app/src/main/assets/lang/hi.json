@@ -1493,6 +1493,11 @@
 "{0} steps": "{0} कदम",
 "The temperature and sky, from the weather tile, in one short row with the steps.": "तापमान और आसमान, मौसम टाइल से, कदमों के साथ एक छोटी पंक्ति में।",
 "Today's steps, from the steps tile's step counter.": "आज के कदम, स्टेप्स टाइल के स्टेप काउंटर से।",
+"Charged": "चार्ज हो गया",
+"full in {0}": "{0} में पूरा",
+"While plugged in: the charge and the time to full under the time, and a thin bar along the bottom.": "चार्ज होते समय: समय के नीचे चार्ज और पूरा होने का समय, और नीचे एक पतली पट्टी।",
+"Unlock": "अनलॉक करें",
+"The time of your next alarm, when it rings within a day, in the row with the weather and steps.": "आपके अगले अलार्म का समय, अगर वह एक दिन के अंदर बजे, मौसम और कदमों वाली पंक्ति में।",
 "add to folder:": "फ़ोल्डर में जोड़ें:",
 "shortcuts:": "शॉर्टकट:"
 }

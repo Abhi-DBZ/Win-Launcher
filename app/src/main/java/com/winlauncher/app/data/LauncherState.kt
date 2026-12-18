@@ -128,6 +128,10 @@ class LauncherState(private val prefs: Prefs) {
     var lockCounts: Boolean
         get() = _lockCounts.value
         set(v) { _lockCounts.value = v; prefs.lockCounts = v }
+    private val _lockIcons = mutableStateOf(prefs.lockIcons)
+    var lockIcons: String
+        get() = _lockIcons.value
+        set(v) { _lockIcons.value = v; prefs.lockIcons = v }
 
     private val _dataLimitMb = mutableIntStateOf(prefs.dataLimitMb)
     var dataLimitMb: Int

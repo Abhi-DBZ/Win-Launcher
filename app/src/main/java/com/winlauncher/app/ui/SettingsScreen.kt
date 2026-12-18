@@ -871,6 +871,12 @@ private fun LockScreenPage(state: LauncherState, actions: LauncherActions) {
     SwitchRow(tr("Music"), tr("While a song plays, a strip with the song and buttons slides down from the top."), state.lockMusic, state.rounded) { state.lockMusic = it }
     SwitchRow(tr("Next event"), tr("Your next event from the calendar, today or tomorrow."), state.lockEvent, state.rounded) { state.lockEvent = it }
     SwitchRow(tr("Unread counts"), tr("The apps with new notifications, each with its count (needs notification access)."), state.lockCounts, state.rounded) { state.lockCounts = it }
+    if (state.lockCounts) {
+        SectionTitle(tr("Icons for the counts"))
+        ListPicker(listOf(tr("white icons") to "white", tr("app icons") to "apps"), state.lockIcons, state.rounded) { state.lockIcons = it }
+        Hint(tr("White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one."))
+    }
+    Hint(tr("Over a light picture, the time, date and icons turn black so they stay easy to read."))
 }
 
 /** Copies a picked photo, sized down, to the lock screen's own picture file. */

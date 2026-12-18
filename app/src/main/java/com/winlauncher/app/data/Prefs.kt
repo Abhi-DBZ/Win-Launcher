@@ -139,6 +139,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("lock_counts", true)
         set(v) = sp.edit().putBoolean("lock_counts", v).apply()
 
+    /** The unread counts' icons: "white" (line icons, as on Windows Phone) or "apps" (the apps' own icons). */
+    var lockIcons: String
+        get() = sp.getString("lock_icons", null) ?: "white"
+        set(v) = sp.edit().putString("lock_icons", v).apply()
+
     /** Data Sense: the monthly mobile data limit in MB, 0 for none. */
     var dataLimitMb: Int
         get() = sp.getInt("data_limit_mb", 0)

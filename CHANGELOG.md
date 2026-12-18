@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.51
+
+- **Lock screen icons**: the unread counts use white icons, as on Windows Phone: messages, mail, calendar and calls get
+  their own, other apps their one-colour icon where they have one. The apps' own coloured icons are still a choice in
+  Win Settings > lock screen.
+- **Light pictures**: over a light picture, the lock screen's time, date, icons, music strip and status bar turn black,
+  so they stay easy to read.
+
 ## v0.9.50
 
 - **Lock screen**: a Windows Phone 8.1 lock screen, off until you turn it on in Win Settings > lock screen. It shows the

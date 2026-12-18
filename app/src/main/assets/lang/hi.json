@@ -1485,6 +1485,11 @@
 "While a song plays, a strip with the song and buttons slides down from the top.": "गाना बजते समय, गाने और बटनों वाली पट्टी ऊपर से नीचे आती है।",
 "Your next event from the calendar, today or tomorrow.": "कैलेंडर से आपका अगला इवेंट, आज या कल।",
 "The apps with new notifications, each with its count (needs notification access).": "नई सूचनाओं वाले ऐप्स, हर एक की गिनती के साथ (सूचना एक्सेस चाहिए)।",
+"Icons for the counts": "गिनती के आइकन",
+"white icons": "सफ़ेद आइकन",
+"app icons": "ऐप आइकन",
+"White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one.": "सफ़ेद आइकन, Windows Phone की तरह: मैसेज, मेल, कैलेंडर और कॉल के अपने आइकन; बाकी ऐप्स का एक-रंग वाला आइकन, अगर हो।",
+"Over a light picture, the time, date and icons turn black so they stay easy to read.": "हल्की तस्वीर पर समय, तारीख और आइकन काले हो जाते हैं ताकि आसानी से पढ़े जा सकें।",
 "add to folder:": "फ़ोल्डर में जोड़ें:",
 "shortcuts:": "शॉर्टकट:"
 }

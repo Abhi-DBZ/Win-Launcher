@@ -1485,6 +1485,11 @@
 "While a song plays, a strip with the song and buttons slides down from the top.": "Pendant la lecture, un bandeau avec le morceau et des boutons descend du haut.",
 "Your next event from the calendar, today or tomorrow.": "Votre prochain événement de l'agenda, aujourd'hui ou demain.",
 "The apps with new notifications, each with its count (needs notification access).": "Les applis avec de nouvelles notifications, chacune avec son nombre (nécessite l'accès aux notifications).",
+"Icons for the counts": "Icônes des compteurs",
+"white icons": "icônes blanches",
+"app icons": "icônes des applis",
+"White icons, as on Windows Phone: messages, mail, calendar and calls get their own; other apps their one-colour icon where they have one.": "Icônes blanches, comme sur Windows Phone : messages, e-mail, agenda et appels ont la leur ; les autres applis, leur icône monochrome si elles en ont une.",
+"Over a light picture, the time, date and icons turn black so they stay easy to read.": "Sur une image claire, l'heure, la date et les icônes passent en noir pour rester lisibles.",
 "add to folder:": "ajouter à un dossier :",
 "shortcuts:": "raccourcis :"
 }

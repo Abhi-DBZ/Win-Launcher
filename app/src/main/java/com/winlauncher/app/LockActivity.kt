@@ -119,16 +119,22 @@ class LockActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         showOverLock()
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         live = LiveInfo(applicationContext)
         // Back does nothing here, as on a lock screen
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() {} })
         androidx.core.content.ContextCompat.registerReceiver(this, presentReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         val prefs = Prefs(this)
-        val picture = loadPicture(prefs)
+        val look = loadLook(prefs)
+        // Dark status bar icons over a light picture
+        val clear = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(
+            if (look.topLight) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear),
+            if (look.bottomLight) SystemBarStyle.light(clear, clear) else SystemBarStyle.dark(clear)
+        )
         setContent {
             LockContent(
-                live = live, picture = picture, accent = Color(prefs.accent),
+                live = live, picture = look.picture, accent = Color(prefs.accent),
+                bottomLight = look.bottomLight, topLight = look.topLight, appIcons = prefs.lockIcons == "apps",
                 showMusic = prefs.lockMusic, showEvent = prefs.lockEvent, showCounts = prefs.lockCounts,
                 curtain = curtain, liftSignal = liftSignal, resetSignal = resetSignal, dropSignal = dropSignal,
                 onGone = ::afterLift
@@ -189,24 +195,60 @@ class LockActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun noTransition() = overridePendingTransition(0, 0)
 
-    /** The Start photo, a photo picked for the lock screen, or none (accent colour), sized to the screen. */
-    private fun loadPicture(prefs: Prefs): ImageBitmap? {
+    /**
+     * The Start photo, a photo picked for the lock screen, or none (accent colour), sized to the screen; and whether
+     * its top and bottom are light, so the time, date and status bar turn black over a light picture.
+     */
+    private fun loadLook(prefs: Prefs): LockLook {
+        val accentLight = isLight(Color(prefs.accent))
+        val accentOnly = LockLook(null, accentLight, accentLight)
         val file = when (prefs.lockPicture) {
             "own" -> LockScreen.ownPhoto(this).takeIf { it.exists() } ?: File(filesDir, "start_photo.jpg")
-            "accent" -> return null
+            "accent" -> return accentOnly
             else -> File(filesDir, "start_photo.jpg")
         }
-        if (!file.exists()) return null
+        if (!file.exists()) return accentOnly
         return runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
             val target = maxOf(resources.displayMetrics.heightPixels, 1)
             var sample = 1
             while (bounds.outHeight / (sample * 2) >= target) sample *= 2
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })?.asImageBitmap()
-        }.getOrNull()
+            val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })
+                ?: return accentOnly
+            // The part of the picture the screen shows (it is cropped to the screen's shape), measured small
+            val screen = resources.displayMetrics
+            val screenRatio = screen.widthPixels.toFloat() / maxOf(screen.heightPixels, 1)
+            val shownW = minOf(bitmap.width.toFloat(), bitmap.height * screenRatio).toInt().coerceAtLeast(1)
+            val shown = Bitmap.createBitmap(bitmap, (bitmap.width - shownW) / 2, 0, shownW, bitmap.height)
+            val small = Bitmap.createScaledBitmap(shown, 24, 48, true)
+            LockLook(bitmap.asImageBitmap(), brightness(small, 0.55f, 1f) > LIGHT, brightness(small, 0f, 0.12f) > LIGHT)
+        }.getOrDefault(accentOnly)
     }
+
+    /** Average brightness (0 dark to 1 white) of a band of rows, from [from] to [to] of the height. */
+    private fun brightness(b: Bitmap, from: Float, to: Float): Float {
+        var sum = 0.0
+        var n = 0
+        for (y in (b.height * from).toInt() until (b.height * to).toInt().coerceAtMost(b.height)) {
+            for (x in 0 until b.width) {
+                val c = b.getPixel(x, y)
+                sum += (0.2126 * android.graphics.Color.red(c) + 0.7152 * android.graphics.Color.green(c) + 0.0722 * android.graphics.Color.blue(c)) / 255.0
+                n++
+            }
+        }
+        return if (n == 0) 0f else (sum / n).toFloat()
+    }
+
+    private fun isLight(c: Color) = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue > LIGHT
+
 }
+
+/** The picture, and whether its bottom (time, date) and top (status bar, music) are light. */
+private class LockLook(val picture: ImageBitmap?, val bottomLight: Boolean, val topLight: Boolean)
+
+/** Above this brightness the text turns black. Fairly high: the shade at the bottom already helps white text. */
+private const val LIGHT = 0.62f
 
 private val FlyEase = CubicBezierEasing(0.3f, 0.6f, 0.4f, 1f)
 private val FallEase = CubicBezierEasing(0.5f, 0f, 0.75f, 0f)
@@ -221,6 +263,9 @@ private fun LockContent(
     live: LiveInfo,
     picture: ImageBitmap?,
     accent: Color,
+    bottomLight: Boolean,
+    topLight: Boolean,
+    appIcons: Boolean,
     showMusic: Boolean,
     showEvent: Boolean,
     showCounts: Boolean,
@@ -331,14 +376,16 @@ private fun LockContent(
                 Box(Modifier.fillMaxSize().background(accent))
             }
             // Darker at the bottom, where the time and date sit
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 0.8f to Color(0x88000000), 1f to Color(0xAA000000))))
-            LockFace(live, showMusic, showEvent, showCounts)
+            // A shade at the bottom, where the time and date sit: dark under white text, light under black text
+            val shade = if (bottomLight) Color.White else Color.Black
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 0.8f to shade.copy(alpha = 0.35f), 1f to shade.copy(alpha = 0.5f))))
+            LockFace(live, showMusic, showEvent, showCounts, if (bottomLight) Color.Black else Color.White, topLight, appIcons)
         }
     }
 }
 
 @Composable
-private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, showCounts: Boolean) {
+private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, showCounts: Boolean, ink: Color, topLight: Boolean, appIcons: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -361,7 +408,7 @@ private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, sho
             exit = slideOutVertically(tween(220)) { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            if (song != null) MusicStrip(live, song.title, song.artist, song.art, song.playing)
+            if (song != null) MusicStrip(live, song.title, song.artist, song.art, song.playing, topLight)
         }
 
         Column(
@@ -370,16 +417,16 @@ private fun LockFace(live: LiveInfo, showMusic: Boolean, showEvent: Boolean, sho
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(start = 22.dp, end = 22.dp, bottom = 46.dp)
         ) {
-            BasicText(time, style = textStyle(92, FontWeight.ExtraLight, Color.White))
-            BasicText(weekday, style = textStyle(21, FontWeight.Light, Color.White))
-            BasicText(day, style = textStyle(21, FontWeight.Light, Color.White))
+            BasicText(time, style = textStyle(92, FontWeight.ExtraLight, ink))
+            BasicText(weekday, style = textStyle(21, FontWeight.Light, ink))
+            BasicText(day, style = textStyle(21, FontWeight.Light, ink))
             val event = live.nextEvent
             if (showEvent && event != null && event.startMs - now < 24 * 3600_000L && (event.endMs > now || event.allDay)) {
                 Spacer(Modifier.height(14.dp))
-                BasicText(event.title, style = textStyle(15, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(eventWhen(context, event.startMs, event.endMs, event.allDay, event.location, now), style = textStyle(15, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(event.title, style = textStyle(15, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(eventWhen(context, event.startMs, event.endMs, event.allDay, event.location, now), style = textStyle(15, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (showCounts) Counts()
+            if (showCounts) Counts(ink, appIcons)
         }
     }
 }
@@ -395,9 +442,47 @@ private fun eventWhen(context: Context, start: Long, end: Long, allDay: Boolean,
     return if (location.isBlank()) text else "$text, $location"
 }
 
+/** One app's mark in the quick status row: a white line icon, the app's own one-colour icon, or its full icon. */
+private class QuickIcon(val glyph: androidx.compose.ui.graphics.vector.ImageVector? = null, val mono: ImageBitmap? = null, val full: ImageBitmap? = null)
+
+/**
+ * White icons, as on Windows Phone: messages, mail, calendar and calls get the launcher's own line icons; other apps
+ * their one-colour icon (the one Android 13 uses for themed icons), else a chat bubble for chat apps or a bell.
+ */
+private fun quickIcon(context: Context, pkg: String, appIcons: Boolean): QuickIcon {
+    val pm = context.packageManager
+    if (appIcons) return QuickIcon(full = runCatching { pm.getApplicationIcon(pkg).toBitmap(64, 64).asImageBitmap() }.getOrNull())
+    val sms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+    val dialer = runCatching { context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
+    val name = pkg.lowercase()
+    when {
+        pkg == sms || name.contains("messaging") || name.contains(".mms") || name.contains(".sms") -> return QuickIcon(Glyphs.message)
+        pkg == dialer || name.contains("dialer") || name.endsWith(".phone") -> return QuickIcon(Glyphs.phone)
+        name.contains("mail") || name == "com.google.android.gm" || name.contains("outlook") -> return QuickIcon(Glyphs.mail)
+        name.contains("calendar") -> return QuickIcon(Glyphs.calendar)
+    }
+    if (Build.VERSION.SDK_INT >= 33) {
+        val mono = runCatching {
+            val icon = pm.getApplicationIcon(pkg) as? android.graphics.drawable.AdaptiveIconDrawable
+            icon?.monochrome?.let { layer ->
+                val size = 96
+                val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                // The layer is drawn larger: its icon sits in the middle two thirds
+                val pad = size / 4
+                layer.setBounds(-pad, -pad, size + pad, size + pad)
+                layer.draw(android.graphics.Canvas(bitmap))
+                bitmap.asImageBitmap()
+            }
+        }.getOrNull()
+        if (mono != null) return QuickIcon(mono = mono)
+    }
+    val social = runCatching { pm.getApplicationInfo(pkg, 0).category == android.content.pm.ApplicationInfo.CATEGORY_SOCIAL }.getOrDefault(false)
+    return QuickIcon(if (social) Glyphs.chat else Glyphs.bell)
+}
+
 /** Quick status, as on Windows Phone: the apps with unread notifications, each with its count. */
 @Composable
-private fun Counts() {
+private fun Counts(ink: Color, appIcons: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val counts by NotificationHub.counts.collectAsState()
     val top = counts.filter { it.value > 0 && it.key != context.packageName }.entries.sortedByDescending { it.value }.take(5)
@@ -405,24 +490,28 @@ private fun Counts() {
     Spacer(Modifier.height(16.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
         top.forEach { (pkg, n) ->
-            val icon = remember(pkg) {
-                runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(64, 64).asImageBitmap() }.getOrNull()
-            }
+            val icon = remember(pkg, appIcons) { quickIcon(context, pkg, appIcons) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) Image(icon, null, Modifier.size(20.dp))
+                when {
+                    icon.glyph != null -> Glyph(icon.glyph, ink, 20.dp)
+                    icon.mono != null -> Image(icon.mono, null, Modifier.size(22.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink))
+                    icon.full != null -> Image(icon.full, null, Modifier.size(20.dp))
+                }
                 Spacer(Modifier.width(6.dp))
-                BasicText(if (n > 99) "99+" else n.toString(), style = textStyle(15, color = Color.White))
+                BasicText(if (n > 99) "99+" else n.toString(), style = textStyle(15, color = ink))
             }
         }
     }
 }
 
+/** The song playing: dark strip with white text, or a light one with black text over a light picture. */
 @Composable
-private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: ImageBitmap?, playing: Boolean) {
+private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: ImageBitmap?, playing: Boolean, light: Boolean) {
+    val ink = if (light) Color.Black else Color.White
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color(0x99000000))
+            .background(if (light) Color(0xB3FFFFFF) else Color(0x99000000))
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -431,25 +520,25 @@ private fun MusicStrip(live: LiveInfo, title: String, artist: String, art: Image
             if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            BasicText(title, style = textStyle(14, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (artist.isNotBlank()) BasicText(artist, style = textStyle(12, color = Color(0xFFCCCCCC)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(title, style = textStyle(14, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (artist.isNotBlank()) BasicText(artist, style = textStyle(12, color = ink.copy(alpha = 0.75f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        RingButton(Glyphs.prev, tr("Previous")) { live.skip(false) }
+        RingButton(Glyphs.prev, tr("Previous"), ink) { live.skip(false) }
         Spacer(Modifier.width(10.dp))
-        RingButton(if (playing) Glyphs.pause else Glyphs.play, if (playing) tr("Pause") else tr("Play")) { live.playPause() }
+        RingButton(if (playing) Glyphs.pause else Glyphs.play, if (playing) tr("Pause") else tr("Play"), ink) { live.playPause() }
         Spacer(Modifier.width(10.dp))
-        RingButton(Glyphs.next, tr("Next")) { live.skip(true) }
+        RingButton(Glyphs.next, tr("Next"), ink) { live.skip(true) }
     }
 }
 
 @Composable
-private fun RingButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+private fun RingButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, ink: Color, onClick: () -> Unit) {
     Box(
         Modifier
             .size(36.dp)
-            .border(2.dp, Color.White, CircleShape)
+            .border(2.dp, ink, CircleShape)
             .semantics { contentDescription = description }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Glyph(icon, Color.White, 15.dp) }
+    ) { Glyph(icon, ink, 15.dp) }
 }

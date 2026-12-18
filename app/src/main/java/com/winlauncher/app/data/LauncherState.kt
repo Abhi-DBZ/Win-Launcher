@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 enum class Phase { Idle, Out, In }
 
 /** The launcher's own small apps behind its tiles. */
-enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc, Phone, Messages }
+enum class InnerApp { Weather, Battery, Steps, Calendar, Clock, Storage, Music, Notifications, Quick, Notes, Calc, Phone, Messages, Data }
 
 /**
  * Everything the screens read. Settings write through to [Prefs] when set;
@@ -102,6 +102,24 @@ class LauncherState(private val prefs: Prefs) {
     var tileGap: Int
         get() = _tileGap.intValue
         set(v) { _tileGap.intValue = v; prefs.tileGap = v }
+
+    private val _parallax = mutableStateOf(prefs.parallax)
+    var parallax: Boolean
+        get() = _parallax.value
+        set(v) { _parallax.value = v; prefs.parallax = v }
+
+    private val _dataLimitMb = mutableIntStateOf(prefs.dataLimitMb)
+    var dataLimitMb: Int
+        get() = _dataLimitMb.intValue
+        set(v) { _dataLimitMb.intValue = v; prefs.dataLimitMb = v }
+
+    private val _dataCycleDay = mutableIntStateOf(prefs.dataCycleDay)
+    var dataCycleDay: Int
+        get() = _dataCycleDay.intValue
+        set(v) { _dataCycleDay.intValue = v; prefs.dataCycleDay = v }
+
+    /** How far Start is scrolled, 0 at the top to 1 at the bottom; the moving picture follows it. Not saved. */
+    var startScroll by androidx.compose.runtime.mutableFloatStateOf(0f)
 
     private val _stepGoal = mutableIntStateOf(prefs.stepGoal)
     var stepGoal: Int

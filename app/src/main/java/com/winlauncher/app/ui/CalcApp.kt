@@ -283,6 +283,9 @@ private fun ListPicker(text: String, description: String, rounded: Boolean, onCl
 
 private enum class KeyKind { Num, Op, Fn, Equals }
 
+/** How strong a key press feels, on top of the user's level for phone and calculator keys. */
+internal const val KEY_HAPTIC = 1.3f
+
 /** One key: what it shows, what TalkBack says, its look, what it sends (if not its label) and its width. */
 private data class K(val label: String, val description: String = label, val kind: KeyKind = KeyKind.Num, val send: String = label, val span: Float = 1f)
 
@@ -290,8 +293,12 @@ private data class K(val label: String, val description: String = label, val kin
 private fun KeyRow(height: Dp, keys: List<K>, onPress: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         keys.forEach { k ->
-            Key(k, height) {
-                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Keys)
+            // Delete keeps going while held; each repeat gets a lighter tick than the touch.
+            Key(k, height, repeat = k.send == "back") { first ->
+                com.winlauncher.app.core.Haptics.play(
+                    if (first) com.winlauncher.app.core.Feel.Click else com.winlauncher.app.core.Feel.Tick,
+                    com.winlauncher.app.core.HapticArea.Keys, scale = if (first) KEY_HAPTIC else 0.6f
+                )
                 onPress(k.send)
             }
         }
@@ -299,7 +306,7 @@ private fun KeyRow(height: Dp, keys: List<K>, onPress: (String) -> Unit) {
 }
 
 @Composable
-private fun RowScope.Key(k: K, height: Dp, onClick: () -> Unit) {
+private fun RowScope.Key(k: K, height: Dp, repeat: Boolean = false, onClick: (first: Boolean) -> Unit) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -315,7 +322,10 @@ private fun RowScope.Key(k: K, height: Dp, onClick: () -> Unit) {
             .height(height)
             .background(if (pressed) p.accent else base)
             .semantics { contentDescription = k.description }
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick),
+            .then(
+                if (repeat) Modifier.holdRepeat(source, onClick)
+                else Modifier.clickable(interactionSource = source, indication = null, role = Role.Button) { onClick(true) }
+            ),
         contentAlignment = Alignment.Center
     ) {
         val size = when (k.kind) { KeyKind.Num -> 28; KeyKind.Fn -> 17; else -> 24 }

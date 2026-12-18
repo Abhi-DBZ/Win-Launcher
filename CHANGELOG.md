@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.9.50
+
+- **Data Sense**: a new tile and page, as on Windows Phone. It shows the mobile data used this month, today and on wi-fi,
+  with an optional monthly limit and the day a new period starts. The tile warns you near the limit, and the apps page
+  lists which apps used the most. It uses usage access, the same switch as the storage page.
+- **Music tile**: when nothing plays, it shows your last song with a play button. Tap play and your player goes on.
+- **Moving picture**: with a photo of yours behind the tiles, the picture moves slower than the tiles as you scroll Start,
+  as on Windows Phone 8.1. It works with the phone's wallpaper too, where the wallpaper is taller than the screen. On or
+  off in Win Settings > start+theme.
+- **Letters in other alphabets**: in the app list, people and the hidden apps page, names in Cyrillic, Devanagari, Greek,
+  Arabic and other alphabets get their own letters instead of all going under #.
+- **Hold to delete**: on the phone keypad and the calculator, holding delete keeps deleting, faster after a moment,
+  instead of one digit per tap.
+- **Haptics**: the phone keypad and calculator keys tap firmer, and swiping between sections in Win Settings is lighter
+  again.
+
 ## v0.9.49
 
 - **Music opens ready to play**: the music page opens on now playing and shows your last song with its cover, so you no longer

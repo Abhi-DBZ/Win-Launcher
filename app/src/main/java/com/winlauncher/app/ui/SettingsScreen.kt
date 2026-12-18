@@ -154,6 +154,7 @@ fun WinSettingsScreen(
                 MetroItem(tr("notes"), if (state.isOn(InnerApp.Notes)) (if (state.notes.isEmpty()) tr("no notes yet") else tr("{0} notes", state.notes.size)) + st(NOTES_TILE) else tr("off · tile hidden")) { page = "notes" }
                 MetroItem(tr("storage"), (if (state.isOn(InnerApp.Storage)) tr("free space, memory, clean-up") else tr("off · tile opens Android's storage settings")) + st(STORAGE_TILE)) { page = "storage" }
                 MetroItem(tr("battery"), tr("level, charging, time left") + st(BATTERY_TILE)) { page = "battery" }
+                MetroItem(tr("data sense"), (live.dataUsage?.let { tr("{0} mobile data this month", com.winlauncher.app.core.DataUsage.text(it.mobile)) } ?: tr("needs usage access")) + st(com.winlauncher.app.data.DATA_TILE)) { page = "data sense" }
                 MetroItem(tr("steps"), tr("goal {0}", "%,d".format(state.stepGoal)) + st(STEPS_TILE)) { page = "steps" }
                 MetroItem(tr("action center"), if (state.isOn(InnerApp.Notifications)) tr("quick settings, music buttons, notifications") + (if (state.notificationAccess) "" else tr(" · no access yet")) + st(ME_TILE) else tr("off")) { page = "action center" }
                 MetroItem(tr("win settings tile"), if (state.isPinned(SETTINGS_TILE)) tr("on Start") else tr("off Start")) { page = "win settings tile" }
@@ -347,6 +348,10 @@ internal fun SettingsPageContent(
             TileOnStart(BATTERY_TILE, state, live, actions)
             Hint(tr("Tap the tile for time to full or time left, battery health and temperature."))
         }
+        "data sense" -> {
+            TileOnStart(com.winlauncher.app.data.DATA_TILE, state, live, actions)
+            DataSenseOptions(state, live, actions)
+        }
         "win settings tile" -> {
             TileOnStart(SETTINGS_TILE, state, live, actions)
             Hint(tr("Without the tile, Win Settings is still the first row of the app list, and in the menu when you hold an empty spot on Start."))
@@ -452,6 +457,12 @@ private fun ThemePage(state: LauncherState, actions: LauncherActions) {
                 state.seeThroughColours, state.rounded
             ) { state.seeThroughColours = it }
             Hint(tr("How much of your accent colour covers each tile. Clear shows the whole picture; solid hides it."))
+            SwitchRow(
+                tr("Moving picture"),
+                if (state.background == Background.Photo) tr("The picture moves slower than the tiles when you scroll Start, as on Windows Phone 8.1.")
+                else tr("The wallpaper moves slower than the tiles when you scroll Start. Works on phones whose wallpaper is taller than the screen."),
+                state.parallax, state.rounded
+            ) { state.parallax = it }
         }
         SwitchRow(
             tr("Pictures behind pages"),
@@ -713,6 +724,9 @@ private fun pinBuiltIn(key: String, on: Boolean, state: LauncherState, live: Liv
     if (key == STEPS_TILE && !live.hasStepPermission()) actions.requestPermission(Manifest.permission.ACTIVITY_RECOGNITION)
     if (key == PHOTOS_TILE && state.tilePhotos.isEmpty()) actions.pickTilePhotos()
     if (key == PEOPLE_TILE && state.people.isEmpty()) actions.pickPerson()
+    if (key == com.winlauncher.app.data.DATA_TILE && live.dataUsage == null) {
+        com.winlauncher.app.core.StorageBreakdown.accessIntents(live.appContext).firstOrNull { actions.startIntent(it) }
+    }
 }
 
 /** "Tile on Start" at the top of an app's page (not on the tile's own edit page, where it is there already). */
@@ -731,7 +745,7 @@ private fun TileOnStart(key: String, state: LauncherState, live: LiveInfo, actio
 @Composable
 private fun AddTilePage(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
     val hiddenWhenOff = mapOf(ME_TILE to InnerApp.Notifications, QUICK_TILE to InnerApp.Notifications, NOTES_TILE to InnerApp.Notes)
-    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, com.winlauncher.app.data.GAMES_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE)
+    val extra = listOf(SETTINGS_TILE, CLOCK_TILE, WEATHER_TILE, MUSIC_TILE, ME_TILE, NOTES_TILE, CALC_TILE, PHOTOS_TILE, PEOPLE_TILE, com.winlauncher.app.data.GAMES_TILE, BATTERY_TILE, STEPS_TILE, STORAGE_TILE, com.winlauncher.app.data.DATA_TILE)
         .filter { key -> hiddenWhenOff[key]?.let { state.isOn(it) } ?: true }
     // A new folder: name, size and apps on a page of its own (folders are not made by dragging)
     ActionRow(tr("New folder"), tr("Give it a name, a size and its apps. It goes at the end of Start.")) { state.pickFolder = NEW_FOLDER }
@@ -762,6 +776,7 @@ private fun tileBlurb(key: String): String = when (key) {
     BATTERY_TILE -> tr("Battery level and charging.")
     STEPS_TILE -> tr("Today's steps against your goal.")
     STORAGE_TILE -> tr("Free space on the phone.")
+    com.winlauncher.app.data.DATA_TILE -> tr("Mobile data used this month, against your limit.")
     else -> ""
 }
 
@@ -889,7 +904,7 @@ private fun HiddenAppsPage(state: LauncherState, repo: AppRepository, actions: L
     val apps by repo.apps.collectAsState()
     var query by remember { mutableStateOf("") }
     fun nameOf(app: AppItem) = state.customs[app.key]?.label?.takeIf { it.isNotBlank() } ?: app.label
-    fun letterOf(name: String) = name.trim().firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' }?.toString() ?: "#"
+    fun letterOf(name: String) = indexLetter(name)
     Hint(tr("Tick an app to hide it from the app list. It stays installed, keeps its tile on Start, and search still finds it."))
     SearchBox(query, tr("Search apps"), state.rounded) { query = it }
     // Every app with its icon is a long page: drawn once the page has swung in, so the turnstile stays smooth
@@ -915,7 +930,7 @@ private fun HiddenAppsPage(state: LauncherState, repo: AppRepository, actions: L
         }
     }
     if (list.isEmpty()) Hint(tr("No app matches."))
-    list.groupBy { letterOf(it.second) }.forEach { (letter, group) ->
+    list.groupBy { letterOf(it.second) }.toSortedMap(compareBy(::letterRank)).forEach { (letter, group) ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(
                 Modifier.padding(top = 4.dp, bottom = 4.dp).size(48.dp).border(2.dp, LocalPalette.current.accent, shapeOf(state.rounded))

@@ -71,6 +71,7 @@ fun builtInName(key: String): String? = when (key) {
     WEATHER_TILE -> tr("Weather")
     STEPS_TILE -> tr("Steps")
     STORAGE_TILE -> tr("Storage")
+    com.winlauncher.app.data.DATA_TILE -> tr("Data Sense")
     PHOTOS_TILE -> tr("Photos")
     PEOPLE_TILE -> tr("People")
     SETTINGS_TILE -> tr("Win Settings")

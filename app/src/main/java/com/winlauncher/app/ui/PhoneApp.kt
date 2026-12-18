@@ -521,7 +521,7 @@ private fun ColumnScope.Keypad(typed: String, match: CallEntry?, onType: (String
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     PadKey("+", "", keyH, tr("Plus, for a country code")) { add("+") }
                     PadKey("", "", keyH, tr("Call"), call = true, onClick = onCall)
-                    PadKey("⌫", "", keyH, tr("Delete")) { onType(typed.dropLast(1)) }
+                    PadKey("⌫", "", keyH, tr("Delete"), repeat = true) { onType(typed.dropLast(1)) }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -537,7 +537,7 @@ private fun PadRow(height: Dp, keys: List<Pair<String, String>>, onPress: (Strin
 }
 
 @Composable
-private fun RowScope.PadKey(label: String, letters: String, height: Dp, description: String, call: Boolean = false, onClick: () -> Unit) {
+private fun RowScope.PadKey(label: String, letters: String, height: Dp, description: String, call: Boolean = false, repeat: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -553,10 +553,19 @@ private fun RowScope.PadKey(label: String, letters: String, height: Dp, descript
             .height(height)
             .background(if (pressed) p.accent else base)
             .semantics { contentDescription = description }
-            .clickable(interactionSource = source, indication = null, role = Role.Button) {
-                com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Tick, com.winlauncher.app.core.HapticArea.Keys)
-                onClick()
-            },
+            .then(
+                // Delete keeps going while held; each repeat gets a lighter tick than the touch.
+                if (repeat) Modifier.holdRepeat(source) { first ->
+                    com.winlauncher.app.core.Haptics.play(
+                        if (first) com.winlauncher.app.core.Feel.Click else com.winlauncher.app.core.Feel.Tick,
+                        com.winlauncher.app.core.HapticArea.Keys, scale = if (first) KEY_HAPTIC else 0.6f
+                    )
+                    onClick()
+                } else Modifier.clickable(interactionSource = source, indication = null, role = Role.Button) {
+                    com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Keys, scale = KEY_HAPTIC)
+                    onClick()
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (call) Glyph(Glyphs.phone, Color.White, 28.dp)

@@ -48,6 +48,8 @@ const val BATTERY_TILE = "w:battery"
 const val WEATHER_TILE = "w:weather"
 const val STEPS_TILE = "w:steps"
 const val STORAGE_TILE = "w:storage"
+/** Data Sense: mobile data used this month. */
+const val DATA_TILE = "w:data"
 const val PHOTOS_TILE = "w:photos"
 /** Win Settings > photos: the photos tile opens the launcher's own photos hub. */
 const val PHOTOS_BUILTIN = "@builtin"

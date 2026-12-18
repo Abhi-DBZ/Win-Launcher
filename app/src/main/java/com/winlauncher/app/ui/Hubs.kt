@@ -472,10 +472,7 @@ internal fun PersonThumb(lookup: String, name: String, size: Dp, state: Launcher
 internal fun initialsOf(name: String): String =
     name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" }
 
-private fun letterOfName(name: String): String {
-    val ch = name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()
-    return if (ch != null && ch in 'A'..'Z') ch.toString() else "#"
-}
+private fun letterOfName(name: String): String = indexLetter(name.dropWhile { !it.isLetterOrDigit() })
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -495,7 +492,7 @@ private fun AllPeople(
         contacts.orEmpty()
             .filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) }
             .groupBy { letterOfName(it.name) }
-            .toSortedMap(compareBy { if (it == "#") "" else it })
+            .toSortedMap(compareBy(::letterRank))
     }
     // Where each letter box sits in the list, for the letter grid
     LaunchedEffect(groups) {

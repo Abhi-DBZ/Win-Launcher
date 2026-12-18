@@ -69,6 +69,7 @@ The latest additions; every version is in the [changelog](CHANGELOG.md).
 - **Games** and **People**: a hub for each, and a contact card for everyone in your contacts.
 - **Messaging**: your SMS in the Windows Phone style, sorted into personal, transactions, OTPs and offers.
 - **Music**: opens with your last song ready to play, and shows the playlists and mixes of a music player that shares them.
+- **Data Sense**: a tile and page with the mobile data used this month, your limit and the apps that used the most.
 - **Windows Phone status bar**, **haptics** you can tune place by place, and **six more languages**.
 
 ## Features
@@ -97,17 +98,18 @@ The latest additions; every version is in the [changelog](CHANGELOG.md).
 | Battery, Steps **, Storage | Charge, steps against your goal, free space |
 | Calendar ** | Today's date; flips to the next event |
 | Messages, mail, any app * | Unread count and a preview of the newest message |
-| Music * | The song playing in any player, with its controls |
+| Music * | The song playing in any player, with its controls; your last song with a play button when nothing plays |
+| Data Sense \*\*\* | Mobile data used this month, against your limit; flips to today, wi-fi and days left |
 | Notifications *, Notes | The newest notifications, the newest note |
 
-\* Only after you allow notification access. \*\* Only after you allow activity or calendar access. Both optional,
-and nothing leaves your phone.
+\* Only after you allow notification access. \*\* Only after you allow activity or calendar access. \*\*\* Only after
+you allow usage access. All optional, and nothing leaves your phone.
 
 Live tiles move only while Start is on screen. Behind an app or with the screen off, nothing animates and no timer
 runs. **Weather** comes from [Open-Meteo](https://open-meteo.com) (free, no account), at most every 30 minutes.
 
 ### Built-in apps
-The photos, people, games, phone, messaging, music, calendar, clock, weather, battery, steps, storage, notes and
+The photos, people, games, phone, messaging, music, calendar, clock, weather, battery, steps, storage, data sense, notes and
 calculator tiles open apps inside Win Launcher, in the Windows Phone style: swipe between pivots, with round buttons at the bottom.
 
 | App | Pivots |
@@ -124,6 +126,7 @@ calculator tiles open apps inside Win Launcher, in the Windows Phone style: swip
 | Battery | now (time to full or time left, current in mA), details (health, temperature, cycles), options |
 | Steps | today (by hour), history |
 | Storage, Notes | space by kind (apps, photos, audio...), apps by size; your notes |
+| Data Sense \*\*\* | this month (against your limit, per day left), apps (mobile data by app) |
 | Calculator | standard, scientific, converter |
 
 **Action center** *: pull Start down for the time, battery, quick settings you choose and order, a brightness bar,
@@ -132,7 +135,8 @@ phone's own app instead, and the photos tile can open any gallery you like.
 
 ### App list and motion
 - **A to Z list** with letter boxes that stay pinned while you scroll, a **letter square** on the right to drag
-  through the list, and a **letter grid** to jump.
+  through the list, and a **letter grid** to jump. Names in other alphabets (Cyrillic, Devanagari, Greek, Arabic...)
+  get their own letters.
 - **Search** by name, any word or **initials** (`gm` finds Google Maps), **voice search** and web search. It also finds contacts,
   messages (with the messaging app on) and every Win Settings option.
 - Hold an app to **pin**, **edit**, add to a **folder**, **hide** (lock hidden apps with your fingerprint), see its
@@ -145,7 +149,7 @@ phone's own app instead, and the photos tile can open any gallery you like.
 ### Win Settings
 Laid out like Windows Phone settings, and the first row of the app list:
 - **start+theme**: 40 accent colours or any colour of your own; Dark, Light, like phone, a photo of yours across the
-  tiles, or the phone's wallpaper.
+  tiles, or the phone's wallpaper. The picture moves slower than the tiles as Start scrolls, as on Windows Phone 8.1.
 - **tiles**: tiles per row, spacing, square or rounded corners, icon packs.
 - **applications**: one page per built-in app with its options and its tile on Start, plus folders, widgets and contact
   tiles.
@@ -193,7 +197,7 @@ Every release is signed with the same key, so new versions install over the old 
 | Call history (optional, asked when you open the phone app's history) | The list of recent calls in the phone app. Read only while that page is open. |
 | SMS, read and send (optional, asked when you turn on the messaging app) | Showing your conversations and sending replies. Your messages app stays the default, so it keeps receiving and notifying; Win Launcher cannot delete messages. Read only while the messaging app is open. |
 | Photos and videos (optional, asked when you open the built-in photos app) | Showing your photos and videos in the photos hub. Read on the phone only; delete always goes through Android's own confirmation. |
-| Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system. |
+| Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system, and the Data Sense numbers. |
 | Vibration (granted with the app, no pop-up) | Haptics: short taps on Start, in the app list, Win Settings, the keypads, messaging, clock, music, photos and video. Strength and each place in Win Settings > haptics. |
 | Phone state (optional) | Listing the SIMs, so a message can go from SIM 1 or SIM 2, and the network type (4G, 5G) in Win Launcher's status bar. |
 | Change system settings (optional, double-tap to lock the "screen off" way, the default) | Sets the screen timeout to its shortest for a moment so Android turns the screen off and locks it, then puts yours back. Fingerprint and banking apps keep working. |

@@ -184,7 +184,8 @@ sealed interface Face {
     /** An Android widget, drawn by its app. */
     data class Widget(val id: Int) : Face
     /** A music app's tile while it plays (or is paused): album art, song, and controls. */
-    data class Music(val title: String, val artist: String, val playing: Boolean, val art: ImageBitmap?) : Face
+    /** [last]: nothing plays, this is the last song (only a play button, which goes on with it). */
+    data class Music(val title: String, val artist: String, val playing: Boolean, val art: ImageBitmap?, val last: Boolean = false) : Face
 }
 
 /** A tile's place on screen (root coordinates) for the wallpaper look's see-through holes. */
@@ -285,7 +286,7 @@ fun StartScreen(
 
     // Tiles whose app is gone (or not loaded yet) stay saved but are not drawn
     val models: List<Pair<Int, TileModel>> = state.tiles.mapIndexedNotNull { i, t ->
-        buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes)
+        buildModel(t, byKey, repo, live, weather, if (state.unreadCounts) counts else emptyMap(), latest, now, is24, state.liveTiles, state.folders, state.people, state.stepGoal, state.offApps, state.notes, state.dataLimitMb)
             ?.let { withCustom(it, state.customs[t.key]) }
             // The tile's own motion, else the one for all tiles (Win Settings > gestures+animations)
             ?.let { it.copy(anim = state.customs[t.key]?.anim ?: state.tileMotion) }
@@ -334,6 +335,17 @@ fun StartScreen(
     val photo = if (state.background == com.winlauncher.app.data.Background.Photo) state.photo else null
     val screen = LocalScreenSize.current
     val wallpaper = state.background == com.winlauncher.app.data.Background.Wallpaper
+    // Moving picture: how far Start is scrolled, for the photo look (drawn here) and the phone's wallpaper (moved by
+    // Android, on phones whose wallpaper is taller than the screen)
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(scroll, wallpaper, state.parallax) {
+        val wm = if (wallpaper) runCatching { android.app.WallpaperManager.getInstance(context) }.getOrNull() else null
+        snapshotFlow { if (scroll.maxValue > 0) scroll.value.toFloat() / scroll.maxValue else 0f }.collect { f ->
+            state.startScroll = f
+            val token = view.windowToken
+            if (wm != null && token != null) runCatching { wm.setWallpaperOffsets(token, 0.5f, if (state.parallax) f else 0.5f) }
+        }
+    }
     // Where each tile is, so the wallpaper look can leave the tiles see-through
     val holes = remember { mutableStateMapOf<Long, Hole>() }
     val origin = remember { mutableStateOf(Offset.Zero) }
@@ -1640,13 +1652,16 @@ private fun FaceView(
     } else if (photo != null && screen.width > 0) {
         Modifier.drawBehind {
             // One picture across all of Start: each tile shows its own slice of it
-            val s = max(screen.width / photo.width.toFloat(), screen.height / photo.height.toFloat())
+            // Moving picture: a little taller than the screen, sliding up slower than the tiles as Start scrolls
+            val tall = if (state.parallax) 1.18f else 1f
+            val s = max(screen.width / photo.width.toFloat(), screen.height * tall / photo.height.toFloat())
             val dw = (photo.width * s).roundToInt()
             val dh = (photo.height * s).roundToInt()
             val origin = rootPos.value
+            val top = if (state.parallax) -(dh - screen.height) * state.startScroll else (screen.height - dh) / 2f
             drawImage(
                 photo,
-                dstOffset = IntOffset(((screen.width - dw) / 2f - origin.x).roundToInt(), ((screen.height - dh) / 2f - origin.y).roundToInt()),
+                dstOffset = IntOffset(((screen.width - dw) / 2f - origin.x).roundToInt(), (top - origin.y).roundToInt()),
                 dstSize = IntSize(dw, dh)
             )
             drawRect(Color.Black.copy(alpha = 0.18f * (1f - tint)))
@@ -1839,9 +1854,10 @@ private fun PictureFace(face: Face.Iconic, picture: ImageBitmap, small: Boolean,
 private fun MusicFace(face: Face.Music, m: TileModel, ink: Color, size: TileSize, wDp: Float, hDp: Float, controls: Boolean, live: LiveInfo) {
     val playIcon = if (face.playing) Glyphs.pauseSolid else Glyphs.playSolid
     val playLabel = if (face.playing) tr("Pause") else tr("Play")
-    val playPause = { live.playPause() }
+    val playPause = { if (face.last) live.resumeLast() else live.playPause() }
     @Composable
     fun Rings(ring: Float, gap: Float, modifier: Modifier) {
+        if (face.last) { MediaRing(playIcon, playLabel, ink, ring, controls, modifier, onClick = playPause); return }
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
             MediaRing(Glyphs.prevSolid, tr("Previous"), ink, ring, controls) { live.skip(next = false) }
             MediaRing(playIcon, playLabel, ink, ring, controls, onClick = playPause)
@@ -2331,7 +2347,8 @@ private fun buildModel(
     people: List<Person>,
     stepGoal: Int,
     off: Set<InnerApp>,
-    notes: List<QuickNote>
+    notes: List<QuickNote>,
+    dataLimitMb: Int = 0
 ): TileModel? {
     if (isFolderKey(t.key)) {
         val inside = folders[t.key].orEmpty().mapNotNull { byKey[it] }
@@ -2403,7 +2420,9 @@ private fun buildModel(
         )
         MUSIC_TILE -> {
             val playing = live.nowPlaying?.takeIf { liveOn }
-            val front: Face = playing?.let { Face.Music(it.title, it.artist, it.playing, it.art) } ?: Face.Iconic(0)
+            val front: Face = playing?.let { Face.Music(it.title, it.artist, it.playing, it.art) }
+                ?: live.lastSong?.takeIf { liveOn }?.let { Face.Music(it.title, it.artist, false, it.art, last = true) }
+                ?: Face.Iconic(0)
             return TileModel(t, null, tr("Music"), front, null, Glyphs.music)
         }
         // Turned off in Win Settings: the tile stays saved but is not drawn
@@ -2441,6 +2460,25 @@ private fun buildModel(
                 Face.Text(null, listOf(Line(tr("Storage"), true), Line(tr("{0} used", gb(it.totalBytes - it.freeBytes))), Line(tr("of {0}", gb(it.totalBytes)))))
             }
             return TileModel(t, null, tr("Storage"), front, back, Glyphs.storage)
+        }
+        com.winlauncher.app.data.DATA_TILE -> {
+            val d = live.dataUsage
+                ?: return TileModel(t, null, tr("Data Sense"), Face.Text(null, listOf(Line(tr("Data Sense"), true), Line(tr("Tap to allow usage access"), maxLines = 2))), null, Glyphs.signal)
+            val limit = dataLimitMb * 1_000_000L
+            val note = when {
+                limit <= 0L -> tr("this month")
+                d.mobile >= limit -> tr("over your limit")
+                d.mobile * 10 >= limit * 9 -> tr("near your limit")
+                else -> tr("of {0}", com.winlauncher.app.core.DataUsage.text(limit))
+            }
+            val front = Face.Text(com.winlauncher.app.core.DataUsage.text(d.mobile), listOf(Line(note, bold = limit > 0L && d.mobile * 10 >= limit * 9)))
+            val back = Face.Text(null, listOf(
+                Line(tr("Data Sense"), true),
+                Line(tr("{0} today", com.winlauncher.app.core.DataUsage.text(d.mobileToday))),
+                Line(tr("{0} on wi-fi", com.winlauncher.app.core.DataUsage.text(d.wifi))),
+                Line(tr("{0} days left", d.daysLeft))
+            )).takeIf { liveOn }
+            return TileModel(t, null, tr("Data Sense"), front, back, Glyphs.signal)
         }
     }
     // A widget: drawn by its own app, never live

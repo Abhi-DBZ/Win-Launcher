@@ -231,7 +231,7 @@ fun MetroPage(
             last = now
             // A finger wavering at the halfway point is still one swipe
             val t = android.os.SystemClock.uptimeMillis()
-            if (t - at > 180L) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Pages, scale = 0.64f)
+            if (t - at > 180L) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, com.winlauncher.app.core.HapticArea.Pages, scale = 0.48f)
             at = t
         }
     }

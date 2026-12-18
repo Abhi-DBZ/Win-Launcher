@@ -598,6 +598,7 @@ class MainActivity : ComponentActivity(), LauncherActions {
         m.tile.key == STEPS_TILE -> InnerApp.Steps
         m.tile.key == CLOCK_TILE && state.isOn(InnerApp.Clock) -> InnerApp.Clock
         m.tile.key == STORAGE_TILE && state.isOn(InnerApp.Storage) -> InnerApp.Storage
+        m.tile.key == com.winlauncher.app.data.DATA_TILE -> InnerApp.Data
         m.tile.key == MUSIC_TILE && state.isOn(InnerApp.Music) -> InnerApp.Music
         m.tile.key == ME_TILE -> InnerApp.Notifications
         m.tile.key == QUICK_TILE -> InnerApp.Quick

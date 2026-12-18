@@ -82,7 +82,7 @@ fun permissionsOf(
         val media = com.winlauncher.app.core.MediaLibrary(context.applicationContext)
         add(Perm(tr("Photos and videos"), tr("The built-in photos app: your collection, albums and favorites."), media.canReadAll(),
             media.permissions().first()) { actions.requestPermissions(media.permissions()) })
-        add(Perm(tr("Usage access"), tr("Splits the storage page into apps, photos and videos, audio, other files and system."),
+        add(Perm(tr("Usage access"), tr("Splits the storage page into apps, photos and videos, audio, other files and system, and counts the data for the Data Sense tile."),
             com.winlauncher.app.core.StorageBreakdown.hasAccess(context)) {
             com.winlauncher.app.core.StorageBreakdown.accessIntents(context).firstOrNull { actions.startIntent(it) }
         })

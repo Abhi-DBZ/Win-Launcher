@@ -1275,3 +1275,99 @@ private fun NoteEditor(state: LauncherState, note: QuickNote?, onClose: () -> Un
         }
     }
 }
+
+// ---------------------------------------------------------------- data sense
+
+/** Data Sense, as on Windows Phone 8.1: mobile data used in this period against a limit, and which apps used it. */
+@Composable
+fun DataSenseApp(state: LauncherState, live: LiveInfo, actions: LauncherActions, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    // Read again on opening, after coming back from Android's settings, and when the start day changes
+    LaunchedEffect(state.resumeSignal, state.dataCycleDay) { live.refreshData() }
+    val d = live.dataUsage
+    val apps by produceState<List<com.winlauncher.app.core.DataUsage.AppUse>?>(null, state.resumeSignal, state.dataCycleDay, d != null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.winlauncher.app.core.DataUsage.apps(context, state.dataCycleDay) }
+    }
+    fun open(vararg intents: Intent) { intents.firstOrNull { actions.startIntent(it) } }
+    MetroPage(
+        app = tr("data sense"),
+        pivots = listOf(tr("this month"), tr("apps")),
+        onBack = onClose,
+        turnstile = state.animations,
+        actions = listOf(
+            BarAction(Glyphs.gear, tr("settings")) { open(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+        )
+    ) { page ->
+        if (d == null) {
+            Hint(tr("Data Sense needs usage access to count the data apps use. Android shares these numbers only through that switch. Nothing leaves your phone."))
+            MetroButton(tr("allow usage access"), state.rounded) { open(*com.winlauncher.app.core.StorageBreakdown.accessIntents(context).toTypedArray()) }
+            return@MetroPage
+        }
+        val limit = state.dataLimitMb * 1_000_000L
+        if (page == 0) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Big(com.winlauncher.app.core.DataUsage.text(d.mobile), 72)
+                Spacer(Modifier.width(8.dp))
+                BasicText(tr("mobile data"), style = textStyle(22, FontWeight.Light, p.muted), modifier = Modifier.padding(bottom = 12.dp))
+            }
+            if (limit > 0L) {
+                val f = d.mobile.toFloat() / limit
+                MetroBar(f.coerceIn(0f, 1f), 14.dp, if (f >= 0.9f) Color(0xFFE51400) else p.accent)
+                Muted(
+                    when {
+                        f >= 1f -> tr("Over your limit of {0}.", com.winlauncher.app.core.DataUsage.text(limit))
+                        f >= 0.9f -> tr("Near your limit: {0} left of {1}.", com.winlauncher.app.core.DataUsage.text(limit - d.mobile), com.winlauncher.app.core.DataUsage.text(limit))
+                        else -> tr("{0} left of {1}.", com.winlauncher.app.core.DataUsage.text(limit - d.mobile), com.winlauncher.app.core.DataUsage.text(limit))
+                    }
+                )
+            }
+            StatSquares(
+                listOf(
+                    tr("Today") to com.winlauncher.app.core.DataUsage.text(d.mobileToday),
+                    tr("Wi-fi") to com.winlauncher.app.core.DataUsage.text(d.wifi),
+                    tr("Days left") to d.daysLeft.toString(),
+                    tr("Per day left") to if (limit > d.mobile) com.winlauncher.app.core.DataUsage.text((limit - d.mobile) / d.daysLeft) else "-"
+                ),
+                state.rounded
+            )
+            DataSenseOptions(state, live, actions)
+        } else {
+            val list = apps
+            when {
+                list == null -> MetroLoading(tr("Counting..."))
+                list.isEmpty() -> Hint(tr("No mobile data used in this period yet."))
+                else -> {
+                    val top = list.first().bytes.coerceAtLeast(1L)
+                    list.take(40).forEach { a ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                BasicText(a.label, style = textStyle(19, FontWeight.Light, p.fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(10.dp))
+                                Muted(com.winlauncher.app.core.DataUsage.text(a.bytes), 14)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            MetroBar(a.bytes.toFloat() / top, 4.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The limit and the day a new period starts: on the Data Sense page and in Win Settings. */
+@Composable
+internal fun DataSenseOptions(state: LauncherState, live: LiveInfo, actions: LauncherActions) {
+    SectionTitle(tr("Monthly limit"))
+    ListPicker(
+        listOf(tr("No limit") to 0) + listOf(500, 1000, 2000, 3000, 5000, 10_000, 15_000, 20_000, 30_000, 50_000, 100_000).map { com.winlauncher.app.core.DataUsage.text(it * 1_000_000L) to it },
+        state.dataLimitMb, state.rounded
+    ) { state.dataLimitMb = it }
+    SectionTitle(tr("New period starts on"))
+    ListPicker((1..28).map { tr("day {0}", it) to it }, state.dataCycleDay, state.rounded) { state.dataCycleDay = it; live.refreshData() }
+    Hint(tr("The tile warns you near your limit. Win Launcher only counts: to stop mobile data at the limit, use Android's own data warning and limit."))
+    ActionRow(tr("Android's data warning and limit"), tr("Opens the phone's own mobile data settings.")) {
+        listOf(Intent(Settings.ACTION_DATA_USAGE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)).firstOrNull { actions.startIntent(it) }
+    }
+}

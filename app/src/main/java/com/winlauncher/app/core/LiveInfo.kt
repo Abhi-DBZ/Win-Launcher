@@ -74,6 +74,9 @@ const val STEP_GOAL = 8000
  * Read only while the launcher is open.
  */
 class LiveInfo(private val context: Context) : SensorEventListener {
+    /** For pages that need a context outside composition. */
+    val appContext: Context get() = context
+
     var battery by mutableStateOf<BatteryInfo?>(null)
         private set
     var nextAlarmMs by mutableStateOf<Long?>(null)
@@ -113,6 +116,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         }
         watchSessions(true)
         refresh()
+        loadLastSongAsync()
     }
 
     fun stop() {
@@ -134,6 +138,7 @@ class LiveInfo(private val context: Context) : SensorEventListener {
             StorageInfo(st.availableBytes, st.totalBytes)
         }.getOrNull()
         nextEvent = readNextEvent()
+        refreshData()
         startSteps()
     }
 
@@ -489,6 +494,38 @@ class LiveInfo(private val context: Context) : SensorEventListener {
         }
     }.getOrDefault(false)
     private val songWriter by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+
+    /** The kept song, read in the background when the launcher starts (the music tile shows it). */
+    private fun loadLastSongAsync() {
+        if (lastSong != null) return
+        val pkg = lastPlayer ?: return
+        val title = songPrefs.getString("title", null)?.takeIf { it.isNotBlank() } ?: return
+        val artist = songPrefs.getString("artist", null).orEmpty()
+        songWriter.execute {
+            if (context.packageManager.getLaunchIntentForPackage(pkg) == null) return@execute
+            val art = runCatching { android.graphics.BitmapFactory.decodeFile(songArt.path)?.asImageBitmap() }.getOrNull()
+            mainHandler.post { if (lastSong == null) lastSong = NowPlaying(pkg, title, artist, playing = false, art = art) }
+        }
+    }
+
+    /** Play on the last song from the music tile: the player goes on in the background. */
+    fun resumeLast() {
+        Haptics.play(Feel.Click, HapticArea.Music)
+        pressPlay()
+    }
+
+    /** Data Sense: this period's mobile and wi-fi data; null without usage access. */
+    var dataUsage by mutableStateOf<DataUsage.Period?>(null)
+        private set
+
+    /** Reads the data numbers again, in the background (also on every resume). */
+    fun refreshData() {
+        val day = context.getSharedPreferences("win_launcher", Context.MODE_PRIVATE).getInt("data_cycle_day", 1)
+        songWriter.execute {
+            val d = runCatching { DataUsage.read(context, day) }.getOrNull()
+            mainHandler.post { dataUsage = d }
+        }
+    }
 
     /** Reads the kept song once; nothing when its player was uninstalled. */
     suspend fun loadLastSong() {

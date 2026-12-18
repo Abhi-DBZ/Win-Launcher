@@ -109,11 +109,34 @@ private const val JUMP_LETTERS = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 /** Apps installed this recently, and not opened yet, carry a "new" label. */
 private const val NEW_FOR_MS = 7L * 24 * 60 * 60 * 1000
 
-private fun letterOf(label: String): String {
-    val first = label.firstOrNull { !it.isWhitespace() } ?: return "#"
+private fun letterOf(label: String): String = indexLetter(label)
+
+/** Alphabets whose names get their own letter boxes (each sign of Chinese, Japanese or Korean would be one box, so those stay under #). */
+private val OWN_LETTERS = setOf(
+    Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.GREEK, Character.UnicodeScript.DEVANAGARI, Character.UnicodeScript.BENGALI,
+    Character.UnicodeScript.GURMUKHI, Character.UnicodeScript.GUJARATI, Character.UnicodeScript.ORIYA, Character.UnicodeScript.TAMIL,
+    Character.UnicodeScript.TELUGU, Character.UnicodeScript.KANNADA, Character.UnicodeScript.MALAYALAM, Character.UnicodeScript.ARABIC,
+    Character.UnicodeScript.HEBREW, Character.UnicodeScript.THAI, Character.UnicodeScript.ARMENIAN, Character.UnicodeScript.GEORGIAN
+)
+
+/**
+ * The letter box a name goes under: A to Z for Latin letters (accents dropped), the name's own first letter in
+ * other alphabets (Cyrillic, Devanagari, Greek, Arabic...), # for digits, signs and the rest.
+ */
+internal fun indexLetter(name: String): String {
+    val first = name.firstOrNull { !it.isWhitespace() } ?: return "#"
     val plain = Normalizer.normalize(first.toString(), Normalizer.Form.NFD).firstOrNull() ?: first
     val up = plain.uppercaseChar()
-    return if (up in 'A'..'Z') up.toString() else "#"
+    if (up in 'A'..'Z') return up.toString()
+    val script = runCatching { Character.UnicodeScript.of(up.code) }.getOrNull()
+    return if (Character.isLetter(up) && script in OWN_LETTERS) up.toString() else "#"
+}
+
+/** Where a letter box goes: # first, then A to Z, then other alphabets in their own order. */
+internal fun letterRank(letter: String): Int = when {
+    letter == "#" -> 0
+    letter.length == 1 && letter[0] in 'A'..'Z' -> 1 + (letter[0] - 'A')
+    else -> 100 + (letter.firstOrNull()?.code ?: 0)
 }
 
 /** Matches by name, by any word in it, or by initials ("gm" finds Google Maps). */
@@ -204,7 +227,7 @@ fun AppListScreen(
     val groups = remember(filtered) {
         val map = LinkedHashMap<String, MutableList<AppItem>>()
         filtered.forEach { map.getOrPut(letterOf(nameOf(it))) { mutableListOf() }.add(it) }
-        map.entries.sortedBy { JUMP_LETTERS.indexOf(it.key) }.map { it.key to it.value.toList() }
+        map.entries.sortedBy { letterRank(it.key) }.map { it.key to it.value.toList() }
     }
     // Win Settings is the list's first row (and turns up when searching for it)
     val settingsShown = !selecting && (q.isEmpty() || matches("win settings", q) || matches(tr("win settings"), q))
@@ -781,7 +804,9 @@ internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, 
     val p = LocalPalette.current
     val shape = shapeOf(rounded)
     // One clock for all tiles; each starts a little after the one before (row by row, left to right)
-    val totalMs = JUMP_STEP_MS * (JUMP_LETTERS.length - 1) + JUMP_FLIP_MS
+    // # and A to Z always; letters of other alphabets when some names start with them
+    val letters = remember(present) { JUMP_LETTERS.map { it.toString() } + present.filter { letterRank(it) >= 100 }.sortedBy(::letterRank) }
+    val totalMs = JUMP_STEP_MS * (minOf(letters.size, 40) - 1) + JUMP_FLIP_MS
     val clock = remember { Animatable(if (animate) 0f else totalMs) }
     LaunchedEffect(Unit) { if (animate) clock.animateTo(totalMs, tween(totalMs.toInt(), easing = LinearEasing)) }
     Column(
@@ -789,16 +814,18 @@ internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, 
             .fillMaxSize()
             .background(if (p.dark) Color.Black.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f))
             .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+            // Two alphabets can be more than a screen
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.topBar))
         Spacer(Modifier.height(36.dp))
-        JUMP_LETTERS.map { it.toString() }.chunked(4).forEachIndexed { r, row ->
+        letters.chunked(4).forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { c, letter ->
                     val has = letter in present
-                    val delay = (r * 4 + c) * JUMP_STEP_MS
+                    val delay = minOf(r * 4 + c, 39) * JUMP_STEP_MS
                     Box(
                         Modifier
                             .weight(1f)

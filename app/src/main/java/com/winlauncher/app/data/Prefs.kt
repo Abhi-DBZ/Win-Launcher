@@ -113,6 +113,21 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("photos_backdrop", v).apply()
 
     /** A wide photos tile shows five pictures at once, one flipping to the next at a time. */
+    /** Photo and Wallpaper looks: the picture moves slower than the tiles when Start scrolls. */
+    var parallax: Boolean
+        get() = sp.getBoolean("parallax", true)
+        set(v) = sp.edit().putBoolean("parallax", v).apply()
+
+    /** Data Sense: the monthly mobile data limit in MB, 0 for none. */
+    var dataLimitMb: Int
+        get() = sp.getInt("data_limit_mb", 0)
+        set(v) = sp.edit().putInt("data_limit_mb", v).apply()
+
+    /** Data Sense: the day of the month a new period starts, 1 to 28. */
+    var dataCycleDay: Int
+        get() = sp.getInt("data_cycle_day", 1)
+        set(v) = sp.edit().putInt("data_cycle_day", v).apply()
+
     var photoMosaic: Boolean
         get() = sp.getBoolean("photo_mosaic", true)
         set(v) = sp.edit().putBoolean("photo_mosaic", v).apply()

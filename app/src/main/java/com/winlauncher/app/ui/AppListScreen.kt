@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -815,7 +816,7 @@ internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, 
             .background(if (p.dark) Color.Black.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f))
             .pointerInput(Unit) { detectTapGestures { onDismiss() } }
             // Two alphabets can be more than a screen
-            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {

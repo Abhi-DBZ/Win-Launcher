@@ -2,6 +2,11 @@
 
 ## v0.9.50
 
+- **Lock screen**: a Windows Phone 8.1 lock screen, off until you turn it on in Win Settings > lock screen. It shows the
+  time, date, next event, unread counts and the song playing, over your Start photo, a photo of your own or your accent
+  colour. Drag it up like a curtain: past a third of the screen it flies away, earlier it drops back with a bounce, and
+  a tap makes it jump. Then the phone's own fingerprint, face or PIN takes over and Start's tiles swing in. It shows in
+  front of the phone's own lock screen and needs "display over other apps".
 - **Data Sense**: a new tile and page, as on Windows Phone. It shows the mobile data used this month, today and on wi-fi,
   with an optional monthly limit and the day a new period starts. The tile warns you near the limit, and the apps page
   lists which apps used the most. It uses usage access, the same switch as the storage page.

@@ -60,6 +60,8 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Optional, granted on Android's "display over other apps" page: the Win Launcher lock screen comes up when the screen goes off -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
@@ -109,6 +111,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Optional (off until turned on): the Windows Phone lock screen, shown in front of the phone's own -->
+        <activity
+            android:name=".LockActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.winlauncher.app.lock"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.WinLauncher.Lock"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            tools:targetApi="27" />
 
         <!-- Optional: lets tiles show unread counts, the latest message and the song playing -->
         <service

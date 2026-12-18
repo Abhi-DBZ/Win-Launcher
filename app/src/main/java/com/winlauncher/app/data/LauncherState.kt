@@ -108,6 +108,27 @@ class LauncherState(private val prefs: Prefs) {
         get() = _parallax.value
         set(v) { _parallax.value = v; prefs.parallax = v }
 
+    private val _lockScreen = mutableStateOf(prefs.lockScreen)
+    var lockScreen: Boolean
+        get() = _lockScreen.value
+        set(v) { _lockScreen.value = v; prefs.lockScreen = v }
+    private val _lockPicture = mutableStateOf(prefs.lockPicture)
+    var lockPicture: String
+        get() = _lockPicture.value
+        set(v) { _lockPicture.value = v; prefs.lockPicture = v }
+    private val _lockMusic = mutableStateOf(prefs.lockMusic)
+    var lockMusic: Boolean
+        get() = _lockMusic.value
+        set(v) { _lockMusic.value = v; prefs.lockMusic = v }
+    private val _lockEvent = mutableStateOf(prefs.lockEvent)
+    var lockEvent: Boolean
+        get() = _lockEvent.value
+        set(v) { _lockEvent.value = v; prefs.lockEvent = v }
+    private val _lockCounts = mutableStateOf(prefs.lockCounts)
+    var lockCounts: Boolean
+        get() = _lockCounts.value
+        set(v) { _lockCounts.value = v; prefs.lockCounts = v }
+
     private val _dataLimitMb = mutableIntStateOf(prefs.dataLimitMb)
     var dataLimitMb: Int
         get() = _dataLimitMb.intValue

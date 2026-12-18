@@ -11,6 +11,7 @@ class WinApp : Application() {
         super.onCreate()
         CrashLog.install(this, BuildConfig.VERSION_NAME)
         Lang.apply(this)
+        com.winlauncher.app.core.LockScreen.install(this)
     }
 
     /** The phone's language may have changed: the launcher follows it. */

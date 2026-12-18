@@ -117,6 +117,7 @@ fun WinSettingsScreen(
                 MetroItem(tr("app list"), listOfNotNull(if (state.letterSquare) tr("letter square") else null, if (state.showRecents) tr("recent apps") else null, if (state.hidden.isEmpty()) tr("nothing hidden") else tr("{0} hidden", state.hidden.size)).joinToString(" · ")) { page = "app list" }
                 MetroItem(tr("live tiles"), if (state.liveTiles) tr("on") + if (state.notificationAccess) tr(" · notifications allowed") else "" else tr("off")) { page = "live tiles" }
                 MetroItem(tr("gestures+animations"), listOfNotNull(if (state.animations) tr("animations on") else tr("animations off"), if (state.portraitOnly) tr("portrait only") else null, if (state.doubleTapLock) tr("double-tap to lock") else null).joinToString(" · ")) { page = "gestures+animations" }
+                MetroItem(tr("lock screen"), if (state.lockScreen) tr("on") else tr("off")) { page = "lock screen" }
                 MetroItem(tr("haptics"), hapticsSummary(state)) { page = "haptics" }
                 run {
                     val perms = permissionsOf(LocalContext.current, state, repo, live, weather, actions)
@@ -231,6 +232,7 @@ internal val SETTINGS_INDEX: List<Triple<String, String, String>> = listOf(
     Triple("Motion: flip, slide up, peek", "gestures+animations", "flip slide peek animation live tile"),
     Triple("Screen rotation: portrait only", "gestures+animations", "rotate rotation portrait landscape orientation"),
     Triple("Refresh rate", "gestures+animations", "hz 90 120 smooth ltpo display"),
+    Triple("Win Launcher lock screen", "lock screen", "lock screen glance curtain swipe up unlock time date music windows phone"),
     Triple("Double-tap to lock", "gestures+animations", "double tap lock screen off sleep accessibility device admin fingerprint bank"),
     Triple("Add a tile, folder, widget or contact", "add a tile", "new folder tile pin widget contact start"),
     Triple("Games tile", "games", "games hub tile pin"),
@@ -317,6 +319,7 @@ internal fun SettingsPageContent(
         "live tiles" -> LiveTilesPage(state, live, actions)
         "gestures+animations" -> GesturesPage(state, actions)
         "haptics" -> HapticsPage(state)
+        "lock screen" -> LockScreenPage(state, actions)
         "hidden apps" -> HiddenAppsPage(state, repo, actions)
         "app list" -> AppListPage(state, onOpen)
         "backup+updates" -> BackupUpdatesPage(state, actions)
@@ -828,6 +831,65 @@ private fun HapticsPage(state: LauncherState) {
             // A sample of what that place feels like, when switched on
             if (on) com.winlauncher.app.core.Haptics.play(com.winlauncher.app.core.Feel.Click, null)
         }
+    }
+}
+
+/** Win Settings > lock screen: the Windows Phone 8.1 lock screen, shown in front of the phone's own. */
+@Composable
+private fun LockScreenPage(state: LauncherState, actions: LauncherActions) {
+    val context = LocalContext.current
+    // Read so the page looks again after coming back from Android's permission page
+    @Suppress("UNUSED_VARIABLE") val tick = state.resumeSignal
+    val allowed = com.winlauncher.app.core.LockScreen.allowed(context)
+    SwitchRow(
+        tr("Win Launcher lock screen"),
+        tr("Comes up in front of the phone's own lock screen when the screen turns on. Swipe it up, then your fingerprint, face or PIN works as before."),
+        state.lockScreen, state.rounded
+    ) { on ->
+        state.lockScreen = on
+        if (on && !allowed) actions.startIntent(com.winlauncher.app.core.LockScreen.permissionIntent(context))
+    }
+    if (state.lockScreen && !allowed) {
+        ActionRow(tr("Allow display over other apps"), tr("Needed so the lock screen can come up when the screen turns off. Tap, then turn on Win Launcher.")) {
+            actions.startIntent(com.winlauncher.app.core.LockScreen.permissionIntent(context))
+        }
+    }
+    Hint(tr("Android does not let an app replace the phone's lock screen, so this one shows in front of it. A fingerprint on the sensor unlocks straight away."))
+    SectionTitle(tr("Picture"))
+    ListPicker(
+        listOf(tr("your Start photo") to "start", tr("a photo of your own") to "own", tr("accent colour") to "accent"),
+        state.lockPicture, state.rounded
+    ) { pick ->
+        state.lockPicture = pick
+        if (pick == "own" && !com.winlauncher.app.core.LockScreen.ownPhoto(context).exists()) pickLockPhoto(context, actions)
+    }
+    if (state.lockPicture == "own") {
+        ActionRow(tr("pick a photo"), tr("The picture behind the time on the lock screen.")) { pickLockPhoto(context, actions) }
+    }
+    if (state.lockPicture == "start") Hint(tr("Uses the photo of the Photo look in start+theme; without one, your accent colour."))
+    SectionTitle(tr("Shows"))
+    SwitchRow(tr("Music"), tr("While a song plays, a strip with the song and buttons slides down from the top."), state.lockMusic, state.rounded) { state.lockMusic = it }
+    SwitchRow(tr("Next event"), tr("Your next event from the calendar, today or tomorrow."), state.lockEvent, state.rounded) { state.lockEvent = it }
+    SwitchRow(tr("Unread counts"), tr("The apps with new notifications, each with its count (needs notification access)."), state.lockCounts, state.rounded) { state.lockCounts = it }
+}
+
+/** Copies a picked photo, sized down, to the lock screen's own picture file. */
+private fun pickLockPhoto(context: android.content.Context, actions: LauncherActions) {
+    actions.pickIconPicture { uri ->
+        Thread {
+            runCatching {
+                val cr = context.contentResolver
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                val target = maxOf(context.resources.displayMetrics.heightPixels, 1)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
+                val bitmap = cr.openInputStream(uri)?.use {
+                    android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                } ?: return@runCatching
+                com.winlauncher.app.core.LockScreen.ownPhoto(context).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+            }
+        }.start()
     }
 }
 

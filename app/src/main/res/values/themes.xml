@@ -8,4 +8,13 @@
              window background covers it in the Dark, Light and Photo looks. -->
         <item name="android:windowShowWallpaper">true</item>
     </style>
+
+    <!-- The lock screen: see-through, so the phone's own lock screen stays live behind it (fingerprint, face) -->
+    <style name="Theme.WinLauncher.Lock" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

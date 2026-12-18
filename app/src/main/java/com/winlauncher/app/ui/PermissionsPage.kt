@@ -86,6 +86,8 @@ fun permissionsOf(
             com.winlauncher.app.core.StorageBreakdown.hasAccess(context)) {
             com.winlauncher.app.core.StorageBreakdown.accessIntents(context).firstOrNull { actions.startIntent(it) }
         })
+        add(Perm(tr("Display over other apps"), tr("The Win Launcher lock screen: lets it come up in front of the phone's own lock screen when the screen goes off."),
+            com.winlauncher.app.core.LockScreen.allowed(context)) { actions.startIntent(com.winlauncher.app.core.LockScreen.permissionIntent(context)) })
         // Granted with the app (no pop-up): listed so every permission the launcher uses is here
         add(Perm(tr("Vibration"), tr("Haptics: the short taps you feel on Start. Strength in Win Settings > haptics."), true) { })
         add(Perm(tr("Install updates"), tr("Installs new versions of Win Launcher, only after you tap install."), context.packageManager.canRequestPackageInstalls()) {

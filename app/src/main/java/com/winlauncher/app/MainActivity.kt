@@ -416,6 +416,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun onResume() {
         com.winlauncher.app.ui.Idle.touched()
         super.onResume()
+        // Just unlocked from Win Launcher's lock screen onto Start: the tiles swing in, as on Windows Phone 8.1
+        if (com.winlauncher.app.core.LockScreen.consumeUnlocked() && state.animations && state.onboarded &&
+            state.innerApp == null && !state.settingsOpen && state.editKey == null && !state.onAppsPage
+        ) {
+            state.returnPending = true
+            state.enterDone = true
+            state.swingList = false
+            state.phase = com.winlauncher.app.data.Phase.In
+            lifecycleScope.launch { state.turnstile.snapTo(0f) }
+        }
         state.isDefaultHome = isDefaultHome()
         state.notificationAccess = NotificationHub.isGranted(this)
         live.refresh()

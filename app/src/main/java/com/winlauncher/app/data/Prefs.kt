@@ -118,6 +118,27 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("parallax", true)
         set(v) = sp.edit().putBoolean("parallax", v).apply()
 
+    /** Win Launcher's own lock screen in front of the phone's (needs "display over other apps"). Off until turned on. */
+    var lockScreen: Boolean
+        get() = sp.getBoolean("lock_screen", false)
+        set(v) = sp.edit().putBoolean("lock_screen", v).apply()
+
+    /** The lock screen's picture: "start" (the Start photo), "own" (one picked for it) or "accent". */
+    var lockPicture: String
+        get() = sp.getString("lock_picture", null) ?: "start"
+        set(v) = sp.edit().putString("lock_picture", v).apply()
+
+    /** What the lock screen shows besides the time: the song playing, the next event, unread counts. */
+    var lockMusic: Boolean
+        get() = sp.getBoolean("lock_music", true)
+        set(v) = sp.edit().putBoolean("lock_music", v).apply()
+    var lockEvent: Boolean
+        get() = sp.getBoolean("lock_event", true)
+        set(v) = sp.edit().putBoolean("lock_event", v).apply()
+    var lockCounts: Boolean
+        get() = sp.getBoolean("lock_counts", true)
+        set(v) = sp.edit().putBoolean("lock_counts", v).apply()
+
     /** Data Sense: the monthly mobile data limit in MB, 0 for none. */
     var dataLimitMb: Int
         get() = sp.getInt("data_limit_mb", 0)

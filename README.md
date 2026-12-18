@@ -70,6 +70,7 @@ The latest additions; every version is in the [changelog](CHANGELOG.md).
 - **Messaging**: your SMS in the Windows Phone style, sorted into personal, transactions, OTPs and offers.
 - **Music**: opens with your last song ready to play, and shows the playlists and mixes of a music player that shares them.
 - **Data Sense**: a tile and page with the mobile data used this month, your limit and the apps that used the most.
+- **Lock screen**: the Windows Phone 8.1 curtain, in front of the phone's own lock screen (optional).
 - **Windows Phone status bar**, **haptics** you can tune place by place, and **six more languages**.
 
 ## Features
@@ -153,13 +154,17 @@ Laid out like Windows Phone settings, and the first row of the app list:
 - **tiles**: tiles per row, spacing, square or rounded corners, icon packs.
 - **applications**: one page per built-in app with its options and its tile on Start, plus folders, widgets and contact
   tiles.
+- **lock screen** (off until you turn it on): the Windows Phone 8.1 lock screen with the time, date, next event, unread
+  counts and the song playing, over your Start photo, a photo of your own or your accent colour. Drag it up like a curtain:
+  past a third it flies away, earlier it drops back with a bounce, and a tap makes it jump. Then the phone's own
+  fingerprint, face or PIN takes over, and Start's tiles swing in. A fingerprint on the sensor unlocks straight away.
 - **gestures+animations**, **haptics**, **permissions** (all in one place, with allow all), **hidden apps**, **backup** (save and
   restore to a file), **updates** (in-app updates from GitHub, with a notice when a new version is out).
 
 ## What it does not do
 
 Android lets a launcher draw its own screens, not change the system. Without Shizuku or root, no launcher can:
-- replace the lock screen,
+- replace the lock screen (Win Launcher's own lock screen shows in front of the phone's, which still asks for the PIN),
 - hide the system navigation bar in other apps, or change the status bar there,
 - switch Wi-Fi, Bluetooth or mobile data on and off by itself (Android only opens their panels),
 - animate another app shrinking back into its tile when it closes.
@@ -199,6 +204,7 @@ Every release is signed with the same key, so new versions install over the old 
 | Photos and videos (optional, asked when you open the built-in photos app) | Showing your photos and videos in the photos hub. Read on the phone only; delete always goes through Android's own confirmation. |
 | Usage access (optional, switched on by you in Android's settings) | Splitting the storage page into apps, photos and videos, audio, other files and system, and the Data Sense numbers. |
 | Vibration (granted with the app, no pop-up) | Haptics: short taps on Start, in the app list, Win Settings, the keypads, messaging, clock, music, photos and video. Strength and each place in Win Settings > haptics. |
+| Display over other apps (optional, switched on by you in Android's settings, only for the lock screen) | Lets Win Launcher's lock screen come up in front of the phone's own when the screen goes off. Nothing else is drawn over other apps. |
 | Phone state (optional) | Listing the SIMs, so a message can go from SIM 1 or SIM 2, and the network type (4G, 5G) in Win Launcher's status bar. |
 | Change system settings (optional, double-tap to lock the "screen off" way, the default) | Sets the screen timeout to its shortest for a moment so Android turns the screen off and locks it, then puts yours back. Fingerprint and banking apps keep working. |
 | Accessibility: Win Launcher screen lock (optional, double-tap to lock the "accessibility" way) | Presses Android's lock-screen action, instantly. It reads nothing on screen. Some banking and UPI apps refuse to open while it is on. |

@@ -572,8 +572,13 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
         if (page == 0) {
             if (agenda.isEmpty()) Hint(tr("Nothing in the next 30 days."))
             // The next timed event on an accent tile, with how long until it starts (or ends)
-            agenda.firstOrNull { !it.allDay && it.endMs > nowMs }?.let { e -> NextEventTile(e, nowMs, is24, state.rounded, state.animations) { openEvent(e) } }
-            agenda.groupBy { dayOf(it.startMs).let { d -> if (d < today) today else d } }.forEach { (day, events) ->
+            val next = agenda.firstOrNull { !it.allDay && it.endMs > nowMs }
+            next?.let { e ->
+                val day = dayOf(e.startMs).takeIf { it > today }?.let { dayName(it) }
+                NextEventTile(e, day, nowMs, is24, state.rounded, state.animations) { openEvent(e) }
+            }
+            // It is not listed a second time under its day
+            agenda.filter { it !== next }.groupBy { dayOf(it.startMs).let { d -> if (d < today) today else d } }.forEach { (day, events) ->
                 // As on Windows Phone: the date big on the left, the day's events beside it
                 Row(Modifier.fillMaxWidth()) {
                     Column(Modifier.width(64.dp)) {
@@ -688,9 +693,9 @@ private fun CalendarApp(state: LauncherState, live: LiveInfo, actions: LauncherA
     }
 }
 
-/** The next event on an accent tile: "next · in 25 min" (or "now · ends in 10 min"); it flips in when the page opens. */
+/** The next event on an accent tile: "next · in 25 min" (or "now · ends in 10 min"), with its [day] when not today; it flips in when the page opens. */
 @Composable
-private fun NextEventTile(e: NextEvent, now: Long, is24: Boolean, rounded: Boolean, animate: Boolean, onClick: () -> Unit) {
+private fun NextEventTile(e: NextEvent, day: String?, now: Long, is24: Boolean, rounded: Boolean, animate: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     val flip = remember { androidx.compose.animation.core.Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) { if (animate) { kotlinx.coroutines.delay(120); flip.animateTo(1f, tween(420, easing = LinearOutSlowInEasing)) } }
@@ -724,7 +729,7 @@ private fun NextEventTile(e: NextEvent, now: Long, is24: Boolean, rounded: Boole
         )
         BasicText(e.title, style = textStyle(24, FontWeight.Light, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
         BasicText(
-            listOf("${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}", e.location).filter { it.isNotBlank() }.joinToString(" · "),
+            listOf(day.orEmpty(), "${fmt(pattern, e.startMs)} - ${fmt(pattern, e.endMs)}", e.location).filter { it.isNotBlank() }.joinToString(" · "),
             style = textStyle(14, color = Color.White.copy(alpha = 0.85f)), maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }

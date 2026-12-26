@@ -832,7 +832,7 @@ internal fun JumpGrid(animate: Boolean, present: Set<String>, rounded: Boolean, 
     Column(
         Modifier
             .fillMaxSize()
-            .background(if (p.dark) Color.Black.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f))
+            .background(if (p.dark) Color.Black else Color.White)
             .pointerInput(Unit) { detectTapGestures { onDismiss() } }
             // Two alphabets can be more than a screen
             .then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))

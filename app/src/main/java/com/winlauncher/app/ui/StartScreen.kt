@@ -172,7 +172,8 @@ sealed interface Face {
      */
     data class Iconic(val count: Int, val from: String? = null, val text: String? = null) : Face
     /** A big number or time, then a few short lines. */
-    data class Text(val big: String?, val lines: List<Line>) : Face
+    /** [hero]: the big text fills the tile and the lines stand under it, in place of the name (the clock). */
+    data class Text(val big: String?, val lines: List<Line>, val hero: Boolean = false) : Face
     /** A folder: small icons of the apps inside, and their unread total. */
     data class Folder(val apps: List<AppItem>, val count: Int) : Face
     /** The people tile: favourite contacts' photos. */
@@ -1157,9 +1158,10 @@ private fun PhotoCycle(photos: List<ImageBitmap>, m: TileModel, shape: androidx.
             )
         }
         if (!small) {
+            NameShade()
             BasicText(
                 m.label,
-                style = textStyle(13, SemiLight, m.textColor).copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 4f)),
+                style = textStyle(14, FontWeight.SemiBold, m.textColor).copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 4f)),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
@@ -1210,15 +1212,24 @@ private fun PhotoMosaic(photos: List<ImageBitmap>, m: TileModel, shape: androidx
                 }
             }
         }
+        NameShade()
         BasicText(
             m.label,
-            style = textStyle(13, SemiLight, m.textColor).copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 4f)),
+            style = textStyle(14, FontWeight.SemiBold, m.textColor).copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 4f)),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 6.dp)
         )
     }
 }
+
+/** A soft dark shade along the bottom, so a name over pictures can be read. */
+@Composable
+private fun NameShade() = Box(
+    Modifier.fillMaxSize().background(
+        androidx.compose.ui.graphics.Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))
+    )
+)
 
 /** How often the wide photos tile turns one of its squares. */
 private const val MOSAIC_EVERY_MS = 3200L
@@ -1633,6 +1644,13 @@ private fun FaceView(
     alive: Boolean = false
 ) {
     val p = LocalPalette.current
+    // White icons: a camera or files app without a one-colour icon gets the launcher's own
+    val plain = m.app?.takeIf { m.glyph == null && m.iconSpec == null && state.whiteIcons && state.iconPack.isBlank() && parseShortcut(m.tile.key) == null }
+        ?.let { repo.plainIcons[it.key] }
+    @Suppress("NAME_SHADOWING")
+    val m = if (plain == null) m else m.copy(glyph = if (plain == "camera") Glyphs.camera else Glyphs.folder)
+    // Sizes that must fit the tile do not grow with the phone's font size
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val ink = m.textColor
     // Photo and Wallpaper looks: how much of the accent colour lies over the picture (Settings)
     val tint = state.tileTint / 100f
@@ -1678,7 +1696,7 @@ private fun FaceView(
                 val iconDp = ((if (small) wDp * (if (face.count > 0) 0.36f else 0.46f) else min(wDp, hDp) * (if (hasPreview) 0.26f else 0.32f)) * m.iconScale)
                     .coerceAtMost(min(wDp, hDp) * 0.86f)
                     // With a message preview the icon keeps clear of the text (big icon sizes made them overlap)
-                    .let { d -> if (!hasPreview) d else d.coerceAtMost(if (wide) hDp * 0.45f else hDp * 0.84f - 64f).coerceAtLeast(16f) }
+                    .let { d -> if (!hasPreview) d else d.coerceAtMost(if (wide) hDp * 0.45f else hDp * 0.84f - 68f).coerceAtLeast(16f) }
                 val iconAlign = when {
                     hasPreview && wide -> Alignment.CenterStart
                     hasPreview -> Alignment.TopCenter
@@ -1693,16 +1711,16 @@ private fun FaceView(
                     // Newest message: beside the icon on a wide tile, one line above the name on a medium one
                     Column(
                         if (wide) Modifier.align(Alignment.CenterStart).padding(start = (iconDp * 2.2f + 28f).dp, end = 10.dp, bottom = 12.dp)
-                        else Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 24.dp)
+                        else Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 26.dp)
                     ) {
                         BasicText(
                             face.from.orEmpty(),
-                            style = textStyle(if (wide) 13 else 11, FontWeight.SemiBold, ink),
+                            style = textStyle(if (wide) 15 else 12, FontWeight.SemiBold, ink),
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         if (!face.text.isNullOrBlank()) BasicText(
                             face.text,
-                            style = textStyle(if (wide) 12 else 11, color = ink.copy(alpha = 0.85f)),
+                            style = textStyle(if (wide) 14 else 12, color = ink.copy(alpha = 0.85f)),
                             maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1776,17 +1794,19 @@ private fun FaceView(
                 }
                 MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
             }
-            is Face.Text -> if (small) CompactText(face, m.glyph, wDp, hDp, ink, icon) else {
-                val lineSize = if (hDp > 150f) 14 else 12
+            is Face.Text -> if (small) CompactText(face, m.glyph, wDp, hDp, ink, icon) else if (face.hero) HeroText(face, wDp, hDp, ink, fontScale) else {
+                val lineSize = if (hDp > 150f) 17 else 14
+                val bigSize = min(hDp * 0.32f, 60f) / fontScale
                 Column(
-                    Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
+                    // Long text ends above the name
+                    Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = (24f * fontScale).dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     face.big?.let {
                         BasicText(
                             it,
-                            style = textStyle(min(hDp * 0.26f, 46f).roundToInt(), FontWeight.Light, ink)
-                                .copy(lineHeight = (min(hDp * 0.26f, 46f) * 1.08f).sp),
+                            style = textStyle(bigSize.roundToInt(), FontWeight.Light, ink)
+                                .copy(lineHeight = (bigSize * 1.08f).sp),
                             maxLines = 1
                         )
                     }
@@ -1802,14 +1822,38 @@ private fun FaceView(
             }
         }
         // A music tile uses the bottom for its controls; a widget has no name line
-        if (!small && face !is Face.Music && face !is Face.Widget && face !is Face.Brand) {
+        if (!small && face !is Face.Music && face !is Face.Widget && face !is Face.Brand && !(face is Face.Text && face.hero)) {
+            val overFaces = face is Face.People && face.people.isNotEmpty()
+            if (overFaces) NameShade()
             BasicText(
                 m.label,
-                style = textStyle(13, SemiLight, ink),
+                style = textStyle(14, if (overFaces) FontWeight.SemiBold else SemiLight, ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 6.dp)
             )
+        }
+    }
+}
+
+/** The clock: the time as big as the tile allows, the day and date along the bottom (one line on a wide tile). */
+@Composable
+private fun HeroText(face: Face.Text, wDp: Float, hDp: Float, ink: Color, fontScale: Float) {
+    val wide = wDp > hDp * 1.5f
+    val lineSp = if (hDp > 150f) 18 else 15
+    val lines = if (wide) listOf(face.lines.joinToString(", ") { it.text }) else face.lines.map { it.text }
+    // What the lines leave free, less the room a line of text needs around its digits
+    val room = hDp - 10f - lines.size * lineSp * 1.35f * fontScale
+    val max = (room / 1.2f).coerceIn(20f, 150f) / fontScale
+    Box(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 7.dp)) {
+        BasicText(
+            face.big.orEmpty(),
+            style = textStyle(max.roundToInt(), FontWeight.Light, ink), maxLines = 1, softWrap = false,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = max.sp, stepSize = 1.sp),
+            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
+        )
+        Column(Modifier.align(Alignment.BottomStart)) {
+            lines.forEach { BasicText(it, style = textStyle(lineSp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -2365,7 +2409,7 @@ private fun buildModel(
     when (t.key) {
         CLOCK_TILE -> return TileModel(
             t, null, tr("Clock"),
-            front = Face.Text(fmt(timePattern, now), listOf(Line(fmt("EEEE", now)), Line(fmt("d MMMM", now)))),
+            front = Face.Text(fmt(timePattern, now), listOf(Line(fmt("EEEE", now)), Line(fmt("d MMMM", now))), hero = true),
             back = if (liveOn) alarmFace else null,
             glyph = Glyphs.clock
         )

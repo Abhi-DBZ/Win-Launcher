@@ -76,6 +76,10 @@ class AppRepository(private val context: Context) {
     private val _apps = MutableStateFlow<List<AppItem>>(emptyList())
     val apps: StateFlow<List<AppItem>> = _apps
 
+    /** The camera and files apps ("camera" / "files" by app key) that have no one-colour icon: white tiles draw the launcher's own. */
+    @Volatile var plainIcons: Map<String, String> = emptyMap()
+        private set
+
     /** Packages of the phone's clock and calendar apps, for their live tiles. */
     var clockPackage: String? = null
         private set
@@ -168,6 +172,15 @@ class AppRepository(private val context: Context) {
             clockPackage = defaultPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             calendarPackage = defaultPackage(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
             dialerPackage = defaultPackage(Intent(Intent.ACTION_DIAL))
+            plainIcons = if (Build.VERSION.SDK_INT < 33) emptyMap() else buildMap {
+                val camera = defaultPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+                val filesApp = defaultPackage(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_FILES))
+                for (app in list) {
+                    val kind = when (app.packageName) { camera -> "camera"; filesApp -> "files"; else -> null } ?: continue
+                    val own = runCatching { (infos[app.key]?.getIcon(0) as? AdaptiveIconDrawable)?.monochrome }.getOrNull()
+                    if (own == null) put(app.key, kind)
+                }
+            }
             _apps.value = list
         }
     }

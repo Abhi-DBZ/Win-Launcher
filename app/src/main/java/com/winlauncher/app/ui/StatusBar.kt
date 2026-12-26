@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.winlauncher.app.core.LiveInfo
 import com.winlauncher.app.core.PhoneSignal
 import com.winlauncher.app.data.LauncherState
+import com.winlauncher.app.service.NotificationHub
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -48,7 +50,7 @@ val WindowInsets.Companion.topBar: WindowInsets
 
 /**
  * Win Launcher's own status bar, as on Windows Phone: signal, network type and wi-fi on the left; battery and
- * the time on the right. Only on Win Launcher's own screens (Android hides its bar there while this is on);
+ * the time on the right. Unread messages and mail follow the wi-fi sign. Only on Win Launcher's own screens (Android hides its bar there while this is on);
  * other apps keep Android's bar. It reads the phone only while Win Launcher is on screen.
  */
 @Composable
@@ -97,6 +99,7 @@ fun WinStatusBar(state: LauncherState, live: LiveInfo, modifier: Modifier = Modi
                 Spacer(Modifier.width(8.dp))
                 Glyph(Glyphs.wifi, fg, 15.dp)
             }
+            Unread(fg)
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             live.battery?.let { b ->
@@ -113,6 +116,31 @@ fun WinStatusBar(state: LauncherState, live: LiveInfo, modifier: Modifier = Modi
         }
     }
 }
+
+/** Unread messages and mails, each a small icon with its count; nothing without notification access. */
+@Composable
+private fun Unread(fg: Color) {
+    val context = LocalContext.current
+    val counts by NotificationHub.counts.collectAsState()
+    val latest by NotificationHub.latest.collectAsState()
+    val (messages, mails) = remember(counts, latest) {
+        val sms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
+        val unread = counts.filter { it.value > 0 }
+        val mail = unread.filterKeys(::isMailApp)
+        // A message is what can be answered from its notification (WhatsApp, Telegram...), or an SMS
+        val chat = unread.filterKeys { it !in mail && (it == sms || latest[it]?.canReply == true) }
+        chat.values.sum() to mail.values.sum()
+    }
+    for ((icon, n) in listOf(Glyphs.message to messages, Glyphs.mail to mails)) {
+        if (n <= 0) continue
+        Spacer(Modifier.width(9.dp))
+        Glyph(icon, fg, 14.dp)
+        Spacer(Modifier.width(3.dp))
+        BasicText(if (n > 99) "99+" else n.toString(), style = textStyle(12, FontWeight.SemiBold, fg), maxLines = 1)
+    }
+}
+
+internal fun isMailApp(pkg: String): Boolean = pkg.lowercase().let { "mail" in it || it == "com.google.android.gm" || "outlook" in it }
 
 /** Five bars rising left to right, as on Windows Phone; [level] 0..4 fills one to five, -1 (no service) none. */
 @Composable

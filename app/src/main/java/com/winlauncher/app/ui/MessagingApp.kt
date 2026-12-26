@@ -311,9 +311,9 @@ private fun ThreadRow(
                     BasicText(
                         t.title + if (t.unread > 1) " (${t.unread})" else "",
                         style = textStyle(22, if (unread) FontWeight.Normal else FontWeight.Light, p.fg),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
                     if (t.pinned) {
                         Glyph(Glyphs.pin, p.muted, 13.dp)
                         Spacer(Modifier.width(6.dp))

@@ -813,7 +813,8 @@ fun ActionCenter(state: LauncherState, repo: AppRepository, live: LiveInfo, acti
             // As on Windows Phone: the date and the battery on one small line (the time is in the status bar)
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(fmtTime("EEEE, d MMMM", now), style = textStyle(14, color = p.fg), modifier = Modifier.weight(1f), maxLines = 1)
-                live.battery?.let { b ->
+                // Win Launcher's own status bar, right above, already shows it
+                if (!state.winStatusBar) live.battery?.let { b ->
                     Glyph(if (b.charging) Glyphs.bolt else Glyphs.battery, p.fg, 16.dp)
                     Spacer(Modifier.width(4.dp))
                     BasicText("${b.level}%", style = textStyle(14, color = p.fg))

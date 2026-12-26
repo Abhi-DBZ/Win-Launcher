@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.9.55
+
+- **Clock tile**: the time now fills the tile, with the date under it.
+- **Easier to read tiles**: larger text on Start, and the names on the people and photos tiles sit on a soft dark shade.
+- **White camera and files icons**: with white icons on, these two get a plain white icon when the app has none of its own.
+- **Status bar**: the Windows Phone status bar shows how many messages and mails are unread. Needs notification access.
+- **Back to Start**: going back from an app, the tiles swing in sooner instead of leaving the screen empty for a moment.
+- **Messaging**: the times in the list line up on the right.
+- **Letter grid**: the app list no longer shows through behind the letters.
+- **Calendar**: the next event is shown once, on its coloured tile, with its day when that is not today.
+- **Action center**: with the Windows Phone status bar on, the battery is no longer shown twice.
+
 ## v0.9.54
 
 - **Win Launcher apps in the app list**: weather, clock, calculator, music, photos, people, notes, battery, steps,

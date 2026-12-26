@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.56
+
+- **Back to Start**: the shorter wait from v0.9.55 is taken back. The tiles could start moving while the phone was still
+  closing the other app.
+- **Text fits its tile**: the text on Start now sizes itself to the tile it is on. The date on a square clock tile, the
+  weather line and longer tile names get smaller instead of being cut off, with a large phone font too.
+
 ## v0.9.55
 
 - **Clock tile**: the time now fills the tile, with the date under it.

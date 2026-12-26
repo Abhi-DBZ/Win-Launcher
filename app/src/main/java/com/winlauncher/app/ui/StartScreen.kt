@@ -1795,26 +1795,23 @@ private fun FaceView(
                 MusicFace(face, m, ink, m.tile.size, wDp, hDp, state.editingId == null, live)
             }
             is Face.Text -> if (small) CompactText(face, m.glyph, wDp, hDp, ink, icon) else if (face.hero) HeroText(face, wDp, hDp, ink, fontScale) else {
-                val lineSize = if (hDp > 150f) 17 else 14
-                val bigSize = min(hDp * 0.32f, 60f) / fontScale
+                val fit = fitText(face, wDp, hDp)
                 Column(
-                    // Long text ends above the name
-                    Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = (24f * fontScale).dp),
+                    Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     face.big?.let {
                         BasicText(
                             it,
-                            style = textStyle(bigSize.roundToInt(), FontWeight.Light, ink)
-                                .copy(lineHeight = (bigSize * 1.08f).sp),
+                            style = tileBig(fit.big, ink),
                             maxLines = 1
                         )
                     }
-                    face.lines.forEach { line ->
+                    face.lines.forEachIndexed { i, line ->
                         BasicText(
                             line.text,
-                            style = textStyle(if (line.bold) lineSize + 1 else lineSize, if (line.bold) FontWeight.SemiBold else FontWeight.Normal, ink),
-                            maxLines = line.maxLines,
+                            style = tileLine(fit.line, line.bold, ink),
+                            maxLines = fit.maxLines[i],
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1827,7 +1824,7 @@ private fun FaceView(
             if (overFaces) NameShade()
             BasicText(
                 m.label,
-                style = textStyle(14, if (overFaces) FontWeight.SemiBold else SemiLight, ink),
+                style = fitLine(m.label, textStyle(14, if (overFaces) FontWeight.SemiBold else SemiLight, ink), wDp - if (m.reply != null) 50f else 19f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = if (m.reply != null) 40.dp else 9.dp, bottom = 6.dp)
@@ -1836,14 +1833,77 @@ private fun FaceView(
     }
 }
 
+private fun tileBig(size: Float, ink: Color) = textStyle(20, FontWeight.Light, ink).copy(fontSize = size.sp, lineHeight = (size * 1.08f).sp)
+
+private fun tileLine(size: Float, bold: Boolean, ink: Color) =
+    textStyle(14, if (bold) FontWeight.SemiBold else FontWeight.Normal, ink).copy(fontSize = (if (bold) size + 1f else size).sp)
+
+/** [style] made smaller, down to 60%, until [text] fits on one line of [widthDp]. */
+@Composable
+private fun fitLine(text: String, style: androidx.compose.ui.text.TextStyle, widthDp: Float): androidx.compose.ui.text.TextStyle {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return remember(text, style, widthDp, density) {
+        val room = widthDp * density.density
+        var k = 1f
+        while (k > 0.6f && measurer.measure(text, style.copy(fontSize = style.fontSize * k), softWrap = false, maxLines = 1).size.width > room) k -= 0.05f
+        if (k == 1f) style else style.copy(fontSize = style.fontSize * k)
+    }
+}
+
+/** Text sizes (sp) that fit a tile, and how many lines each text may take. */
+private class TextFit(val big: Float, val line: Float, val maxLines: List<Int>)
+
+/**
+ * Sizes a tile's text by measuring it: short lines shrink until they fit the width, then the big value and after it the
+ * lines until all of it ends above the tile's name. Longer texts (notes, messages) get as many whole lines as are left.
+ */
+@Composable
+private fun fitText(face: Face.Text, wDp: Float, hDp: Float): TextFit {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return remember(face, wDp, hDp, density) {
+        val px = density.density
+        val ink = Color.White
+        fun size(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style, softWrap = false, maxLines = 1).size
+        val width = (wDp - 21f) * px
+        // Above: 8 dp. Below: the name, its 6 dp and a little air
+        val room = (hDp - 16f) * px - size("Ag", textStyle(14, SemiLight, ink)).height
+        val gap = 2f * px
+        val bigBase = min(hDp * 0.32f, 60f) / density.fontScale
+        val lineBase = if (hDp > 150f) 17f else 14f
+        val single = face.lines.filter { it.maxLines == 1 }
+        var big = 1f
+        var line = 1f
+        fun height(): Float {
+            val value = if (face.big == null) 0f else bigBase * big * 1.08f * density.fontScale * px + gap
+            return value + face.lines.sumOf { size("Ag", tileLine(lineBase * line, it.bold, ink)).height + gap.toDouble() }.toFloat() - gap
+        }
+        while (line > 0.7f && single.any { size(it.text, tileLine(lineBase * line, it.bold, ink)).width > width }) line -= 0.05f
+        if (face.big != null) while (big > 0.5f && size(face.big, tileBig(bigBase * big, ink)).width > width) big -= 0.05f
+        while (big > 0.7f && face.big != null && height() > room) big -= 0.05f
+        while (line > 0.6f && height() > room) line -= 0.05f
+        var free = room - height()
+        val counts = face.lines.map { l ->
+            val each = size("Ag", tileLine(lineBase * line, l.bold, ink)).height.toFloat()
+            val more = (free / each).toInt().coerceIn(0, l.maxLines - 1)
+            free -= more * each
+            1 + more
+        }
+        TextFit(bigBase * big, lineBase * line, counts)
+    }
+}
+
 /** The clock: the time as big as the tile allows, the day and date along the bottom (one line on a wide tile). */
 @Composable
 private fun HeroText(face: Face.Text, wDp: Float, hDp: Float, ink: Color, fontScale: Float) {
     val wide = wDp > hDp * 1.5f
-    val lineSp = if (hDp > 150f) 18 else 15
     val lines = if (wide) listOf(face.lines.joinToString(", ") { it.text }) else face.lines.map { it.text }
+    // The longest line decides: the day and the date keep the same size
+    val lineStyle = textStyle(if (hDp > 150f) 18 else 15, color = ink)
+        .let { base -> lines.map { fitLine(it, base, wDp - 21f) }.minBy { it.fontSize.value } }
     // What the lines leave free, less the room a line of text needs around its digits
-    val room = hDp - 10f - lines.size * lineSp * 1.35f * fontScale
+    val room = hDp - 10f - lines.size * lineStyle.fontSize.value * 1.35f * fontScale
     val max = ((room / 1.2f).coerceIn(20f, 150f) / fontScale).coerceAtLeast(10f)
     Box(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 7.dp)) {
         BasicText(
@@ -1853,7 +1913,7 @@ private fun HeroText(face: Face.Text, wDp: Float, hDp: Float, ink: Color, fontSc
             modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
         )
         Column(Modifier.align(Alignment.BottomStart)) {
-            lines.forEach { BasicText(it, style = textStyle(lineSp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            lines.forEach { BasicText(it, style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -2165,7 +2225,7 @@ private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vec
         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = maxSp.sp, stepSize = 1.sp)
     )
     @Composable
-    fun Small(text: String, sp: Int) = BasicText(text, style = textStyle(sp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    fun Small(text: String, sp: Int, width: Float) = BasicText(text, style = fitLine(text, textStyle(sp, color = ink), width), maxLines = 1, overflow = TextOverflow.Ellipsis)
     when {
         // A bar: glyph on the left, value and a line beside it
         wDp >= hDp * 1.6f -> Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2176,14 +2236,16 @@ private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vec
                 Image(icon, contentDescription = null, modifier = Modifier.size((hDp * 0.42f).coerceIn(16f, 36f).dp))
                 Spacer(Modifier.width(10.dp))
             }
+            // The width beside the glyph or icon
+            val beside = wDp - 21f - (if (glyph != null) hDp * 0.36f + 10f else if (icon != null) (hDp * 0.42f).coerceIn(16f, 36f) + 10f else 0f)
             Column(Modifier.weight(1f)) {
                 if (big != null) Value(big, min(hDp * 0.38f, 30f))
                 if (line != null) {
                     // No value (a message): the sender in bold and the message under it
                     if (big == null) BasicText(line, style = textStyle(if (hDp > 70f) 13 else 11, FontWeight.SemiBold, ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    else Small(line, if (hDp > 70f) 12 else 10)
+                    else Small(line, if (hDp > 70f) 12 else 10, beside)
                 }
-                if (big == null) face.lines.getOrNull(1)?.text?.takeIf { it.isNotBlank() }?.let { Small(it, if (hDp > 70f) 12 else 10) }
+                if (big == null) face.lines.getOrNull(1)?.text?.takeIf { it.isNotBlank() }?.let { Small(it, if (hDp > 70f) 12 else 10, beside) }
             }
         }
         // Tall: glyph on top, value under it
@@ -2191,16 +2253,16 @@ private fun CompactText(face: Face.Text, glyph: androidx.compose.ui.graphics.vec
             if (glyph != null) Glyph(glyph, ink, (wDp * 0.4f).dp)
             Spacer(Modifier.height(8.dp))
             if (big != null) Value(big, min(wDp * 0.3f, 28f))
-            if (line != null) Small(line, 10)
+            if (line != null) Small(line, 10, wDp - 17f)
         }
         // 1x1: the value, and a word under it when there is room
         else -> Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (big != null) {
                 Value(big, min(wDp * 0.3f, 30f))
-                if (line != null && wDp > 64f) Small(line, 9)
+                if (line != null && wDp > 64f) Small(line, 9, wDp - 13f)
             } else {
                 if (glyph != null) Glyph(glyph, ink, (wDp * 0.36f).dp)
-                if (line != null && wDp > 64f) { Spacer(Modifier.height(4.dp)); Small(line, 9) }
+                if (line != null && wDp > 64f) { Spacer(Modifier.height(4.dp)); Small(line, 9, wDp - 13f) }
             }
         }
     }

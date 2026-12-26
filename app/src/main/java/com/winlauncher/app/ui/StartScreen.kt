@@ -1848,7 +1848,7 @@ private fun HeroText(face: Face.Text, wDp: Float, hDp: Float, ink: Color, fontSc
     Box(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 7.dp)) {
         BasicText(
             face.big.orEmpty(),
-            style = textStyle(max.roundToInt(), FontWeight.Light, ink), maxLines = 1, softWrap = false,
+            style = textStyle(max.roundToInt(), FontWeight.Light, ink), maxLines = 1,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = max.sp, stepSize = 1.sp),
             modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
         )

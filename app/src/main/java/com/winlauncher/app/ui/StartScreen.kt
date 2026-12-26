@@ -1844,12 +1844,12 @@ private fun HeroText(face: Face.Text, wDp: Float, hDp: Float, ink: Color, fontSc
     val lines = if (wide) listOf(face.lines.joinToString(", ") { it.text }) else face.lines.map { it.text }
     // What the lines leave free, less the room a line of text needs around its digits
     val room = hDp - 10f - lines.size * lineSp * 1.35f * fontScale
-    val max = (room / 1.2f).coerceIn(20f, 150f) / fontScale
+    val max = ((room / 1.2f).coerceIn(20f, 150f) / fontScale).coerceAtLeast(10f)
     Box(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 7.dp)) {
         BasicText(
             face.big.orEmpty(),
             style = textStyle(max.roundToInt(), FontWeight.Light, ink), maxLines = 1,
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = max.sp, stepSize = 1.sp),
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = max.sp, stepSize = 1.sp),
             modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
         )
         Column(Modifier.align(Alignment.BottomStart)) {
